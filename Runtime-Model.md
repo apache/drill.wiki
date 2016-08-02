@@ -58,3 +58,12 @@ The result is the classic DAG data flow model:
 Drill is distributed. This means that the execution graph does not run on a single machine, instead it is split into a series of _fragments_ (sub graphs). Data is sent over the network from one subgraph to another: from a _sender_ in one fragment to a _receiver_ in another.
 
 Because of the way fragments are implemented, you will often see the term "operator tree" used for the sub-graph of nodes that appear within a single fragment. The root of the tree is a sender, the leaves are sources: either readers or receivers. Data flows from the leaves to the root. The term _downstream_ refers to data flow direction (toward the root), while the term _upstream_ refers to the source of data: toward the leaves.
+
+# Implementation
+
+The above is a greatly simplified overview. Let's see how Drill implements the execution graph in practice.
+
+* [[Tuple Sets]]
+* [[Operator Creation]]
+* [[Transforms (Record Batches)|Record Batches]]
+* [[Operator Code Generation]]
