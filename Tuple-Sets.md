@@ -83,7 +83,19 @@ Second, the data format differs for each minor type. Differences include:
 * Java type of each entry
 * Implied encoding or representation (such as character encoding, date/time format, etc.)
 
+The details are explained quite well in the design document cited above.
+
 As it turns out, Drill supports only a subset of the existing vector classes, but it is not entirely clear which are supported. While some are obvious (all modes of INTEGER, say), and some are declared as not supported (any mode of SMALLINT), others reside in a gray area (such as time and decimal types).
+
+All value vectors implement the `org.apache.drill.exec.vector.ValueVector` interface, which has very useful Javadoc. Vectors are backed by byte buffers implemented by `DrillBuf`. Vectors have a distinct life cycle: written (once), then permanently read-only. The `Mutator` interface performs the write phase, the `Accessor` the read phase. Each of these is type-specific, so each generated class contains its own implementation.
+
+The `IntVector` class is a good example: it implements the (required, INTEGER) major type. Values are 4 bytes wide, and represented with the Java `int` type. The associated `Accessor` provides the `int get(int index)` operation to get the column value for a tuple (given as an index from the start of the tuple set.)
+
+Because the value vector and accessor classes are specific to the major type, code that works with value vectors must also be specific to the major type. In theory, this means every operator must have over 100 different implementations: one per major type. Since such complexity would be impossible to develop or maintain, Drill uses a different solution: Drill generates the required code on the fly for each query as described elsewhere in these notes.
+
+## Vector Metadata
+
+
 
 ## Vector Indexing
 
