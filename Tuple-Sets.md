@@ -25,7 +25,7 @@ The record batch in Drill can be very confusing to those first learning the code
 
 The details are complex, we'll work up to them slowly. As we proceed, you'll sometimes think of a Record Batch as a processing node, sometimes as the tuple set that emerges from that node.
 
-See the [Record Batch design document[(https://docs.google.com/document/d/1zaxkcrK9mYyfpGwX1kAV80z0PCi8abefL45zOzb97dI). The design document starts from the memory representation of vectors; this document starts with a conceptual view. Between the two, you should gain a good basis for understanding Drill code.
+See the [Record Batch design document](https://docs.google.com/document/d/1zaxkcrK9mYyfpGwX1kAV80z0PCi8abefL45zOzb97dI). The design document starts from the memory representation of vectors; this document starts with a conceptual view. Between the two, you should gain a good basis for understanding Drill code.
 
 ## Vector Accessible: Definition of a Tuple Set
 
@@ -61,9 +61,30 @@ The Vector Wrapper class (`org.apache.drill.exec.record.VectorWrapper`) represen
 
 ## Value Vectors
 
-An [excellent description of value vectors is available](http://drill.apache.org/docs/value-vectors/).
+An [excellent description](http://drill.apache.org/docs/value-vectors/) of value vectors is available. Conceptually, a value vector is an array of values, perhaps with a level or two of indirection. The implementation, however is quite complex. Value vectors are generated using code templates. A different vector class exists for each "major" data type. A major data type is defined as a pair of (minor type, mode) where the minor type is one of the many SQL types that Drill supports, and the "mode" represent three kinds of cardinality:
+
+* **Required** - cardinality of (exactly) 1 value per row, described in SQL as `NOT NULL`.
+* **Optional** - cardinality of (0,1): either a value, or the value is null. This is described as "nullable" in SQL terminology.
+* **Repeated* - cardinality of (0,*): any number of values. The field is a list of values.
+
+Data types are defined in the `Types.proto` protobuf definition in the `drill-protocol` project.
+
+Drill defines 38 data types and 3 modes, which gives a total of 114 value vector classes. Understanding this amount of code can be overwhelming. It helps to understand why Drill needs so many classes.
+
+First, the structure of the three modes differs:
+
+* Required is a simple vector of values (fixed-width) or with one layer of indirection (variable-width).
+* Optional includes a separate bit-vector of null-value flags.
+* Repeated includes an index vector that that points to the first list value for each row.
+
+Second, the data format differs for each minor type. Differences include:
+
+* Field width
+* Java type of each entry
+* Implied encoding or representation (such as character encoding, date/time format, etc.)
+
+As it turns out, Drill supports only a subset of the existing vector classes, but it is not entirely clear which are supported. While some are obvious (all modes of INTEGER, say), and some are declared as not supported (any mode of SMALLINT), others reside in a gray area (such as time and decimal types).
 
 ## Vector Indexing
 
 ((How to reference columns and their values.))
-
