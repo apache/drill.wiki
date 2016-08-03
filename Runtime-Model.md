@@ -1,6 +1,6 @@
 # Drill Runtime Model
 
-The runtime model describes the portion of Drill that executes a query. Each query is submitted by the user, is parsed, is planned, then is executed. During the planning phase, Drill works with _definitions_ or _descriptions_ of how the query is to be run. At run time, those definitions turn into actual running code distributed across Drillbits.
+The runtime model describes the portion of Drill that executes a query. As described in the [Drill documentation](http://drill.apache.org/docs/query-stages/), each query is submitted by the user, is parsed, is planned, then is executed. During the planning phase, Drill works with _definitions_ or _descriptions_ of how the query is to be run. At run time, those definitions turn into actual running code distributed across Drillbits. What we call the Runtime Model here is the same the "Execution Operation" query state in the Drill docs.
 
 Drill is one of a large family of big-data tools that use the DAG (directed acyclic graph) execution model. Here we describe the model in very high-level terms. The story here is a gross over-simplification of Drill internals. However, it gives us a framework to build upon as we work through actual Drill implementations.
 
