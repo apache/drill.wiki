@@ -48,6 +48,8 @@ Vector Accessible provides three ways to access the vectors of column values:
 
 Accessing vectors by index or name appears, however to be complex; it appears that vector accessibles do not define a simple column index due, perhaps, due to the hierarchical relationships among columns.
 
+While `VectorAccessible` is an interface, it appears that `VectorContainer` serves a nearly-identical purpose, but is a concrete class that holds the implementation of a vector accessible. Just as a vector accessible is realized as the operator that produces the record batch, a vector container seems to be associated with the operator that produced it. This association is not essential; it is simply an artifact of how the code came together.
+
 ## Vector Wrapper
 
 Columns are implemented as value vectors, but the relationship is indirect. In the simplest case of a fixed-width, non-nullable scalar (an INTEGER NOT NULL for example), a single value vector represents the column. But, in most cases, two, three or more vectors represent each column. Further, columns may form a hierarchy: a column may represent a structure such as a map. In this case, the column is a logical concept made up of a collection of child columns, each of which may be formed of multiple vectors.
@@ -120,3 +122,9 @@ The batch schema is a collection of (root level) materialized fields. The column
 ## Vector Indexing
 
 ((How to reference columns and their values.))
+
+## Data Flow
+
+As described earlier, tuple sets flow from one node (operator) to the next. In practice, the picture is a bit more complex. Alghough we said that VectorAccessible and VectorContainers hold collection of vectors, they are not direct implementations of the tuple set concept. In Drill, it is not the tuple sets that flow from operator to operator, but instead the columnar data (data buffers) that flow. Specifically, `DrillBuf` instances transfer from one vector container to the next.
+
+The means of the transfer is the `org.apache.drill.exec.record.TransferPair` class. Each instance implicitly identifies the "from" vector and data buffer. Each instance identifies the destination vector, along with properties. The implementation of the transfer pair does the actual transfer. Each value vector type provides its own transfer pair implementation.
