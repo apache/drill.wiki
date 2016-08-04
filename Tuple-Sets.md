@@ -95,7 +95,26 @@ Because the value vector and accessor classes are specific to the major type, co
 
 ## Vector Metadata
 
+Tuple sets are collections of vectors plus a schema. The `org.apache.drill.exec.record.BatchSchema` class provides the schema for each batch. Logically, a schema is a collection of columns, represented as a `MaterializedField` instance. A column can be atomic or can have structure. Columns have the following basic meta-data (along with other advanced information):
 
+* Name
+* Path
+* Type ("minor type", a SQL data type)
+* Cardinality (mode): required, optional or repeated
+* Width (for CHAR and similar types)
+* Scale and Precision (for DECIMAL types)
+* Allows NULL values (i.e. "nullable")
+
+As it turns out, all of the above are derived from four fundamental attributes:
+
+* Name
+* (Type, Cardinality) pair ("major type")
+* Parent field (implied)
+* Child fields
+
+The major type determines the width, scale, precision and null support.
+
+The batch schema is a collection of (root level) materialized fields. The columns (appear to be) unordered. The columns for a schema can be accessed either via an interator or by index. (But not, strangely, by name.)
 
 ## Vector Indexing
 
