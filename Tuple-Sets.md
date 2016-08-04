@@ -65,7 +65,7 @@ An [excellent description](http://drill.apache.org/docs/value-vectors/) of value
 
 * **Required** - cardinality of (exactly) 1 value per row, described in SQL as `NOT NULL`.
 * **Optional** - cardinality of (0,1): either a value, or the value is null. This is described as "nullable" in SQL terminology.
-* **Repeated* - cardinality of (0,*): any number of values. The field is a list of values.
+* **Repeated** - cardinality of (0,*): any number of values. The field is a list of values.
 
 Data types are defined in the `Types.proto` protobuf definition in the `drill-protocol` project.
 
@@ -104,6 +104,7 @@ Tuple sets are collections of vectors plus a schema. The `org.apache.drill.exec.
 * Width (for CHAR and similar types)
 * Scale and Precision (for DECIMAL types)
 * Allows NULL values (i.e. "nullable")
+* List of child fields
 
 As it turns out, all of the above are derived from four fundamental attributes:
 
@@ -112,7 +113,7 @@ As it turns out, all of the above are derived from four fundamental attributes:
 * Parent field (implied)
 * Child fields
 
-The major type determines the width, scale, precision and null support.
+The major type determines the width, scale, precision and null support. The nesting hierarchy determines the field path.
 
 The batch schema is a collection of (root level) materialized fields. The columns (appear to be) unordered. The columns for a schema can be accessed either via an interator or by index. (But not, strangely, by name.)
 
