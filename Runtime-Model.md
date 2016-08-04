@@ -67,3 +67,4 @@ The above is a greatly simplified overview. Let's see how Drill implements the e
 * [[Operator Creation]]
 * [[Transforms (Record Batches)|Record Batches]]
 * [[Operator Code Generation]]
+* [[Filter Operator Case Study]]
