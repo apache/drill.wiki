@@ -14,7 +14,7 @@ Memory management is easier to understand if we start with the goals:
 
 ## Netty and ByteBuf
 
-Drill is a distributed system and thus make heavy use of network transport. Tuple sets are often transfered from one Drillbit to another. Drill's designers sought to use the same data format for both internal value vectors and network transport. [http://netty.io Netty] handles network transport using an asynchronous pipeline model that performs I/O using byte buffers. Netty is built around [https://docs.oracle.com/javase/7/docs/api/java/nio/package-summary.html Java NIO]. NIO defines the [https://docs.oracle.com/javase/7/docs/api/java/nio/ByteBuffer.html ByteBuffer] class that serves the dual purpose of holding a buffer of bytes for network I/O, and provides a rich set of operations to access the data encoded in the bytes.
+Drill is a distributed system and thus make heavy use of network transport. Tuple sets are often transfered from one Drillbit to another. Drill's designers sought to use the same data format for both internal value vectors and network transport. [Netty](http://netty.io) handles network transport using an asynchronous pipeline model that performs I/O using byte buffers. Netty is built around [Java NIO](https://docs.oracle.com/javase/7/docs/api/java/nio/package-summary.html). NIO defines the [ByteBuffer](https://docs.oracle.com/javase/7/docs/api/java/nio/ByteBuffer.html) class that serves the dual purpose of holding a buffer of bytes for network I/O, and provides a rich set of operations to access the data encoded in the bytes.
 
 Netty provides a similar class called ByteBuf. A key difference between ByteBuffer and ByteBuf is that the Netty version is reference counted, while the Java version relies on the usual Java garbage collection.
 
@@ -60,7 +60,7 @@ DrillBuf might have been simple if it could implement only the methods that Dril
 
 Although the ByteBuf class defines an facade for a block of memory, Drill adds an additional layer of abstraction. The DrillBuf class provides reference counting and access methods, but actual storage is encapsulated in the UnsafeDirectLittleEndian class (often abbreviated "udle".)
 
-A udle describes a block of memory and so needs two basic parameters: buffer address and length. It is called "little endian" to refer to the Intel "little endian" byte order. Because byte order is baked into Drill, Drill can run only on little-endian processors (which, [https://en.wikipedia.org/wiki/Endianness fortunately], account for all popular processors.)
+A udle describes a block of memory and so needs two basic parameters: buffer address and length. It is called "little endian" to refer to the Intel "little endian" byte order. Because byte order is baked into Drill, Drill can run only on little-endian processors (which, [fortunately](https://en.wikipedia.org/wiki/Endianness), account for all popular processors.)
 
 While the udle is conceptually simple, implementation is complex for a number of reasons:
 
@@ -77,6 +77,6 @@ In summary, DrillBuf is a reference counted implementation of a ByteBuf backed b
 
 ## References
 
-* [https://docs.google.com/presentation/d/1SVxlpmUdOsEExfNPGm9xDc67HsFy_8zX2nHKZHGL57o Parth's memory management slides] (MapR Internal)
-* [https://github.com/jacques-n/drill/blob/DRILL-4144/exec/memory/base/src/main/java/org/apache/drill/exec/memory/README.md Jacque's Description].
-* [http://drill.apache.org/docs/value-vectors/ Value vectors]
+* [Parth's memory management slides](https://docs.google.com/presentation/d/1SVxlpmUdOsEExfNPGm9xDc67HsFy_8zX2nHKZHGL57o) (MapR Internal)
+* [Jacque's Description] (https://github.com/jacques-n/drill/blob/DRILL-4144/exec/memory/base/src/main/java/org/apache/drill/exec/memory/README.md)
+* [Value vectors](http://drill.apache.org/docs/value-vectors/)
