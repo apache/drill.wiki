@@ -44,9 +44,9 @@ The details of memory allocation and release are abstacted out into the implemen
  
 ### Drill's use of Netty's Memory Manager
 
-For Drill to manage memory, it must present the memory to Netty as a ByteBuf. ByteBuf is a completely abstract class (which apparently could have been an interface), which allows Drill to provide its own implementation.
+For Drill to manage memory, it must present the memory to Netty as a `ByteBuf`. `ByteBuf` is a completely abstract class (which apparently could have been an interface), which allows Drill to provide its own implementation.
 
-Unfortunately, the structure of ByteBuf makes Drill's implemnentation quite complex. ByteBuf performs multiple tasks.
+Unfortunately, the structure of `ByteBuf` makes Drill's implemnentation quite complex. `ByteBuf` performs multiple tasks.
 
 * An interface to a buffer of bytes.
 * Implements reference-counted memory management.
@@ -57,7 +57,7 @@ The result is that the implementation of these various operations becomes rather
 
 ## Direct Memory and Java "Unsafe"
 
-The Java heap is not well suited to handling the large number of large buffers required by a tool like Drill. Directly using system memory ("direct memory") is a better answer. Java (grudgingly) provides a mechanism called [http://mishadoff.com/blog/java-magic-part-4-sun-dot-misc-dot-unsafe/ "unsafe"], originally for use only by the implementation of the Java standard library, but since informally documented elsewhere.
+The Java heap is not well suited to handling the large number of large buffers required by a tool like Drill. Directly using system memory ("direct memory") is a better answer. Java (grudgingly) provides a mechanism called ["unsafe"](http://mishadoff.com/blog/java-magic-part-4-sun-dot-misc-dot-unsafe/), originally for use only by the implementation of the Java standard library, but since informally documented elsewhere.
 
 Unsafe provides direct allocation and freeing of memory blocks, similar to the C malloc function. The use of unsafe introduces all the system instability opportunities that the JVM tries so hard to hide. For example, programs must be sure to write to the correct memory locations, must explicitly manage allocating and freeing memory, and must be very careful not to write to a memory block after it is freed. Using unsafe wrong will crash the JVM, not with a Java stack trace, but instead with a Linux core dump.
 
@@ -97,7 +97,7 @@ While the udle is conceptually simple, implementation is complex for a number of
 
 In summary, `DrillBuf` is a reference counted implementation of a `ByteBuf` backed by a UnsafeDirectLittleEndian which is itself a reference counted implementation of a `ByteBuf` that can, in turn be backed by yet another `UnsafeDirectLittleEndian`.
 
-## Drill Memory Allocator
+## Drill Memory Allocator, Part 1
 
 The Drill memory allocator is defined by the `BufferAllocator` interface as a mechanism to allocate `DrillBuf` instances (which inherit from `ByteBuf`, making them usable by Netty.)
 
@@ -116,6 +116,14 @@ The `BasicServer` class in Drill configures Netty, including setting Drill's own
 Where the allocator is obtained from `BufferAllocator.getAsByteBufAllocator()`.
 
 Providing the Drill allocator ensures that Netty will use it for Netty's own buffer allocations.
+
+## Drill Memory Allocator, Part 2
+
+With the basic memory allocation plumbing under out belts, we can how dive into additional details.
+
+The Java memory allocator assumes requests will look much like `malloc` or Java heap allocations: many requests of varying sizes of up to ~64K each. System memory allocations, hwoever, are best done in large chunks, in the range of megabytes. Further, once an application request is freed, it cannot go back to the system; it must go into a Drill-managed pool for reuse.
+
+Therefore, Drill uses a two-tier memory allocator which we can call the wholesale/retail model. Drill requests memory from the system in "wholesale" chunks of 8 MB. The allocator distributes memory to the application in "retail" quantities of any (typically small) size. Further, the memory allocator maintains a free memory pool to recycle and reuse freed blocks.
 
 ## Vector Operations
 
