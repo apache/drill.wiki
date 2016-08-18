@@ -1,0 +1,82 @@
+# Drill Executor Memory Management
+
+Drill uses two kinds of memory: the usual Java heap memory for Java-created objects, and an elaborate memory system built on direct memory for execution-time buffers. This article focuses on the second.
+
+## Memory Management Goals
+
+Memory management is easier to understand if we start with the goals:
+
+* Use direct ("unsafe") memory allocated from by the OS
+* Use buffers compatible with Netty: the network library which Drill uses
+* Build value vectors from the Netty-compatible buffers
+* Support value vector operations that implement relational operators: select, project, broadcast, merge, etc.
+* Minimize data copies
+
+## Netty and ByteBuf
+
+Drill is a distributed system and thus make heavy use of network transport. Tuple sets are often transfered from one Drillbit to another. Drill's designers sought to use the same data format for both internal value vectors and network transport. [http://netty.io Netty] handles network transport using an asynchronous pipeline model that performs I/O using byte buffers. Netty is built around [https://docs.oracle.com/javase/7/docs/api/java/nio/package-summary.html Java NIO]. NIO defines the [https://docs.oracle.com/javase/7/docs/api/java/nio/ByteBuffer.html ByteBuffer] class that serves the dual purpose of holding a buffer of bytes for network I/O, and provides a rich set of operations to access the data encoded in the bytes.
+
+Netty provides a similar class called ByteBuf. A key difference between ByteBuffer and ByteBuf is that the Netty version is reference counted, while the Java version relies on the usual Java garbage collection.
+
+For Drill to manage memory, it must present the memory to Netty as a ByteBuf. ByteBuf is a completely abstract class (which apparently could have been an interface), which allows Drill to provide its own implementation.
+
+Unfortunately, the structure of ByteBuf makes Drill's implemnentation quite complex. ByteBuf performs multiple tasks.
+
+* An interface to a buffer of bytes.
+* Implements reference-counted memory management.
+* Provides a large number of accessors to the buffer of bytes.
+* Provides methods to read from, and write to Netty channels.
+
+The result is that the implementation of these various operations becomes rather complex.
+
+## Direct Memory and Java "Unsafe"
+
+The Java heap is not well suited to handling the large number of large buffers required by a tool like Drill. Directly using system memory ("direct memory") is a better answer. Java (grudgingly) provides a mechanism called [http://mishadoff.com/blog/java-magic-part-4-sun-dot-misc-dot-unsafe/ "unsafe"], originally for use only by the implementation of the Java standard library, but since informally documented elsewhere.
+
+Unsafe provides direct allocation and freeing of memory blocks, similar to the C malloc function. The use of unsafe introduces all the system instability opportunities that the JVM tries so hard to hide. For example, programs must be sure to write to the correct memory locations, must explicitly manage allocating and freeing memory, and must be very careful not to write to a memory block after it is freed. Using unsafe wrong will crash the JVM, not with a Java stack trace, but instead with a Linux core dump.
+
+Java has no direct way to read and write pointer locations, however. Instead, unsafe provides methods to read and write bytes at a location given an address (expressed as a `long`):
+
+    public static byte getByte(long addr);
+    public static void putByte(long addr, byte value);  
+
+So, all direct memory accesses must ultimately resolve down to the above two calls. (Unsafe also provides a complete set of get/put methods for all scalar types.)
+
+## DrillBuf
+
+Combining the above two concepts (implement a Netty ByteBuf backed by a Java unsafe buffer) gives us the `DrillBuf` class and its backing `UnsafeDirectLittleEndian` buffer management class, described below.
+
+DrillBuf implements the (very wide) ByteBuf "interface", including:
+
+* Reference counting and associated memory management machinery
+* Storage provided by `UnsafeDirectLittleEndian`
+* Checked access to the bytes in the buffer (to prevent invalid memory accesses)
+* Buffer-level operations (see below)
+* Implementations of all of ByteBuf's access methods
+
+DrillBuf might have been simple if it could implement only the methods that Drill needs and those that make sense for a direct memory backing buffer. Unfortunately, ByteBuf also provides a large number of "secondary" methods, and those (such as convert data to an array of bytes) which are not a good fit for the Drill storage model. These mismatches further complicate the DrillBuf code.
+
+## UnsafeDirectLittleEndian
+
+Although the ByteBuf class defines an facade for a block of memory, Drill adds an additional layer of abstraction. The DrillBuf class provides reference counting and access methods, but actual storage is encapsulated in the UnsafeDirectLittleEndian class (often abbreviated "udle".)
+
+A udle describes a block of memory and so needs two basic parameters: buffer address and length. It is called "little endian" to refer to the Intel "little endian" byte order. Because byte order is baked into Drill, Drill can run only on little-endian processors (which, [https://en.wikipedia.org/wiki/Endianness fortunately], account for all popular processors.)
+
+While the udle is conceptually simple, implementation is complex for a number of reasons:
+
+* Udle is, itself, derived from ByteBuf and thus caries the full ByteBuf functionality.
+* The udle provides the complete set of get/put methods for all scalar data types.
+* Udles can either directly represent a block of memory, or can represent a "slice" of another udle that acts as the backing store. The slice acts as a "view" into the underlying buffer.
+* Reference counting to account for the slices.
+
+In summary, DrillBuf is a reference counted implementation of a ByteBuf backed by a UnsafeDirectLittleEndian which is itself a reference counted implementation of a ByteBuf that can, in turn be backed by yet another UnsafeDirectLittleEndian.
+
+## Drill Memory Allocator
+
+## Vector Operations
+
+## References
+
+* [https://docs.google.com/presentation/d/1SVxlpmUdOsEExfNPGm9xDc67HsFy_8zX2nHKZHGL57o Parth's memory management slides] (MapR Internal)
+* [https://github.com/jacques-n/drill/blob/DRILL-4144/exec/memory/base/src/main/java/org/apache/drill/exec/memory/README.md Jacque's Description].
+* [http://drill.apache.org/docs/value-vectors/ Value vectors]
