@@ -12,11 +12,37 @@ Memory management is easier to understand if we start with the goals:
 * Support value vector operations that implement relational operators: select, project, broadcast, merge, etc.
 * Minimize data copies
 
+The Drill memory allocator starts with Netty and layers functionality on top needed to extend Netty functionality to work for Drill value vectors.
+
 ## Netty and ByteBuf
 
 Drill is a distributed system and thus make heavy use of network transport. Tuple sets are often transfered from one Drillbit to another. Drill's designers sought to use the same data format for both internal value vectors and network transport. [Netty](http://netty.io) handles network transport using an asynchronous pipeline model that performs I/O using byte buffers. Netty is built around [Java NIO](https://docs.oracle.com/javase/7/docs/api/java/nio/package-summary.html). NIO defines the [ByteBuffer](https://docs.oracle.com/javase/7/docs/api/java/nio/ByteBuffer.html) class that serves the dual purpose of holding a buffer of bytes for network I/O, and provides a rich set of operations to access the data encoded in the bytes.
 
-Netty provides a similar class called ByteBuf. A key difference between ByteBuffer and ByteBuf is that the Netty version is reference counted, while the Java version relies on the usual Java garbage collection.
+Netty provides a similar class called ByteBuf. A key difference between ByteBuffer and ByteBuf is that the Netty version is [reference counted](http://netty.io/wiki/reference-counted-objects.html), while the Java version relies on the usual Java garbage collection.
+
+The life-cycle of a buffer depends on the "direction" of the buffer in Netty: input or output.
+
+Netty creates input buffers to hold data read from the wire:
+
+* The application provides a `ByteBufAllocator` implementation (or uses the Netty default) to allocate buffers.
+* Netty's channel class calls `ByteBufAllocator.ioBuffer()` (via `RecvByteBufAllocator.Handle`) to allocate an input buffer.
+* Netty places received bytes into the buffer.
+* Netty places the buffer into the input pipeline.
+* Netty calls the `channelRead()` method on the application's `ChannelInboundHandlerAdapter` handler subclass.
+* The application processes the data.
+* `channelRead()` (or elsewhere in the application) calls  `ByteBuf.release()`.
+* The `ByteBuf` implementation releases memory if the reference count drops to zero.
+
+The application creates output buffers and hands them to Netty, which writes the data and discards the buffer:
+
+* Application creates the buffer.
+* Application calls `ChannelHandlerContext.write()` to add the buffer to the Netty pipeline.
+* Netty's channel class implementation writes the buffer to the output channel and calls `ByteBuf.release()`.
+* The `ByteBuf` implementation releases memory if the reference count drops to zero.
+
+The details of memory allocation and release are abstacted out into the implementaion of the `ByteBuf` quasi-interface.
+ 
+### Drill's use of Netty's Memory Manager
 
 For Drill to manage memory, it must present the memory to Netty as a ByteBuf. ByteBuf is a completely abstract class (which apparently could have been an interface), which allows Drill to provide its own implementation.
 
@@ -58,7 +84,7 @@ DrillBuf might have been simple if it could implement only the methods that Dril
 
 ## UnsafeDirectLittleEndian
 
-Although the ByteBuf class defines an facade for a block of memory, Drill adds an additional layer of abstraction. The DrillBuf class provides reference counting and access methods, but actual storage is encapsulated in the UnsafeDirectLittleEndian class (often abbreviated "udle".)
+Although the `ByteBuf` class defines an facade for a block of memory, Drill adds an additional layer of abstraction. The `DrillBuf` class provides reference counting and access methods, but actual storage is encapsulated in the `UnsafeDirectLittleEndian` class (often abbreviated "udle".)
 
 A udle describes a block of memory and so needs two basic parameters: buffer address and length. It is called "little endian" to refer to the Intel "little endian" byte order. Because byte order is baked into Drill, Drill can run only on little-endian processors (which, [fortunately](https://en.wikipedia.org/wiki/Endianness), account for all popular processors.)
 
@@ -69,9 +95,27 @@ While the udle is conceptually simple, implementation is complex for a number of
 * Udles can either directly represent a block of memory, or can represent a "slice" of another udle that acts as the backing store. The slice acts as a "view" into the underlying buffer.
 * Reference counting to account for the slices.
 
-In summary, DrillBuf is a reference counted implementation of a ByteBuf backed by a UnsafeDirectLittleEndian which is itself a reference counted implementation of a ByteBuf that can, in turn be backed by yet another UnsafeDirectLittleEndian.
+In summary, `DrillBuf` is a reference counted implementation of a `ByteBuf` backed by a UnsafeDirectLittleEndian which is itself a reference counted implementation of a `ByteBuf` that can, in turn be backed by yet another `UnsafeDirectLittleEndian`.
 
 ## Drill Memory Allocator
+
+The Drill memory allocator is defined by the `BufferAllocator` interface as a mechanism to allocate `DrillBuf` instances (which inherit from `ByteBuf`, making them usable by Netty.)
+
+The Drill memory allocator is actually a hierarchy of allocators, as explained below. For now, we will ignore that aspect of the allocator.
+
+## Netty Configuration
+
+The `BasicServer` class in Drill configures Netty, including setting Drill's own memory allocator:
+
+    public BasicServer(final RpcConfig rpcMapping, ByteBufAllocator alloc, EventLoopGroup eventLoopGroup) {
+      ...
+      b = new ServerBootstrap()
+          ...
+          .childOption(ChannelOption.ALLOCATOR, alloc)
+
+Where the allocator is obtained from `BufferAllocator.getAsByteBufAllocator()`.
+
+Providing the Drill allocator ensures that Netty will use it for Netty's own buffer allocations.
 
 ## Vector Operations
 
