@@ -68,7 +68,7 @@ The above is a greatly simplified overview. Let's see how Drill implements the e
 * [[Transforms (Record Batches)|Record Batches]]
 * [[Operator Code Generation]]
 * [[Filter Operator Case Study]]
-# [[Drill Executor Memory Management]]
+* [[Drill Executor Memory Management]]
 
 # References
 
