@@ -113,9 +113,9 @@ The `BasicServer` class in Drill configures Netty, including setting Drill's own
           ...
           .childOption(ChannelOption.ALLOCATOR, alloc)
 
-Where the allocator is obtained from `BufferAllocator.getAsByteBufAllocator()`.
+Where the allocator is obtained from `BufferAllocator.getAsByteBufAllocator()` as an instance of `DrillByteBufAllocator`.
 
-Providing the Drill allocator ensures that Netty will use it for Netty's own buffer allocations.
+This step ensures that Netty will use Drill's own memory allocator when Netty creates buffers for reading.
 
 ## Drill Memory Allocator, Part 2
 
@@ -124,6 +124,10 @@ With the basic memory allocation plumbing under out belts, we can how dive into 
 The Java memory allocator assumes requests will look much like `malloc` or Java heap allocations: many requests of varying sizes of up to ~64K each. System memory allocations, hwoever, are best done in large chunks, in the range of megabytes. Further, once an application request is freed, it cannot go back to the system; it must go into a Drill-managed pool for reuse.
 
 Therefore, Drill uses a two-tier memory allocator which we can call the wholesale/retail model. Drill requests memory from the system in "wholesale" chunks of 8 MB. The allocator distributes memory to the application in "retail" quantities of any (typically small) size. Further, the memory allocator maintains a free memory pool to recycle and reuse freed blocks.
+
+The Drill runtime is an engine to run query fragments, each of which (conceptually) owns its own memory allocator. The implementation of this idea results in a tree of memory allocators. Each Drillbit has a single `RootAllocator` that manages the entire collection of direct memory. The root allocator then defers to a set of `ChildAllocator`s, each associated with a fragement executor ("minor fragment"). Fragment-level allocators further delegate to operator-level `ChildAllocator`s.
+
+In theory, this provides a detailed memory management scheme. In practice, the scheme is used only to account for memory use, but not for budgeting memory across fragments. 
 
 ## Vector Operations
 
