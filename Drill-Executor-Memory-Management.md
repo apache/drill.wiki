@@ -127,7 +127,13 @@ Therefore, Drill uses a two-tier memory allocator which we can call the wholesal
 
 The Drill runtime is an engine to run query fragments, each of which (conceptually) owns its own memory allocator. The implementation of this idea results in a tree of memory allocators. Each Drillbit has a single `RootAllocator` that manages the entire collection of direct memory. The root allocator then defers to a set of `ChildAllocator`s, each associated with a fragement executor ("minor fragment"). Fragment-level allocators further delegate to operator-level `ChildAllocator`s.
 
-In theory, this provides a detailed memory management scheme. In practice, the scheme is used only to account for memory use, but not for budgeting memory across fragments. 
+In theory, this provides a detailed memory management scheme. In practice, the scheme is used only to account for memory use, but not for budgeting memory across fragments.
+
+## Memory Accounting
+
+`BaseAllocator` extends `Accountant` which tracks amount of memory reserved and allocated at each allocator level. The Accountant does not track actual memory chunks, only aggregated bytes. The accountant can request more memory from its parent, when needed, and release that memory back to the parent when a buffer is released. Each Accountant tracks an allocation limit, locally held memory and the peak allocation.
+
+An allocator can make a `Reservation`: a contract to supply a given number of bytes at a later time. Later, the holder of the reservation can cash in the reservation to receive a `DrillBuf` of the size of the reservation.
 
 ## Vector Operations
 
