@@ -10,7 +10,7 @@ Memory management is easier to understand if we start with the goals:
 * Use buffers compatible with Netty: the network library which Drill uses
 * Build value vectors from the Netty-compatible buffers
 * Support value vector operations that implement relational operators: select, project, broadcast, merge, etc.
-* Minimize data copies
+* Minimize data copies by transferring ownership of memory chunks.
 
 The Drill memory allocator starts with Netty and layers functionality on top needed to extend Netty functionality to work for Drill value vectors.
 
@@ -134,6 +134,14 @@ In theory, this provides a detailed memory management scheme. In practice, the s
 `BaseAllocator` extends `Accountant` which tracks amount of memory reserved and allocated at each allocator level. The Accountant does not track actual memory chunks, only aggregated bytes. The accountant can request more memory from its parent, when needed, and release that memory back to the parent when a buffer is released. Each Accountant tracks an allocation limit, locally held memory and the peak allocation.
 
 An allocator can make a `Reservation`: a contract to supply a given number of bytes at a later time. Later, the holder of the reservation can cash in the reservation to receive a `DrillBuf` of the size of the reservation.
+
+## Memory Splits and Shares
+
+Drill strives to eliminate memory copies. Instead of a copy, the destination gets a reference to the actual data. For example, a value vector may start as a single allocation, but may be sliced by various operators with parts of the vector shared by multiple users.
+
+The `AllocationManager` tracks allocations against a single block of memory represented by a `UnsafeDirectLittleEndian`. This block represents (what? a vector, a 8 MB wholesale allocation.)
+
+
 
 ## Vector Operations
 
