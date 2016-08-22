@@ -20,7 +20,7 @@ The terms used here are generic; Drill itself uses other terms which we'll come 
 
 Drill defines two types of sources:
 
-* **Readers** (also called _scanners_) which read data from files, databases and the like, and
+* **[[Record Readers]]** (also called _scanners_) which read data from files, databases and the like, and
 * **Receivers** which read data over the network from other Drillbits.
 
 ### Sinks
