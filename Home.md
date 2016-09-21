@@ -6,3 +6,4 @@ This is an informal set of notes describing Drill internals. The purpose is to s
 
 * [[Runtime Model]]
 * [[Creating a Data Format Plugin]]
+* [[Runtime Operator Menagerie]]
