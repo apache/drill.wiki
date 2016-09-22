@@ -48,6 +48,7 @@ Sorts data, spilling to disk as needed. Reads the entire data set from its input
 Properties:
 
 * Runtime class: `ExternalSortBatch`
+* Schema change: not supported. A schema change from the upstream batch causes a runtime exception.
 * Spill location: Default: `/tmp`
 
 Configuration Properties:
