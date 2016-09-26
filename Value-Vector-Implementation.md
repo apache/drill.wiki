@@ -2,6 +2,8 @@
 
 Value vectors are the heart and soul of Drill: readers build them, operators transform them, network operations ship them around, and clients consume them. The core concepts of value vectors appear [here](http://drill.apache.org/docs/value-vectors/). The implementation, however, is quite complex.
 
+## Value Vector Types
+
 Value vectors work with Java primitive types (bits, ints and so on.) In Java, each primitive requires distinct code. That is a "get" method returns a short or an int; a single method can't do both. Many applications provide uniform access by converting primitives to objects ("boxing"), but doing so creates garbage. In Drill's case, high-speed processing of vectors would produce vast amounts of garbage, resulting in large GC overhead. Drill's solution is to provide type-specific vectors with the corresponding primitive get/set methods. 
 
 Each primitive also has a distinct width, which is influences how to map the primitive elements into a byte vector. So, each vector type encodes its width informaton into its implementation methods.
@@ -15,6 +17,8 @@ Drill provides a separate value vector class for each major type. Because it is 
 
 Since each major type has its own vector class, code that uses vectors must also be written specific to each major type. This means writing 100+ different implementations. Because this would be impossible to do by hand, all code anywhere in Drill that works with vectors is also generated. Thus, when working with vectors, one must think in terms of meta-programming: writing code that generates code that works with vectors.
 
+## Value Vector Structure
+
 Every value vector consists of:
 
 * A "payload" vector with the actual data values.
@@ -24,6 +28,10 @@ Every value vector consists of:
 * A field reader that ((more info needed...))
 
 Interestingly, value vectors _do not_ know how many values they contain; you cannot query a value vector to find out the row count. Presumably, this count is maintained elsewhere. ((Where?))
+
+## Value Vector Code Generation
+
+Value vector classes are generated in the `vector` project using a Maven plug-in (Mojo) that uses [fmpp](http://fmpp.sourceforge.net) to do the actual code generation. Fmpp in turn uses [FreeMarker](http://freemarker.org) as the template engine. Fmpp reads a set of _templates_ and processes them to an output using a set of _data_. For Vectors, the templates reside in the `vector` project in `src/main/codegen/templates`. The data is in `src/main/codegen/data/ValueVectorTypes.tdd`, a JSON file. The data defines the set of major types (defined by length) and minor types. (Note that the terms "major" and "minor" here are **not** the same as used above or as defined by the Drill `MajorType` and `MinorType` classes...)
 
 ## Required (non-nullable) Vectors
 
