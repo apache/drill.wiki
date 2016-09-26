@@ -23,6 +23,8 @@ Every value vector consists of:
 * A mutator class to write values into the vector.
 * A field reader that ((more info needed...))
 
+Interestingly, value vectors _do not_ know how many values they contain; you cannot query a value vector to find out the row count. Presumably, this count is maintained elsewhere. ((Where?))
+
 ## Required (non-nullable) Vectors
 
 We start with vectors for the required mode since they are the simplest. Consider the `IntVector` class which holds signed, 32-bit integers. Required-mode vectors work directly with the byte buffer that backs the vector: read and write operations are translated into opeations on the byte buffer. (All other vectors are coded in terms of the required-mode vectors.)
