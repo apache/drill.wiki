@@ -13,7 +13,7 @@ Further, Drill provides three forms of cardinality ("mode" in Drill terminology)
 The combination of (minor type, mode) gives rise to a "major type" in Drill, of which about 108 exist.
 Drill provides a separate value vector class for each major type. Because it is not practical to maintain this many classes (with virtually identical code) by hand, Drill generates the classes. You can find them in the `vector` project in `org.apache.drill.exec.vector`.
 
-Since each major type has its own vector class, code that uses vectors must also be written specific to each major type. This means writing 100+ different implementations. Because this would be impossible to do by hand, all code anywhere in Drill that works with vectors is also generated. Thus, when working with vectors, one must think of meta-programming: writing code that generates code that works with vectors.
+Since each major type has its own vector class, code that uses vectors must also be written specific to each major type. This means writing 100+ different implementations. Because this would be impossible to do by hand, all code anywhere in Drill that works with vectors is also generated. Thus, when working with vectors, one must think in terms of meta-programming: writing code that generates code that works with vectors.
 
 Every value vector consists of:
 
@@ -25,7 +25,20 @@ Every value vector consists of:
 
 ## Required (non-nullable) Vectors
 
-We start with vectors for the required mode since they are the simplest. Consider the `IntVector` class which holds signed, 32-bit integers.
+We start with vectors for the required mode since they are the simplest. Consider the `IntVector` class which holds signed, 32-bit integers. Client code does not work with vectors directly. Instead, clients work via (type-specific) accessor classes:
+
+    class Accessor extends BaseDataValueVector.BaseAccessor {
+      public int getValueCount() ...
+      public boolean isNull(int index) ...
+      public int get(int index) ...
+      ...
+    }
+
+The `getValueCount( )` and `isNull()` methods are inherited (and hence generic to all vectors.) But, the `get()` method is type specific. Both `isNull()` and `get()` take an index, which is the record index relative to the start of the record (vector) batch. In this case, since the vector stores only required values, `isNull()` always returns false. Internally, the `get()` method converts the record index to a byte buffer index. Since ints are a constant 4 bytes, the conversion is simple:
+
+    public int get(int index) { return data.getInt(index * 4); }
+
+For variable-length vectors, such as `VarCharVector`, the vector has a level of indirection through an offset vector.
 
 ## Optional (nullable) Vectors
 
