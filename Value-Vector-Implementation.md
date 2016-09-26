@@ -25,7 +25,9 @@ Every value vector consists of:
 
 ## Required (non-nullable) Vectors
 
-We start with vectors for the required mode since they are the simplest. Consider the `IntVector` class which holds signed, 32-bit integers. Client code does not work with vectors directly. Instead, clients work via (type-specific) accessor classes:
+We start with vectors for the required mode since they are the simplest. Consider the `IntVector` class which holds signed, 32-bit integers. Required-mode vectors work directly with the byte buffer that backs the vector: read and write operations are translated into opeations on the byte buffer. (All other vectors are coded in terms of the required-mode vectors.)
+
+Client code does not work with vectors directly. Instead, clients work via (type-specific) accessor classes:
 
     class Accessor extends BaseDataValueVector.BaseAccessor {
       public int getValueCount() ...
@@ -40,6 +42,43 @@ The `getValueCount( )` and `isNull()` methods are inherited (and hence generic t
 
 For variable-length vectors, such as `VarCharVector`, the vector has a level of indirection through an offset vector.
 
+To work with a `IntVector`, say, (generated) client code:
+
+* Retrieves the vector generically from a vector bundle. (The vector corresponds to a column.)
+* Casts the generic `ValueVector` to the specific type, in this case, `IntVector`.
+* Calls `IntVector.getAccessor()` to get the accessor.
+* Calls `isNull(index)` to check if the value is null (if the code is common for Required and Optional modes.)
+* Calls `get(index)` to retrieve the int value (assuming the code wants the value in primitive form.)
+
+Accessors provide other ways to retrieve values:
+
+      public Integer getObject(int index)...
+      public int getPrimitiveObject(int index)...
+      public void get(int index, IntHolder holder)
+      public void get(int index, NullableIntHolder holder)
+
+The other forms are used where convienient. For example, the "Holder" forms are used when calling UDFs ((verify)).
+
+Vectors also provide a `Mutator` to write the vector. Drill vector semantics are write-once: once a vector position is written to, that position becomes (logically) immutable.
+
+    public class Mutator extends BaseDataValueVector.BaseMutator {
+      public void set(int index, int value) ...
+      public void setSafe(int index, int value) ...
+      public void setSafe(int index, IntHolder holder) ...
+      public void setSafe(int index, NullableIntHolder holder) ...
+    }
+
 ## Optional (nullable) Vectors
+
+Optional mode vectors represent values that can be null. As a result, the vector introduces a parallel bit vector to track whether a value is null. The space for the value is allocated the same whether the value is null or not. But, for null values, the storage location for that row is left unused.
+
+Let consider the simplest example: `NullableIntVector` which includes two vectors:
+
+    private final UInt1Vector bits = new UInt1Vector(bitsField, allocator);
+    private final IntVector values = new IntVector(field, allocator);
+
+Note that the optional-mode vector does _not_ directly write to a byte buffer. Instead, there is a level of indirection: both the null flags and data values are stored in seprate (required-mode) vectors. This means all read and write operations delegate to the underlying required-mode vectors.
+
+As with the required-mode vector, optional-mode vectors provide `Accessor` and `Mutator` classes. In fact, the signatures of the `Accessor` is identical for `IntVector` (required-mode) and `NullableIntVector` (optional-mode.) Unfortunately, the classes do not share a common ancestor, so client code must be generated specifically for the two cases as the two `Accessor` classes are separate Java classes. The same is true of the `Mutator` class.
 
 ## Repeated (array) Vectors
