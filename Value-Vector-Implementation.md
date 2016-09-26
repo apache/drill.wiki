@@ -77,8 +77,36 @@ Let consider the simplest example: `NullableIntVector` which includes two vector
     private final UInt1Vector bits = new UInt1Vector(bitsField, allocator);
     private final IntVector values = new IntVector(field, allocator);
 
-Note that the optional-mode vector does _not_ directly write to a byte buffer. Instead, there is a level of indirection: both the null flags and data values are stored in seprate (required-mode) vectors. This means all read and write operations delegate to the underlying required-mode vectors.
+Note that the optional-mode vector does _not_ directly write to a byte buffer. Instead, there is a level of indirection: both the null flags and data values are stored in separate (required-mode) vectors. This means all read and write operations delegate to the underlying required-mode vectors.
 
 As with the required-mode vector, optional-mode vectors provide `Accessor` and `Mutator` classes. In fact, the signatures of the `Accessor` is identical for `IntVector` (required-mode) and `NullableIntVector` (optional-mode.) Unfortunately, the classes do not share a common ancestor, so client code must be generated specifically for the two cases as the two `Accessor` classes are separate Java classes. The same is true of the `Mutator` class.
 
 ## Repeated (array) Vectors
+
+Repeated-mode vectors make use of two required-mode vectors: one stores the (combined) list of values, the other stores the offsets into that vector for each record. Consider the `RepeatedIntVector` class:
+
+    protected final UInt4Vector offsets;
+    private IntVector values;
+
+As in other cases, access to the vector is through an `Accessor`. Since this is an array, the `Accessor` has additional array-specific methods:
+
+    public final class Accessor extends BaseRepeatedValueVector.BaseRepeatedAccessor {
+      public int getInnerValueCountAt(int index) ...
+      public boolean isNull(int index) ...
+      public int get(int index, int positionIndex) ...
+    }
+
+Here, `getInnerValueCountAt()` gets the number of array entries for a record, with the record indexed as described earlier. `isNull()` always returns false since Drill semantics don't allow a null array (only an array with no values.) This is important: Although the Repeated mode implies a cardinality of (0..*), the array itself is required, though it may be empty.
+
+Finally, `get(index, positionIndex)` takes both a record index and an index into the array for that record.
+
+The `Mutator` is similar:
+
+    public final class Mutator extends BaseRepeatedValueVector.BaseRepeatedMutator implements RepeatedMutator {
+      public void add(int index, int value) ...
+      public void addSafe(int index, int srcValue) ...
+    }
+
+Since Drill vectors are write-once, the way the client writes an array is to write each value one at a time by calling `add` to extend the array with the new value.
+
+Both the `Accessor` and `Mutator` take the usual additional methods that work with objects and holders. And, as always, the `Accessor` and `Mutator` are type-specific.
