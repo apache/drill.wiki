@@ -2,6 +2,15 @@
 
 Value vectors are the heart and soul of Drill: readers build them, operators transform them, network operations ship them around, and clients consume them. The core concepts of value vectors appear [here](http://drill.apache.org/docs/value-vectors/). The implementation, however, is quite complex.
 
+The term "value vector" is an overloaded term that can mean a variety of things depending on which part of the implementation stack is of interest. The following is a typical stack:
+
+* Optional, Repeated or Variable vector (see below)
+* Required vector (see below)
+* DrillBuf (a kind of byte buffer)
+* Array of bytes, typically allocated from direct memory
+
+A value vector Java class maps to/from the underlying byte buffer. The Optional, Repeated and Variable vectors provide additional levels of abstraction on top of the byte buffers, as we'll see below.
+
 ## Value Vector Types
 
 Value vectors work with Java primitive types (bits, ints and so on.) In Java, each primitive requires distinct code. That is a "get" method returns a short or an int; a single method can't do both. Many applications provide uniform access by converting primitives to objects ("boxing"), but doing so creates garbage. In Drill's case, high-speed processing of vectors would produce vast amounts of garbage, resulting in large GC overhead. Drill's solution is to provide type-specific vectors with the corresponding primitive get/set methods. 
