@@ -82,9 +82,21 @@ Disk management is integrated into the xsort operator class itself. The algorith
 
 Individual spill files have the following name:
 
-`<query-id>_majorfragment<major-fragment-id>_minorfragment<minor-fragment-id>_operator<operator-id>`
+`<query-id>_majorfragment<major-fragment-id>_minorfragment<minor-fragment-id>_operator<operator-id>/<spill-id>`
 
 Where the items in `<...>` are parameters for the particular operator.
+
+The first part of the name is a directory created on each temp directory in turn, marked as delete on exit.
+
+Merging seems to be done by a code-generated implementation of `PriorityQueueCopier`. Spilling is done by `BatchGroup`. Writing is done in several steps. Given a collection of batches:
+
+* Combines the linked list of batches into an array list (with batches in inverse order.)
+* Compute the maximum number of records as `COPIER_BATCH_MEM_LIMIT / estimatedRecordSize`. (That is, estimate row width, then use that to compute the maximum records that can be written.)
+* Loop to write records in batches of the computed record limit.
+* Use a `PriorityQueueCopier` to merge batches to produce an outgoing batch of the desired size.
+* Add the resulting (merged) batch to the `BatchGroup`.
+* Gather a list of buffers by looping over all value vectors in the batch, and each buffer for the vectors.
+* Write the buffers to disk.
 
 ## Inputs
 
