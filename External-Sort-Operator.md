@@ -20,20 +20,39 @@ Like all operators, the xsort operator maintains a set of internal states, and p
 Incoming events are defined by the `RecordBatch.IterOutcome` enum:
 
 * `NONE`: Normal completion of batch.
-* `OK`: Zero or more records with schema same as the previous batch.
-* `OK_NEW_SCHEMA`: Zero or more records with a schema different than the previous batch.
+* `OK`: Zero or more records with schema same as the previous batch. Sort the individual batch and ...
+* `OK_NEW_SCHEMA`: Zero or more records with a schema different than the previous batch. Handles "trivial" schema changes (see below), then handles records as for `OK`.
 * `STOP`: Abnormal termination. The xsort operator simply forwards this event downstream.
 * `NOT_YET`: No data. Not supported by the xsort operator. (Throws an `UnsupportedOperationException` exception.)
-* `OUT_OF_MEMORY`: Non-fatal OOM.
+* `OUT_OF_MEMORY`: Non-fatal OOM. The xsort operator attempts to recover by spilling to disk.
 * `Exception`: Not a enum event, but all methods can throw an exception. 
-
-
 
 ## Sort Implementation
 
 Sorting is done via an indirection vector. That is, the data in the vectors does not move during the sort. Instead, the xsort operator uses a `int`-based selection vector (`SelectionVector4 sv4`) to hold indexes to the data. During sort, the indexes are reordered, not the vector data.
 
-Batches are sorted individually using a `SingleBatchSorter` instance (`sorter`). Batches are merged (how?)
+Batches are sorted individually using a `SingleBatchSorter` instance (`sorter`). The `innerNext( )` method sorts each batch using a `SelectionVector2` in response to the `OK` and `OK_NEW_SCHEMA` events:
+
+    sorter.setup(context, sv2, convertedBatch);
+    sorter.sort(sv2);
+
+Batches are then buffered. (`LinkedList<BatchGroup> batchGroups`):
+
+    batchGroups.add(new BatchGroup(rbd.getContainer(), rbd.getSv2(), oContext));
+
+Next, xsort considers a number of conditions to determine if it should spill to disk:
+
+* Based on the expected memory needs of `MSorter`.
+* Based on the total number of batches (must be less than the maximum value of a `short`.)
+* If the memory used exceeds 95% of the allocated memory budget.
+* If enough new batches have accumulated (more than `SPILL_BATCH_GROUP_SIZE` batches.)
+
+If spilling is needed, then:
+
+* The set of batches to be spilled are merged into a `BatchGroup`
+* The merged `BatchGroup` is spilled.
+
+    final BatchGroup merged = mergeAndSpill(spilledBatchGroups);
 
 ## Schema Change Handling
 
@@ -46,6 +65,13 @@ PriorityQueueCopier
 The operator spills to disk (when)? batch group size? threshold?
 
 ## Memory Management
+
+The xsort operator spills when one of two memory conditions are hit:
+
+* The buffered data exceeds 95% of the memory reserved for buffering, or
+* An upstream operator reports that it ran out of memory.
+
+The memory reserved for memory is set by (what?) and managed by (what?)
 
 ## Disk Management
 
