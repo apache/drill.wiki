@@ -6,6 +6,8 @@ Drill provides a large collection of runtime operators used to implement a query
 
 Most class names below are from the `org.apache.drill.exec.physical.impl` package. Operators derive from `RecordBatch`, often via an abstract base class.
 
+For more information see the [Physical Operators](https://drill.apache.org/docs/physical-operators/) docs.
+
 ## HashToRandomExchange
 
 Gets an input row, computes a hash value on the distribution key, determines the destination receiver based on the hash value, and sends the row in a batch operation. The join key or aggregation group-by keys are examples of distribution keys. The destination receiver is a minor fragment on a destination node.
