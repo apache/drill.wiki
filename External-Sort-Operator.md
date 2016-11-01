@@ -73,6 +73,13 @@ The xsort operator spills when one of two memory conditions are hit:
 
 The memory reserved for memory is set by (what?) and managed by (what?)
 
+Memory is managed using two allocators:
+
+    BufferAllocator oAllocator;      // The allocator for the xsort operator itself
+    BufferAllocator copierAllocator; // The allocator for the record copier
+
+The copier allocator is a child of the operator allocator, meaning that the two share the same reservation. (What is the reservation?)
+
 ## Disk Management
 
 Disk management is integrated into the xsort operator class itself. The algorithm is:
