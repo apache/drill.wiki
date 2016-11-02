@@ -66,34 +66,42 @@ The operator spills to disk (when)? batch group size? threshold?
 
 ## Memory Management
 
-The life of a fragment is roughly:
+The life of a fragment containing an external sort is roughly:
 
 * Planner creates the plan, including the `SortPrel` (physical relational operator definition), subclass of `Prel`. This node contains the cost information such as CPU cost, diskI/O cost, number of fields, field width, input row count, and estimated memory cost. The memory cost for a sort is defined as:
-
 ```
 memCost = fieldWidth * numFields * inputRows;
 ```
-
 * Planner creates a `PhysicalOperator` (operator definition) from the `Prel` using `PhysicalPlanCreator`.
+* The `PhysicalOperator` the `AbstractBase` class, sets default memory limits of 1MB (initial), and 10 GB (maximum):
+```
+    public abstract class AbstractBase implements PhysicalOperator{
+      protected long initialAllocation = 1_000_000L;
+      protected long maxAllocation = 10_000_000_000L;
+```
 * `PhysicalPlanCreator` sets a variety of properties. For our purposes, the key properties are the query cost (set by `setCost()` and the memory limits. (The interesting bits is that the `PhysicalPlanCreator` does not actually set the
 limits... See below.)
+* The `Foreman` allocates the total query memory to `ExternalSort` operators in each minor fragment:
+```
+  private void runPhysicalPlan(final PhysicalPlan plan) throws ExecutionSetupException {
+    validatePlan(plan);
+    MemoryAllocationUtilities.setupSortMemoryAllocations(plan, queryContext);
+    ...
+public class MemoryAllocationUtilities {
+  public static void setupSortMemoryAllocations(final PhysicalPlan plan, final QueryContext queryContext) {
+    ...
+      for(final ExternalSort externalSort : sortList) {
+        externalSort.setMaxAllocation(maxSortAlloc);
+      }
+```
 * The `PhysicalOperator` is sent across the wire to each Drillbit.
 * `FragmentExecutor` on each Drillbit calls `ImplCreator` to create the `FragmentRoot` instance for the fragment.
 * Each operator has an `OperatorContext` (implementation: `OperatorContextImpl`) that creates the allocator for the fragment.
 * The `OperatorContext` uses the `PhysicalOperator` which has the initial and maximum allocations for the operator:
-
 ```
     this.allocator = context.getNewChildAllocator(popConfig.getClass().getSimpleName(),
         popConfig.getOperatorId(), popConfig.getInitialAllocation(), popConfig.getMaxAllocation());
 ```
-
-The interesting bit here is that the planner *does not* actually set the memory limits. Instead, they seam to always be set to the defaults defined in `AbstractBase` of 1MB, maximum of 10 GB:
-
-    public abstract class AbstractBase implements PhysicalOperator{
-      protected long initialAllocation = 1_000_000L;
-      protected long maxAllocation = 10_000_000_000L;
-
-A quick search did not reveal how the default values might be customized per fragment or per operator... Thus, it appears that each operator has a memory allocation of (1MB, 10GB). It is not (yet) clear how a leaf operator's allocation "bubbles up" to increase the parent allocator, and how the sum of allocations bubbles up to the root fragment allocator.
 
 ### Spill Conditions
 
