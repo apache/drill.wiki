@@ -85,6 +85,11 @@ The xsort allocator is set from the context during fragment creation. The proces
     this.allocator = context.getNewChildAllocator(popConfig.getClass().getSimpleName(),
         popConfig.getOperatorId(), popConfig.getInitialAllocation(), popConfig.getMaxAllocation());
 
+The allocations default in `AbstractBase` to initial of 1MB, maximum of 10 GB:
+
+    public abstract class AbstractBase implements PhysicalOperator{
+      protected long initialAllocation = 1_000_000L;
+      protected long maxAllocation = 10_000_000_000L;
 
 The copier allocator is a child of the operator allocator, meaning that the two share the same reservation. The copier is given a fixed allocation of 10 MB to 20 MB (decimal) bytes:
 
