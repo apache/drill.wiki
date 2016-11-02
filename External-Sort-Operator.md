@@ -78,7 +78,14 @@ Memory is managed using two allocators:
     BufferAllocator oAllocator;      // The allocator for the xsort operator itself
     BufferAllocator copierAllocator; // The allocator for the record copier
 
-The copier allocator is a child of the operator allocator, meaning that the two share the same reservation. (What is the reservation?)
+The xsort allocator is set from the context:
+
+The copier allocator is a child of the operator allocator, meaning that the two share the same reservation. The copier is given a fixed allocation of 10 MB to 20 MB (decimal) bytes:
+
+    public static final long INITIAL_ALLOCATION = 10_000_000;
+    public static final long MAX_ALLOCATION = 20_000_000;
+    copierAllocator = oAllocator.newChildAllocator(oAllocator.getName() + ":copier",
+        PriorityQueueCopier.INITIAL_ALLOCATION, PriorityQueueCopier.MAX_ALLOCATION);
 
 ## Disk Management
 
