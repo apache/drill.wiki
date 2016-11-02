@@ -66,6 +66,32 @@ The operator spills to disk (when)? batch group size? threshold?
 
 ## Memory Management
 
+The life of a fragment is roughly:
+
+* Planner creates the plan
+* Planner creates a `PhysicalOperator` (operator definition) using `PhysicalPlanCreator`.
+* `PhysicalPlanCreator` sets a variety of properties. For our purposes, the key properties are the query cost (set by `setCost()` and the memory limits. (The interesting bits is that the `PhysicalPlanCreator` does not actually set the
+limits... See below.)
+* The `PhysicalOperator` is sent across the wire to each Drillbit.
+* `FragmentExecutor` on each Drillbit calls `ImplCreator` to create the `FragmentRoot` instance for the fragment.
+* Each operator has an `OperatorContext` (implementation: `OperatorContextImpl`) that creates the allocator for the fragment.
+* The `OperatorContext` uses the `PhysicalOperator` which has the initial and maximum allocations for the operator:
+
+The code:
+
+    this.allocator = context.getNewChildAllocator(popConfig.getClass().getSimpleName(),
+        popConfig.getOperatorId(), popConfig.getInitialAllocation(), popConfig.getMaxAllocation());
+
+The interesting bit here is that the planner *does not* actually set the memory limits. Instead, they seam to always be set to the defaults defined in `AbstractBase` of 1MB, maximum of 10 GB:
+
+    public abstract class AbstractBase implements PhysicalOperator{
+      protected long initialAllocation = 1_000_000L;
+      protected long maxAllocation = 10_000_000_000L;
+
+A quick search did not reveal how the default values might be customized per fragment or per operator... Thus, it appears that each operator has a memory allocation of (1MB, 10GB). It is not (yet) clear how a leaf operator's allocation "bubbles up" to increase the parent allocator, and how the sum of allocations bubbles up to the root fragment allocator.
+
+### Spill Conditions
+
 The xsort operator spills when one of two memory conditions are hit:
 
 * The buffered data exceeds 95% of the memory reserved for buffering, or
@@ -78,23 +104,11 @@ Memory is managed using two allocators:
 
 The xsort allocator is set from the context during fragment creation. The process is generic to all operators:
 
-* `FragmentExecutor` calls `ImplCreator` to create the `FragmentRoot` instance for the fragment.
-* Each operator has an `OperatorContext` (implementation: `OperatorContextImpl`) that creates the allocator for the fragment.
-* The `OperatorContext` has a `PhysicalOperator` (which is really a configuration for a physical operator) which has the initial and maximum allocations for the operator:
-
-    this.allocator = context.getNewChildAllocator(popConfig.getClass().getSimpleName(),
-        popConfig.getOperatorId(), popConfig.getInitialAllocation(), popConfig.getMaxAllocation());
-
-The allocations default in `AbstractBase` to initial of 1MB, maximum of 10 GB:
-
-    public abstract class AbstractBase implements PhysicalOperator{
-      protected long initialAllocation = 1_000_000L;
-      protected long maxAllocation = 10_000_000_000L;
-
 The copier allocator is a child of the operator allocator, meaning that the two share the same reservation. The copier is given a fixed allocation of 10 MB to 20 MB (decimal) bytes:
 
     public static final long INITIAL_ALLOCATION = 10_000_000;
     public static final long MAX_ALLOCATION = 20_000_000;
+    
     copierAllocator = oAllocator.newChildAllocator(oAllocator.getName() + ":copier",
         PriorityQueueCopier.INITIAL_ALLOCATION, PriorityQueueCopier.MAX_ALLOCATION);
 
