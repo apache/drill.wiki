@@ -71,14 +71,20 @@ The xsort operator spills when one of two memory conditions are hit:
 * The buffered data exceeds 95% of the memory reserved for buffering, or
 * An upstream operator reports that it ran out of memory.
 
-The memory reserved for memory is set by (what?) and managed by (what?)
-
 Memory is managed using two allocators:
 
     BufferAllocator oAllocator;      // The allocator for the xsort operator itself
     BufferAllocator copierAllocator; // The allocator for the record copier
 
-The xsort allocator is set from the context:
+The xsort allocator is set from the context during fragment creation. The process is generic to all operators:
+
+* `FragmentExecutor` calls `ImplCreator` to create the `FragmentRoot` instance for the fragment.
+* Each operator has an `OperatorContext` (implementation: `OperatorContextImpl`) that creates the allocator for the fragment.
+* The `OperatorContext` has a `PhysicalOperator` (which is really a configuration for a physical operator) which has the initial and maximum allocations for the operator:
+
+    this.allocator = context.getNewChildAllocator(popConfig.getClass().getSimpleName(),
+        popConfig.getOperatorId(), popConfig.getInitialAllocation(), popConfig.getMaxAllocation());
+
 
 The copier allocator is a child of the operator allocator, meaning that the two share the same reservation. The copier is given a fixed allocation of 10 MB to 20 MB (decimal) bytes:
 
