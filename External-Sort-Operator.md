@@ -68,8 +68,13 @@ The operator spills to disk (when)? batch group size? threshold?
 
 The life of a fragment is roughly:
 
-* Planner creates the plan
-* Planner creates a `PhysicalOperator` (operator definition) using `PhysicalPlanCreator`.
+* Planner creates the plan, including the `SortPrel` (physical relational operator definition), subclass of `Prel`. This node contains the cost information such as CPU cost, diskI/O cost, number of fields, field width, input row count, and estimated memory cost. The memory cost for a sort is defined as:
+
+```
+memCost = fieldWidth * numFields * inputRows;
+```
+
+* Planner creates a `PhysicalOperator` (operator definition) from the `Prel` using `PhysicalPlanCreator`.
 * `PhysicalPlanCreator` sets a variety of properties. For our purposes, the key properties are the query cost (set by `setCost()` and the memory limits. (The interesting bits is that the `PhysicalPlanCreator` does not actually set the
 limits... See below.)
 * The `PhysicalOperator` is sent across the wire to each Drillbit.
@@ -77,10 +82,10 @@ limits... See below.)
 * Each operator has an `OperatorContext` (implementation: `OperatorContextImpl`) that creates the allocator for the fragment.
 * The `OperatorContext` uses the `PhysicalOperator` which has the initial and maximum allocations for the operator:
 
-The code:
-
+```
     this.allocator = context.getNewChildAllocator(popConfig.getClass().getSimpleName(),
         popConfig.getOperatorId(), popConfig.getInitialAllocation(), popConfig.getMaxAllocation());
+```
 
 The interesting bit here is that the planner *does not* actually set the memory limits. Instead, they seam to always be set to the defaults defined in `AbstractBase` of 1MB, maximum of 10 GB:
 
