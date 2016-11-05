@@ -6,6 +6,17 @@ Drill relies heavily on code generation for the data-specific functionality in e
 
 ## Code Generation Workflow
 
+Drill developers prepare for code generation by:
+
+At runtime, code generation is done as follows:
+
+* Each operator has a method to generate the query-specific operator implementation class.
+* The code generation (CG) method creates an instance of `CodeGenerator` using both global and query-specific settings.
+* The `CodeGenerator` gathers information about the new class including its name with is: `org.apache.drill.exec.test.generated.CodeCompiler<TemplateName>Gen<serial-no>` where serial-no is a number assigned to each new generated class from a specific template.
+* Creates one or more `ClassGenerator` "that implement outer and inner classes associated with a particular runtime generated instance."
+* The operator (batch) uses the `ClassGenerator` to build up the operator-specific bits of the class using information specific to this operator instance (specific columns, expressions and so on.)
+
+
 ## Code Generation Components
 
 * `CodeGenerator<T>`: generate the Java source code required to complete the implementation of an abstract template. `T` is the interface that results from compiling and merging the runtime code that is generated.
@@ -15,10 +26,11 @@ Drill relies heavily on code generation for the data-specific functionality in e
 * `FunctionImplementationRegistry`:
 * `OptionManager`: A Javascript-like, prototype-based "stack" of options set from various sources (system, query, etc.) (Used to customize code?)
 * `MappingSet`: 
-* `GeneratorMapping`: Maps the four standard "conceptual" methods (setup, eval, reset, cleanup) to the names of the actual method (if any) in the generated code.
+* `GeneratorMapping`: Maps the four standard "conceptual" methods (setup, eval, reset, cleanup) to the names of the actual method (if any) in the generated code. Many method use a standard set of mappings defined in `ClassGenerator<T>`: `DEFAULT_SCALAR_MAP` and `DEFAULT_CONSTANT_MAP`.
 * [`JCodeModel`](https://codemodel.java.net): "CodeModel is a Java library for code generators; it provides a way to generate Java programs."
 * `FragmentContext`: Provides the `getImplementationClass( )` method which uses the `DrillbitContext` to find the compiler module that generates and compiles the code.
 * `CodeCompiler`: Mechanism to generate and compile code.
+* `ClassGenerator`: Generates an a query-specific class from a template.
 
 ## Example - `ExternalSortBatch`, `SingleBatchSorter`
 
@@ -57,3 +69,11 @@ The following code in `ExternalSortBatch` generates the specialized class:
     return context.getImplementationClass(cg);
   }
 ```
+
+Here, `generateComparisons()` builds up the specific methods needed to do the comparisons needed to implement the sort.
+
+## Code Cache
+
+Drill implements a code cache. The cache holds generated classes. The cache is indexed by the entire body of the generated code. This means that each operator must generate source code, then check if that body of source has already been compiled.
+
+The reason for this approach is that each code generator has a very wide interface: the resulting code is dependent not just on properties of the template and query; but also on properties for the fragment, the query and globally. Thus, the only reliable, known key is the generated source itself rather than the (large number) of parameters used to generate the source.
