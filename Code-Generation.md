@@ -14,3 +14,4 @@ Drill relies heavily on code generation for the data-specific functionality in e
 * `OptionManager`: 
 * `MappingSet`: 
 * `GeneratorMapping`: Maps the four standard "conceptual" methods (setup, eval, reset, cleanup) to the names of the actual method (if any) in the generated code.
+* [`JCodeModel`](https://codemodel.java.net): "CodeModel is a Java library for code generators; it provides a way to generate Java programs." 
