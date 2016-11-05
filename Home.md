@@ -9,3 +9,4 @@ This is an informal set of notes describing Drill internals. The purpose is to s
 * [[Runtime Operator Menagerie]]
 * [[Value Vector Implementation]]
 * [[External Sort Operator]]
+* [[Code Generation]]
