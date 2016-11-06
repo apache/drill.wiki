@@ -112,6 +112,28 @@ The following code in `ExternalSortBatch` generates the specialized class:
 
 Here, `generateComparisons()` builds up the specific methods needed to do the comparisons needed to implement the sort.
 
+The particular case compares nullable VarChar fields. Internally, the code generator looks for a function with the template name of `compare_to_nulls_high` with arguments nullable VarChar. The match is:
+
+```
+  @FunctionTemplate(name = FunctionGenerationHelper.COMPARE_TO_NULLS_HIGH,
+                    scope = FunctionTemplate.FunctionScope.SIMPLE,
+                    nulls = NullHandling.INTERNAL)
+  public static class GCompareVarCharVsVarCharNullHigh implements DrillSimpleFunc {
+    @Param VarCharHolder left;
+    @Param VarCharHolder right;
+    @Output IntHolder out;
+    public void setup() {}
+    public void eval() {
+     outside: {
+      out.value = org.apache.drill.exec.expr.fn.impl.ByteFunctionHelpers.compare(
+          left.buffer, left.start, left.end, right.buffer, right.start, right.end );
+      } // outside
+    }
+  }
+```
+
+The code generator will "inline" the above code. To do that, it needs to create local variables that correspond to the `VarCharHolder` parameters.
+
 ## Code Cache
 
 Drill implements a code cache. The cache holds generated classes. The cache is indexed by the entire body of the generated code. This means that each operator must generate source code, then check if that body of source has already been compiled.
