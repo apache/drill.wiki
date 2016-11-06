@@ -24,12 +24,8 @@ At runtime, code generation is done as follows:
 * The operator (batch) uses the `ClassGenerator` to build up the operator-specific bits of the class using information specific to this operator instance (specific columns, expressions and so on.)
 * Code generation is heavily assisted by pre-defined templates and the `HolderContainer` class that represents a value vector `Holder` class.
 * The `DrillbitContext` provides a `CodeCompiler` utility that generates and compiles the code.
-
-#### Code Cache
-
-The code cache is a mapping from `CodeGenerator` to generated class. The code generator, however, holds onto code with a unique class name. To allow the cache to work, during code generation, `CodeGenerator` replaces the specific class name with "`GenericGenerated`", so that the generic version can be used as a key for the code cache.
-
-`CodeGenerator` computes its hash code based on two attributes: the definition and the generic code. Similarly, the `equals( )` method compares these same two attributes.
+* The `CodeCompiler` has an associated [Google Guava 'LocalCache`](https://github.com/google/guava/wiki/CachesExplained) that holds the compiled classes. `LocalCache` looks up the code, and will call a "loader" object to create the compiled class if it is not found in the cache.
+* If the code must be built, Drill uses the [`org.reflections`](https://github.com/ronmamo/reflections) toolkit to do the work.
 
 ## Code Generation Components
 
@@ -43,8 +39,27 @@ The code cache is a mapping from `CodeGenerator` to generated class. The code ge
 * `GeneratorMapping`: Maps the four standard "conceptual" methods (setup, eval, reset, cleanup) to the names of the actual method (if any) in the generated code. Many method use a standard set of mappings defined in `ClassGenerator<T>`: `DEFAULT_SCALAR_MAP` and `DEFAULT_CONSTANT_MAP`.
 * [`JCodeModel`](https://codemodel.java.net): "CodeModel is a Java library for code generators; it provides a way to generate Java programs."
 * `FragmentContext`: Provides the `getImplementationClass( )` method which uses the `DrillbitContext` to find the compiler module that generates and compiles the code.
-* `CodeCompiler`: Mechanism to generate and compile code.
+* `CodeCompiler`: Mechanism to generate and compile code. Holds the code cache (with a limit of 1000 entries.)
 * `ClassGenerator`: Generates an a query-specific class from a template.
+
+#### Code Cache
+
+The code cache is a mapping from `CodeGenerator` to generated class. The code generator, however, holds onto code with a unique class name. To allow the cache to work, during code generation, `CodeGenerator` replaces the specific class name with "`GenericGenerated`", so that the generic version can be used as a key for the code cache.
+
+`CodeGenerator` computes its hash code based on two attributes: the definition and the generic code. Similarly, the `equals( )` method compares these same two attributes.
+
+The code cache is stored in a [Google Guava `LocalCache`](https://github.com/google/guava/wiki/CachesExplained). It turns out the this class *does not* call the standard `Object.hash()` method, instead calling `System.identityHashCode()` to get an identity hash code for the object itself. This means that Drill never actually reuses classes and instead generates a new class for each operator.
+
+`LocalCache` has three very useful features:
+
+1. It is concurrent. If a new object must be added to the cache, it locks that cache entry, builds the item, and unlocks. This ensures that if two threads ask for the same value, the first one builds it and the second one waits for completion.
+2. It has "build if absent" semantics. (See `CodeCompiler.Loader`.)
+3. It will expire old entries after a period of time or when the cache size goes above some threshold. The code cache holds up to 1000 entries.
+
+Other notes:
+
+* `LocalCache` provides the means to gather statistics for the hit rate, etc. Drill does not currently use this feature.
+* `LocalCache` provides a callback to remove a class. It would seem that a class must reside in a `ClassLoader`. Wouldn't we need a removal method to remove an expired class from the class loader?
 
 ## Example - `ExternalSortBatch`, `SingleBatchSorter`
 
