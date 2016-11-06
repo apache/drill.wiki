@@ -2,6 +2,13 @@
 
 Drill relies heavily on code generation for the data-specific functionality in each operator. For example, the FilterBatch (implements the SQL WHERE clause) generates code for the actual filter condition. Code generation is necessary because Drill works with a large number of data types (over 120 different value vector implementations) and many kinds of expressions. The alternative, an interpreter, would be expensive to maintain (given the large number of value vector types) and slower to execute.
 
+Drill has two major forms of code generation:
+
+1. The FreeMarker-based code generation done during the build process, and
+2. The `JCode`-based code generation done at execution time.
+
+This writeup focuses on the second form.
+
 (Code generation seems to follow a pattern established by Hive? Need to research.)
 
 ## Code Generation Workflow
@@ -15,7 +22,14 @@ At runtime, code generation is done as follows:
 * The `CodeGenerator` gathers information about the new class including its name with is: `org.apache.drill.exec.test.generated.CodeCompiler<TemplateName>Gen<serial-no>` where serial-no is a number assigned to each new generated class from a specific template.
 * Creates one or more `ClassGenerator` "that implement outer and inner classes associated with a particular runtime generated instance."
 * The operator (batch) uses the `ClassGenerator` to build up the operator-specific bits of the class using information specific to this operator instance (specific columns, expressions and so on.)
+* Code generation is heavily assisted by pre-defined templates and the `HolderContainer` class that represents a value vector `Holder` class.
+* The `DrillbitContext` provides a `CodeCompiler` utility that generates and compiles the code.
 
+#### Code Cache
+
+The code cache is a mapping from `CodeGenerator` to generated class. The code generator, however, holds onto code with a unique class name. To allow the cache to work, during code generation, `CodeGenerator` replaces the specific class name with "`GenericGenerated`", so that the generic version can be used as a key for the code cache.
+
+`CodeGenerator` computes its hash code based on two attributes: the definition and the generic code. Similarly, the `equals( )` method compares these same two attributes.
 
 ## Code Generation Components
 
