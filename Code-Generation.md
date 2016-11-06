@@ -25,7 +25,11 @@ At runtime, code generation is done as follows:
 * Code generation is heavily assisted by pre-defined templates and the `HolderContainer` class that represents a value vector `Holder` class.
 * The `DrillbitContext` provides a `CodeCompiler` utility that generates and compiles the code.
 * The `CodeCompiler` has an associated [Google Guava 'LocalCache`](https://github.com/google/guava/wiki/CachesExplained) that holds the compiled classes. `LocalCache` looks up the code, and will call a "loader" object to create the compiled class if it is not found in the cache.
-* If the code must be built, Drill uses the [`org.reflections`](https://github.com/ronmamo/reflections) toolkit to do the work.
+* If the code does not yet exist, the code is generated as follows.
+* Invokes `QueryClassLoader.getClassByteCode` to compile the code.
+* Selects the configured compiler (Janino or JDK).
+* The generated code is compiled into byte codes.
+* The compiled code is merged with template code. (Yes, the byte code from the generated class is combined, at the byte code level, with the template class to create a combined class for which there never was any source code. See [this blog post](http://www.jroller.com/eu/entry/merging_class_methods_with_asm) and [this paper](http://asm.ow2.org/current/asm-transformations.pdf) for information.)
 
 ## Code Generation Components
 
@@ -48,7 +52,7 @@ The code cache is a mapping from `CodeGenerator` to generated class. The code ge
 
 `CodeGenerator` computes its hash code based on two attributes: the definition and the generic code. Similarly, the `equals( )` method compares these same two attributes.
 
-The code cache is stored in a [Google Guava `LocalCache`](https://github.com/google/guava/wiki/CachesExplained). It turns out the this class *does not* call the standard `Object.hash()` method, instead calling `System.identityHashCode()` to get an identity hash code for the object itself. This means that Drill never actually reuses classes and instead generates a new class for each operator.
+The code cache is stored in a [Google Guava `LocalCache`](https://github.com/google/guava/wiki/CachesExplained). 
 
 `LocalCache` has three very useful features:
 
@@ -60,6 +64,13 @@ Other notes:
 
 * `LocalCache` provides the means to gather statistics for the hit rate, etc. Drill does not currently use this feature.
 * `LocalCache` provides a callback to remove a class. It would seem that a class must reside in a `ClassLoader`. Wouldn't we need a removal method to remove an expired class from the class loader?
+* (Note: this is probably wrong) It turns out the this class *does not* call the standard `Object.hash()` method, instead calling `System.identityHashCode()` to get an identity hash code for the object itself. This means that Drill never actually reuses classes and instead generates a new class for each operator. This is because Drill does not set the `CacheBuilder.keyEquivalence()` object, so that `LocalCache` 
+
+## Code Transformations
+
+An unusual aspect of Drill's code generation system is the use of the [ASM](http://asm.ow2.org) package to merge Java classes. Byte code manipulation appeared to grow out of the [Aspect Oriented Programming](http://asm.ow2.org/current/asm-transformations.pdf) community, and appears to be used by projects such as HBase. A good place to start is [this tutorial](http://download.forge.objectweb.org/asm/asm4-guide.pdf).
+
+The code transformer attempts to do [scalar replacement](http://www.stefankrause.net/wp/?p=64) (which also seems to be a feature of the JVM itself.) More information is available in [this paper](http://ssw.jku.at/Research/Papers/Stadler14PhD/).
 
 ## Example - `ExternalSortBatch`, `SingleBatchSorter`
 
