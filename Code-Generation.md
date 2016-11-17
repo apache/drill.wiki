@@ -23,9 +23,18 @@ Code generation is a complex topic covered over multiple pages:
 
 ## References
 
+Compilers:
+
 * [`JavaCompiler`](http://docs.oracle.com/javase/6/docs/api/javax/tools/JavaCompiler.html) in the JDK.
 * [`javax.tools`](http://www.ibm.com/developerworks/java/library/j-jcomp/) explanation.
 * [Janino Compiler](http://janino-compiler.github.io/janino/)
+
+Byte code manipulation:
+
+* [ASM Package](http://asm.ow2.org/)
+* [ASM Tutorial](http://download.forge.objectweb.org/asm/asm4-guide.pdf)
+* [Merging Class Methods with ASM](http://www.jroller.com/eu/entry/merging_class_methods_with_asm)
+* [Scalar replacement research paper](http://ssw.jku.at/Research/Papers/Stadler14PhD/)
 
 ## Compilation Framework
 
