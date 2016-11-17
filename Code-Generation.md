@@ -272,3 +272,7 @@ Notice that that source code makes use of temporary objects:
 ```
 
 Here we can see that the `NullableVarCharHolder` has been removed; replaced by a series of local variables.
+
+## Compilation Framework
+
+Java compilation in Java itself is based on the [```JavaCompiler```](http://docs.oracle.com/javase/6/docs/api/javax/tools/JavaCompiler.html) class. The [```javax.tools```](http://www.ibm.com/developerworks/java/library/j-jcomp/) provides a dynamic compilation framework.
