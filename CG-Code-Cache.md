@@ -1,5 +1,11 @@
 # Code Cache
 
+Drill implements a code cache. The cache holds generated classes. The cache is indexed by the entire body of the generated code. This means that each operator must generate source code, then check if that body of source has already been compiled.
+
+The reason for this approach is that each code generator has a very wide interface: the resulting code is dependent not just on properties of the template and query; but also on properties for the fragment, the query and globally. Thus, the only reliable, known key is the generated source itself rather than the (large number) of parameters used to generate the source.
+
+## Implementation
+
 The code cache is a mapping from `CodeGenerator` to generated class. The code generator, however, holds onto code with a unique class name. To allow the cache to work, during code generation, `CodeGenerator` replaces the specific class name with "`GenericGenerated`", so that the generic version can be used as a key for the code cache.
 
 `CodeGenerator` computes its hash code based on two attributes: the definition and the generic code. Similarly, the `equals( )` method compares these same two attributes.
