@@ -11,7 +11,7 @@ At runtime, code generation is done as follows:
 * The operator (batch) uses the `ClassGenerator` to build up the operator-specific bits of the class using information specific to this operator instance (specific columns, expressions and so on.)
 * Code generation is heavily assisted by pre-defined templates and the `HolderContainer` class that represents a value vector `Holder` class.
 * The `DrillbitContext` provides a `CodeCompiler` utility that generates and compiles the code.
-* The `CodeCompiler` has an associated [Google Guava 'LocalCache`](https://github.com/google/guava/wiki/CachesExplained) that holds the compiled classes. `LocalCache` looks up the code, and will call a "loader" object to create the compiled class if it is not found in the cache.
+* The `CodeCompiler` has an associated [Google Guava `LocalCache`](https://github.com/google/guava/wiki/CachesExplained) that holds the compiled classes. `LocalCache` looks up the code, and will call a "loader" object to create the compiled class if it is not found in the cache.
 * If the code does not yet exist, the code is generated as follows.
 * Invokes `QueryClassLoader.getClassByteCode` to compile the code.
 * Selects the configured compiler (Janino or JDK).
