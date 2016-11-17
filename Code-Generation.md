@@ -16,45 +16,9 @@ This writeup focuses on the second form.
 Code generation is a complex topic covered over multiple pages:
 
 * [[Code Generation Workflow|CG Workflow]]
+* [[Components|CG Components]]
+* [[Code Cache|CG Code Cache]]
 
-## Code Generation Components
-
-* `CodeGenerator<T>`: generate the Java source code required to complete the implementation of an abstract template. `T` is the interface that results from compiling and merging the runtime code that is generated.
-* `TemplateClassDefinition<T>`: Identifies the interface which the code will implement, along with the template code used to (what?). Also provides a serial number for classes generated from this template. The template is created from the interface that the generated code is to implement.
-* `SignatureHolder`: (Seems to hold information about the class to be generated: methods and so on.)
-* `CodeGeneratorMethod`: (Describes one method in the generated code: name, return value, arguments, etc.)
-* `FunctionImplementationRegistry`:
-* `OptionManager`: A Javascript-like, prototype-based "stack" of options set from various sources (system, query, etc.) (Used to customize code?)
-* `MappingSet`: 
-* `GeneratorMapping`: Maps the four standard "conceptual" methods (setup, eval, reset, cleanup) to the names of the actual method (if any) in the generated code. Many method use a standard set of mappings defined in `ClassGenerator<T>`: `DEFAULT_SCALAR_MAP` and `DEFAULT_CONSTANT_MAP`.
-* [`JCodeModel`](https://codemodel.java.net): "CodeModel is a Java library for code generators; it provides a way to generate Java programs."
-* `FragmentContext`: Provides the `getImplementationClass( )` method which uses the `DrillbitContext` to find the compiler module that generates and compiles the code.
-* `CodeCompiler`: Mechanism to generate and compile code. Holds the code cache (with a limit of 1000 entries.)
-* `ClassGenerator`: Generates an a query-specific class from a template.
-* `QueryClassLoader`: Class loader for generated code. This loader not only provides access to the code, it is the gateway to compiling the code via the associated `ClassCompilerSelector` class.
-* `AbstractClassCompiler`: Base class for the supported Java compilers.
-* `JaninoClassCompiler`: Class compiler based on [Janino[(http://janino-compiler.github.io/janino/).
-* `JDKClassCompiler`: Class compiler based on the [standard Java compiler]((http://docs.oracle.com/javase/6/docs/api/javax/tools/JavaCompiler.html)). (Actually, the JRE compiler since, in modern Java, the JDK is not required for programmatic compilation.)
-
-#### Code Cache
-
-The code cache is a mapping from `CodeGenerator` to generated class. The code generator, however, holds onto code with a unique class name. To allow the cache to work, during code generation, `CodeGenerator` replaces the specific class name with "`GenericGenerated`", so that the generic version can be used as a key for the code cache.
-
-`CodeGenerator` computes its hash code based on two attributes: the definition and the generic code. Similarly, the `equals( )` method compares these same two attributes.
-
-The code cache is stored in a [Google Guava `LocalCache`](https://github.com/google/guava/wiki/CachesExplained). 
-
-`LocalCache` has three very useful features:
-
-1. It is concurrent. If a new object must be added to the cache, it locks that cache entry, builds the item, and unlocks. This ensures that if two threads ask for the same value, the first one builds it and the second one waits for completion.
-2. It has "build if absent" semantics. (See `CodeCompiler.Loader`.)
-3. It will expire old entries after a period of time or when the cache size goes above some threshold. The code cache holds up to 1000 entries.
-
-Other notes:
-
-* `LocalCache` provides the means to gather statistics for the hit rate, etc. Drill does not currently use this feature.
-* `LocalCache` provides a callback to remove a class. It would seem that a class must reside in a `ClassLoader`. Wouldn't we need a removal method to remove an expired class from the class loader?
-* (Note: this is probably wrong) It turns out the this class *does not* call the standard `Object.hash()` method, instead calling `System.identityHashCode()` to get an identity hash code for the object itself. This means that Drill never actually reuses classes and instead generates a new class for each operator. This is because Drill does not set the `CacheBuilder.keyEquivalence()` object, so that `LocalCache` 
 
 ## Code Transformations
 
