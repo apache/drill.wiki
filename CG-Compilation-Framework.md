@@ -1,5 +1,8 @@
 # Compilation Framework
 
+Once the code is generated, it must be compiled. Compilation is a bit of an involved process. Basic flow:
+
+* The operator invokes `
 ## JDK Compiler
 
 The "JDK compiler" uses the built-in Java compiler (which is, in modern Java, available in the JRE itself.) Java compilation in Java itself is based on the [`JavaCompiler`](http://docs.oracle.com/javase/6/docs/api/javax/tools/JavaCompiler.html) class. The [`javax.tools`](http://www.ibm.com/developerworks/java/library/j-jcomp/) provides a dynamic compilation framework. The IBM article provides a sample app that compiles Java classes from in-memory sources.
