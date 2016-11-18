@@ -1,5 +1,10 @@
 # Code Generation Components
 
+## Global
+
+* `CodeCompiler`: Mechanism to generate and compile code. Holds the global code cache (with a limit of 1000 entries.)
+* `ClassTransformer`: Compiles, merges and transforms classes created from generated code. Works with the ASM byte code manipulation library to perform the byte code transforms.
+
 ## Code Generation
 
 * `CodeGenerator<T>`: generate the Java source code required to complete the implementation of an abstract template. `T` is the interface that results from compiling and merging the runtime code that is generated.
@@ -15,7 +20,6 @@
 
 ## Managing the Generated Class Files
 
-* `CodeCompiler`: Mechanism to generate and compile code. Holds the code cache (with a limit of 1000 entries.)
 * `QueryClassLoader`: Class loader for generated code. This loader not only provides access to the code, it is the gateway to compiling the code via the associated `ClassCompilerSelector` class.
 * `AbstractClassCompiler`: Base class for the supported Java compilers.
 * `JaninoClassCompiler`: Class compiler based on [Janino[(http://janino-compiler.github.io/janino/).
