@@ -1,8 +1,10 @@
 # Compilation Framework
 
-## Background
+## JDK Compiler
 
-Java compilation in Java itself is based on the [`JavaCompiler`](http://docs.oracle.com/javase/6/docs/api/javax/tools/JavaCompiler.html) class. The [`javax.tools`](http://www.ibm.com/developerworks/java/library/j-jcomp/) provides a dynamic compilation framework. The IBM article provides a sample app that compiles Java classes from in-memory sources.
+The "JDK compiler" uses the built-in Java compiler (which is, in modern Java, available in the JRE itself.) Java compilation in Java itself is based on the [`JavaCompiler`](http://docs.oracle.com/javase/6/docs/api/javax/tools/JavaCompiler.html) class. The [`javax.tools`](http://www.ibm.com/developerworks/java/library/j-jcomp/) provides a dynamic compilation framework. The IBM article provides a sample app that compiles Java classes from in-memory sources.
+
+Drill's implementation is similar to the approach outlined in the IBM article. The `DrillJavaFileManager` manages the (virtual) source and class files, `DrillJavaFileObject` manages each file.
 
 ## Debugging Hints
 
