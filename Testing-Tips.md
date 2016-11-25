@@ -9,6 +9,7 @@ Good references:
 * [Hamcrest Java on GitHub](https://github.com/hamcrest/JavaHamcrest)
 * [Understanding JUnit method order execution](https://garygregory.wordpress.com/2011/09/25/understaning-junit-method-order-execution/). Good overview of how the before/after annotations work.
 * See also the [update](https://garygregory.wordpress.com/2013/01/23/understanding-junit-method-order-execution-updated-for-version-4-11/) to the above.
+* [Using JUnit with Maven](https://github.com/junit-team/junit4/wiki/Use-with-Maven)
 
 ## JUnit/Hamcrest Idioms
 
@@ -30,11 +31,32 @@ Drill tests use the JUnit 4 series that uses annotations to identify tests. Dril
 * Tests that need a temporary file system folder use the [`@TemporaryFolder` rule](https://github.com/junit-team/junit4/wiki/Rules#temporaryfolder-rule).
 * The base `DrillTest` class uses the [`TestName` rule](https://github.com/junit-team/junit4/wiki/Rules#testname-rule) to make the current test name available to code: `System.out.println( TEST_NAME );`.
 
+### Additional Resources
+
 Some other resources that may be of interest moving forward:
 
 * [JUnitParams](https://github.com/Pragmatists/JUnitParams) - a cleaner way to parameterize tests.
 * [Assumptions](https://github.com/junit-team/junit4/wiki/Assumptions-with-assume) for declaring dependencies and environment setup that a test assumes.
 * [JUnit Rules](https://github.com/junit-team/junit4/wiki/Rules) may occasionally be helpful for specialized tests.
 * [Categories](https://github.com/junit-team/junit4/wiki/Categories) to, perhaps, identify those "smoke" tests that should be run frequently, and a larger, more costly set of "full" tests to be run before commits, etc.
+* [System Rules][http://stefanbirkner.github.io/system-rules/] - 
+A collection of JUnit rules for testing code that uses `java.lang.System` such as printing to `System.out`, environment variables, etc.
+* The [`Stopwatch` rule](https://github.com/junit-team/junit4/blob/master/doc/ReleaseNotes4.12.md#pull-request-552-pull-request-937-stopwatch-rule) added in JUnit 4.12 to measure the time a test takes.
+* the [`DisableonDebug` rule](https://github.com/junit-team/junit4/blob/master/doc/ReleaseNotes4.12.md#pull-request-956-disableondebug-rule) added in JUnit 4.12 which can turn off other rules when needed in a debug session (to prevent, say, timeouts, etc.)
 
 ## Drill Test Structure
+
+## Maven
+
+The root Drill `pom.xml` declares a test-time dependency on [JUnit 4.11](https://github.com/junit-team/junit4/wiki/Use-with-Maven):
+
+```
+    <dependency>
+      <groupId>junit</groupId>
+      <artifactId>junit</artifactId>
+      <version>4.11</version>
+      <scope>test</scope>
+    </dependency>
+```
+
+Since this dependency is in the root POM, there is no need to add it to the POM files of each Drill module.
