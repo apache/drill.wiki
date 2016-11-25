@@ -1,6 +1,8 @@
 # Testing Tips
 
-Drill makes extensive use of JUnit for testing. Most of us know the basics of JUnit. Drill uses many advanced features that we mention here.
+Drill makes extensive use of [JUnit](http://junit.org/junit4/) for testing. Most of us know the basics of JUnit. Drill uses many advanced features that we mention here. Drill uses [JUnit 4](http://junit.org/junit4/), currently version 4.11.
+
+The purpose of this page is to provide pointers to the JUnit information you need to work with Drill. We don't repeat that information, just provide pointers; you will want to follow the links and read the original material to get a complete understanding of Drill's JUnit usage.
 
 Good references:
 
