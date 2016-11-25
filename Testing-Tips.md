@@ -4,6 +4,7 @@ Drill makes extensive use of JUnit for testing. Most of us know the basics of JU
 
 Good references:
 
+* [Tutorial](https://github.com/junit-team/junit4/wiki/Getting-started) if you are new to JUnit.
 * [JUnit Wiki](http://junit.org/junit4/), especially the Usage and Idioms section.
 * [Hamcrest Tutorial](http://code.google.com/p/hamcrest/wiki/Tutorial)
 * [Hamcrest Java on GitHub](https://github.com/hamcrest/JavaHamcrest)
