@@ -1,8 +1,10 @@
 # Testing Tips
 
-Drill makes extensive use of [JUnit](http://junit.org/junit4/) for testing. Most of us know the basics of JUnit. Drill uses many advanced features that we mention here. Drill uses [JUnit 4](http://junit.org/junit4/), currently version 4.11.
+Drill makes extensive use of [JUnit](http://junit.org/junit4/) and other libraries for testing. This page provides pointers to the information you need to work with Drill tests. We don't repeat that information; you will want to follow the links and read the original material to get a complete understanding of the libraries that Drill uses.
 
-The purpose of this page is to provide pointers to the JUnit information you need to work with Drill. We don't repeat that information, just provide pointers; you will want to follow the links and read the original material to get a complete understanding of Drill's JUnit usage.
+## JUnit
+
+Most of us know the basics of JUnit. Drill uses many advanced features that we mention here. Drill uses [JUnit 4](http://junit.org/junit4/), currently version 4.11.
 
 Good references:
 
@@ -14,7 +16,7 @@ Good references:
 * See also the [update](https://garygregory.wordpress.com/2013/01/23/understanding-junit-method-order-execution-updated-for-version-4-11/) to the above.
 * [Using JUnit with Maven](https://github.com/junit-team/junit4/wiki/Use-with-Maven)
 
-## JUnit/Hamcrest Idioms
+### JUnit/Hamcrest Idioms
 
 Drill tests use the JUnit 4 series that uses annotations to identify tests. Drill makes use of the "Hamcrest" additions (which seem to have come from a separate project, later merged into JUnit, hence the strange naming.) Basic rules:
 
@@ -46,6 +48,14 @@ Some other resources that may be of interest moving forward:
 A collection of JUnit rules for testing code that uses `java.lang.System` such as printing to `System.out`, environment variables, etc.
 * The [`Stopwatch` rule](https://github.com/junit-team/junit4/blob/master/doc/ReleaseNotes4.12.md#pull-request-552-pull-request-937-stopwatch-rule) added in JUnit 4.12 to measure the time a test takes.
 * the [`DisableonDebug` rule](https://github.com/junit-team/junit4/blob/master/doc/ReleaseNotes4.12.md#pull-request-956-disableondebug-rule) added in JUnit 4.12 which can turn off other rules when needed in a debug session (to prevent, say, timeouts, etc.)
+
+## JMockit
+
+Drill depends on the [Mockit](http://jmockit.org/index.html) framework. (Need to find & document usages.)
+
+## Mockito
+
+Drill depends on the [Mockito](http://site.mockito.org) framework. (Need to find & document usages.)
 
 ## Drill Test Structure
 
