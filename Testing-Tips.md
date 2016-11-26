@@ -103,6 +103,20 @@ Drill depends on the [Mockito](http://site.mockito.org) framework. (Need to find
 
 ## Drill Test Structure
 
+## Test Logging
+
+Drill code makes extensive use of logging to provide the developer with in-depth information about Drill's internals. The logging is vital when tracking down a problem, but a distraction at other times. To control logging, you must understand the various forms of logging and logging control.
+
+A production Drill uses [Logback Classic](http://logback.qos.ch) as its logger and controls logging via the `$DRILL_HOME/conf/logback.xml` (or, alternatively, `$DRILL_SITE/logback.xml`) file. This configure is _not_ used when testing, however.
+
+When you run Drill tests via an IDE, the tests still use Logback Classic which looks for its `logback.xml` feel on the class path. Logback will find one in `drill-common/src/test/resources` (which is available on the class path as just `logbook.xml`.) If you see a bunch of Logback logging messages, then the key problem is that multiple copies of `logback.xml` exist on the class path. (At the time of this writing, we're working to clean up the multiple copies.) Configure logging in this test file. For example, to set the debug log level:
+```
+  <logger name="org.apache.drill" additivity="false">
+    <level value="debug" />
+```
+
+However, when you run tests via Maven (see below), tests run within the Maven JVM and (TBD)
+
 ## Maven
 
 The root Drill `pom.xml` declares a test-time dependency on [JUnit 4.11](https://github.com/junit-team/junit4/wiki/Use-with-Maven):
@@ -144,6 +158,24 @@ You can [run individual tests](http://maven.apache.org/components/surefire/maven
 ```
 mvn surefire:test -Dtest=TestCircle
 ```
+### Logging
+
+Maven output is controlled by [Maven's logging mechanism](https://maven.apache.org/maven-logging.html) which seems to be [SLF4J Simple](http://www.slf4j.org/apidocs/org/slf4j/impl/SimpleLogger.html).
+
+To "quiet" the amount of Maven output, you must modify the logging configuration file in your Maven installation. (There seems to be no way to modify logging in the POM file itself.)
+
+```
+$ cd `dirname \`which mvn\``/../conf/logging
+$ pwd # Should print /some/path/apache-maven-3.x.y/conf/logging
+$ vi simplelogger.properties
+```
+The following suppresses all but the most of Maven's "info" logging:
+```
+#org.slf4j.simpleLogger.defaultLogLevel=info
+org.slf4j.simpleLogger.defaultLogLevel=warn
+```
+
+Since this is a Maven configuration (not a POM file change), you must make it on each machine on which you run Maven.
 
 ## Eclipse
 
