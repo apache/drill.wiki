@@ -26,6 +26,16 @@ Simply closing these projects in Eclipse seems to be fine when working on the co
 
 Doing the above removes the all the red error indicators from your Drill projects in Eclipse.
 
+## Preparing a Build for Eclipse
+
+Since Eclipse cannot do the full Drill build, you must help it. When you switch branches in Git, to a full build:
+
+```
+git clean install -DskipTests
+```
+
+Doing the above builds the parts of Drill that Eclipse cannot. Then, switch to Eclipse which can do incremental Java builds from there on out.
+
 ## Running JMockit-based Tests in Eclipse
 
 You can waste vast amounts of time trying to get JMockit-based tests to run in Eclipse. You may encounter cryptic errors such as:
@@ -33,10 +43,13 @@ You can waste vast amounts of time trying to get JMockit-based tests to run in E
 ```
 NoClassdefFoundError org.junit.runner.Runner
 ...
-java.lang.UnsupportedClassVersionError: com/sun/tools/attach/spi/AttachProvider : Unsupported major.minor version 52.0
+java.lang.UnsupportedClassVersionError: com/sun/tools/attach/spi/AttachProvider :
+      Unsupported major.minor version 52.0
 ```
 
-To solve these errors, you must have a consistent version of Java used by Maven and Eclipse. Drill still builds with Java 7, though Java 8 has been the current version for quite some time. To get everything to build, choose a version. Here, I chose Java 8.
+The first error says that JUnit could not find the test runner defined within JMockit. This is sometimes due to a class path error. But, it can also be due to the second error (which is hidden by JUnit and reported as the first error.) The error is telling you that you compiled the code for Java 8 (Major version 52) but was being run by an earlier version (the one that Eclipse helpfully chose.)
+
+To solve these errors, you must have a consistent version of Java used by Maven and Eclipse. Drill still builds with Java 7, though Java 8 has been the current version for quite some time. To get everything to build, choose one version. Here, I chose Java 8.
 
 * Ensure that the target version of Java is installed on your machine. (Here I assume a Mac.)
 * Ensure that Eclipse runs with that version. Follow [these instructions](https://wiki.eclipse.org/Eclipse.ini#-vm_value:_Mac_OS_X_Example). (I found I had to use the full class path.)
@@ -51,4 +64,8 @@ To solve these errors, you must have a consistent version of Java used by Maven 
           <target>1.8</target>
 ```
 
-* Select the Drill root project in the Package Explorer and, from the context menu, choose Maven -> Update project.
+* Select the Drill root project in the Package Explorer and, from the context menu, choose Maven -> Update Project.
+
+If you still encounter the errors, figure out which part of the build/run process uses the wrong Java version.
+
+* In the Debug view, select the test that failed and choose Properties from the context menu. Look at the launch command. Ensure that it used the selected JDK version.
