@@ -25,3 +25,30 @@ It appears that certain projects contain known issues:
 Simply closing these projects in Eclipse seems to be fine when working on the core Drill.
 
 Doing the above removes the all the red error indicators from your Drill projects in Eclipse.
+
+## Running JMockit-based Tests in Eclipse
+
+You can waste vast amounts of time trying to get JMockit-based tests to run in Eclipse. You may encounter cryptic errors such as:
+
+```
+NoClassdefFoundError org.junit.runner.Runner
+...
+java.lang.UnsupportedClassVersionError: com/sun/tools/attach/spi/AttachProvider : Unsupported major.minor version 52.0
+```
+
+To solve these errors, you must have a consistent version of Java used by Maven and Eclipse. Drill still builds with Java 7, though Java 8 has been the current version for quite some time. To get everything to build, choose a version. Here, I chose Java 8.
+
+* Ensure that the target version of Java is installed on your machine. (Here I assume a Mac.)
+* Ensure that Eclipse runs with that version. Follow [these instructions](https://wiki.eclipse.org/Eclipse.ini#-vm_value:_Mac_OS_X_Example). (I found I had to use the full class path.)
+* Ensure that Eclipse has that JDK version set as the default version in Eclipse -> Preferences -> Java -> Installed JREs.
+* In the `drill-root/pom.xml`, select the JDK version of your choice:
+
+```
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <source>1.8</source>
+          <target>1.8</target>
+```
+
+* Select the Drill root project in the Package Explorer and, from the context menu, choose Maven -> Update project.
