@@ -53,7 +53,13 @@ A collection of JUnit rules for testing code that uses `java.lang.System` such a
 
 ## JMockit
 
-Drill depends on the [Mockit](http://jmockit.org/index.html) framework. (Need to find & document usages.)
+Drill is built as a highly-[coupled](https://en.wikipedia.org/wiki/Coupling_(computer_programming)) network of classes. That is, each part of Drill directly depends on many other parts. This structure reflects the complexity of the problem that Drill solves, but the resulting tight coupling works against us when testing components in isolation. (The very definition of tight coupling is that components cannot be easily isolated.)
+
+A solution to this problem is "mocking": the idea that we substitute an "artificial" dependency for the real one. Drill uses the [Mockit](http://jmockit.org/index.html) framework for this purpose.
+
+References:
+
+* [JMockit Tutorial](http://jmockit.org/tutorial/Mocking.html) - A comprehensive guide to the purpose and operation of JMockit.
 
 ## Mockito
 
@@ -75,3 +81,16 @@ The root Drill `pom.xml` declares a test-time dependency on [JUnit 4.11](https:/
 ```
 
 Since this dependency is in the root POM, there is no need to add it to the POM files of each Drill module.
+
+## Eclipse
+
+Using JUnit with Eclipse is trivial:
+
+* To run all tests in a class, select the class name (or ensure no text is selected) and use the context menu option Debug As... --> JUnit.
+* To run a single test, select the name of the test method, and invoke the same menu command.
+
+Using JMockit is a bit more fussy. See the [Getting Started](http://jmockit.org/gettingStarted.html#library) page for info.
+
+## IntelliJ
+
+Hey IntelliJ users, what advice can we put here?
