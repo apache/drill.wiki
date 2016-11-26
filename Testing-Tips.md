@@ -115,7 +115,38 @@ When you run Drill tests via an IDE, the tests still use Logback Classic which l
     <level value="debug" />
 ```
 
-However, when you run tests via Maven (see below), tests run within the Maven JVM and (TBD)
+However, when you run tests via Maven (see below), tests run using the Surefire plugin (see below), but, strangely, _do not_ use Maven's own logging (see below). Instead, Surefire [seems to use Java util logging](http://bpossolo.blogspot.com/2013/04/configuring-javautillogging-for-unit.html). You can control the logging output of tests in several ways.
+
+To control logging for every build, configure logging per [this blog post](http://bpossolo.blogspot.com/2013/04/configuring-javautillogging-for-unit.html). While Logback looks for its configuration file on the class path, Java util logging does not. Instead, you must specify the path to the config file via a system property: `java.util.logging.config.file`.
+
+First, create a Java util logging configuration file (which is distinct from the normal Logback configuration):
+```
+drill-root/src/test/resources/logging.properties
+```
+Add the following content:
+```
+handlers = java.util.logging.ConsoleHandler
+.level = WARN
+```
+Then, modify the Drill root `pom.xml` file:
+```
+ <artifactId>maven-surefire-plugin</artifactId>
+ ...
+  <systemPropertyVariables>
+   ...
+   <java.util.logging.config.file>
+   src/test/resources/logging.properties
+   </java.util.logging.config.file>
+  ...
+```
+
+However, I could not get the above to actually work... This [Stack Overflow post](http://stackoverflow.com/questions/3939072/logging-level-under-maven-surefire) suggests to use a command line argument:
+```
+mvn surefire:test -Dtest=TestClassPathScanner \
+-Djava.util.logging.config.file=/path/to/drill/src/test/resources/logging.properties
+```
+
+But, that does not work for me either...
 
 ## Maven
 
@@ -154,10 +185,12 @@ Drill uses the [Maven Surefire plugin](http://maven.apache.org/components/surefi
             </additionalClasspathElements>
 ```
 
-You can [run individual tests](http://maven.apache.org/components/surefire/maven-surefire-plugin/examples/single-test.html) as follows:
+You can [run individual tests](http://maven.apache.org/components/surefire/maven-surefire-plugin/examples/single-test.html) as follows. First, cd into the project that contains the test. Then, run the test. (You'll get an error if you try to run the test from the root Drill directory.)
 ```
+cd /path/to/drill/project
 mvn surefire:test -Dtest=TestCircle
 ```
+
 ### Logging
 
 Maven output is controlled by [Maven's logging mechanism](https://maven.apache.org/maven-logging.html) which seems to be [SLF4J Simple](http://www.slf4j.org/apidocs/org/slf4j/impl/SimpleLogger.html).
