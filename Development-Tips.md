@@ -69,3 +69,11 @@ To solve these errors, you must have a consistent version of Java used by Maven 
 If you still encounter the errors, figure out which part of the build/run process uses the wrong Java version.
 
 * In the Debug view, select the test that failed and choose Properties from the context menu. Look at the launch command. Ensure that it used the selected JDK version.
+
+Once you have everything working, you may still occasionally get the following error when debugging tests that use JMockit:
+
+```
+JDWP exit error JVMTI_ERROR_WRONG_PHASE(112): on getting class status [util.c:1285]
+```
+
+This is a [known bug in the JVM](https://bugs.openjdk.java.net/browse/JDK-6988950) that you can ignore.
