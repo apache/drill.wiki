@@ -118,6 +118,33 @@ The root Drill `pom.xml` declares a test-time dependency on [JUnit 4.11](https:/
 
 Since this dependency is in the root POM, there is no need to add it to the POM files of each Drill module.
 
+### Surefire Plugin
+
+Drill uses the [Maven Surefire plugin](http://maven.apache.org/components/surefire/maven-surefire-plugin/) to run tests. The root POM contains significant test configuration that you may or may not want to include when running tests in a debugger:
+```
+          <configuration>
+            <argLine>-Xms512m -Xmx3g -Ddrill.exec.http.enabled=false
+              -Ddrill.exec.sys.store.provider.local.write=false
+              -Dorg.apache.drill.exec.server.Drillbit.system_options=\
+               "org.apache.drill.exec.compile.ClassTransformer.scalar_replacement=on"
+              -Ddrill.test.query.printing.silent=true
+              -Ddrill.catastrophic_to_standard_out=true
+              -XX:MaxPermSize=512M -XX:MaxDirectMemorySize=3072M
+              -Djava.net.preferIPv4Stack=true
+              -Djava.awt.headless=true
+              -XX:+CMSClassUnloadingEnabled -ea</argLine>
+            <forkCount>${forkCount}</forkCount>
+            <reuseForks>true</reuseForks>
+            <additionalClasspathElements>
+              <additionalClasspathElement>./exec/jdbc/src/test/resources/storage-plugins.json</additionalClasspathElement>
+            </additionalClasspathElements>
+```
+
+You can [run individual tests](http://maven.apache.org/components/surefire/maven-surefire-plugin/examples/single-test.html) as follows:
+```
+mvn surefire:test -Dtest=TestCircle
+```
+
 ## Eclipse
 
 Using JUnit with Eclipse is trivial:
