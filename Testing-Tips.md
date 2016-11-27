@@ -117,6 +117,8 @@ Configure logging in this test file. For example, to set the debug log level:
     <level value="debug" />
 ```
 
+Under Maven, each module has visibility to is own test resources, but not the test resources from any other Maven module. To control test logging, therefore, we must have a copy of `logback-test.xml` in the `src/test/resources` folder of each Maven module.
+
 Sometimes it is helpful to verify which configuration file Logback actually uses. As explained in [this Stack Overflow post](http://stackoverflow.com/questions/18922730/how-can-i-determine-what-log-configuration-source-logback-actually-used), you can find this information using a Logback property:
 ```
 mvn surefire:test -Dtest=TestClassPathScanner \
