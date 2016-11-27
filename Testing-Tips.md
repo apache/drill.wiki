@@ -148,6 +148,21 @@ mvn surefire:test -Dtest=TestClassPathScanner \
 
 But, that does not work for me either...
 
+This is [yet another variation](https://gualtierotesta.wordpress.com/2015/11/01/tutorial-logging-during-tests/) that also does not work...
+
+The version that does work is based on [this Stack Overflow post](http://stackoverflow.com/questions/18922730/how-can-i-determine-what-log-configuration-source-logback-actually-used):
+```
+mvn surefire:test -Dtest=TestClassPathScanner \
+        -Dlogback.configurationFile=/path/to/drill/common/src/test/resources/logback.xml
+```
+
+To help diagnose problems:
+
+```
+mvn surefire:test -Dtest=TestClassPathScanner \
+       -Dlogback.statusListenerClass=ch.qos.logback.core.status.OnConsoleStatusListener
+```
+
 ## Maven
 
 The root Drill `pom.xml` declares a test-time dependency on [JUnit 4.11](https://github.com/junit-team/junit4/wiki/Use-with-Maven):
@@ -162,6 +177,8 @@ The root Drill `pom.xml` declares a test-time dependency on [JUnit 4.11](https:/
 ```
 
 Since this dependency is in the root POM, there is no need to add it to the POM files of each Drill module.
+
+It is often helpful to know the [set of properties](https://cwiki.apache.org/confluence/display/MAVEN/Maven+Properties+Guide) that Maven defines and are available for use in the POM file.
 
 ### Surefire Plugin
 
@@ -210,6 +227,8 @@ org.slf4j.simpleLogger.defaultLogLevel=warn
 
 Since this is a Maven configuration (not a POM file change), you must make it on each machine on which you run Maven.
 
+Unfortunately, the `maven-checkstyle-plugin` displays its errors to the log at the INFO log level, making the results hidden with the above configuration. (Need to find a way to enable this plugin's output.)
+
 ## Eclipse
 
 Using JUnit with Eclipse is trivial:
@@ -218,6 +237,16 @@ Using JUnit with Eclipse is trivial:
 * To run a single test, select the name of the test method, and invoke the same menu command.
 
 Using JMockit is a bit more fussy. See the [Getting Started](http://jmockit.org/gettingStarted.html#library) page for info. See also the [[Development Tips]] page for properly setting up Eclipse.
+
+### Logback Logging
+
+There seems to be a subtle difference in how Eclipse and Maven build the class path used to run tests. Eclipse includes the test resources from all dependencies, whereas Surefire does not. This means that, if you run a test in `exec/java-exec`, such as `TestClassPathScanner`, the test resources from `common` will be on the class path if run from Eclipse, but not run from Surefire.
+
+For the most part, having extra items on the class path in Eclipse is benign. Problems occur, however, when files of the same name appears multiple time on the class path. This is the situation with Logback.
+
+When run under Maven Surefire, each project requires its own `logback.xml` (or, preferably `logback-test.xml`) in `src/test/resources`.
+
+But, when run under Eclipse, the test program sees all the Logback config files on the path, causing Logback to print a bunch of log messages.
 
 ## IntelliJ
 
