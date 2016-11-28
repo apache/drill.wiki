@@ -71,3 +71,11 @@ Using JUnit with Eclipse is trivial:
 
 * To run all tests in a class, select the class name (or ensure no text is selected) and use the context menu option Debug As... --> JUnit.
 * To run a single test, select the name of the test method, and invoke the same menu command.
+
+It is necessary to have Eclipse run on the same version of Java as Drill.
+
+To use Java 8:
+```
+-vm
+/Library/Java/JavaVirtualMachines/jdk1.8.0_102.jdk/Contents/Home/bin
+```
