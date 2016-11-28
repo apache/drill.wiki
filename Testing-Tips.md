@@ -7,47 +7,7 @@ Caveat: information here about Drill is "reverse engineered" from the code; this
 ## Topics
 
 * [[Testing with JUnit]]
-
-## JMockit
-
-Drill is built as a highly-[coupled](https://en.wikipedia.org/wiki/Coupling_(computer_programming)) network of classes. That is, each part of Drill directly depends on many other parts. This structure, in part, reflects the complexity of the problem that Drill solves, but the resulting tight coupling works against us when testing components in isolation. (The very definition of tight coupling is that components cannot be easily isolated.)
-
-A solution to this problem is "mocking": the idea that we substitute an "artificial" dependency for the real one. Drill uses the [Mockit](http://jmockit.org/index.html) framework for this purpose.
-
-Consider a test such as `org.apache.drill.exec.expr.ExpressionTest` which requires a `RecordBatch` to test each expression. (In Drill, we use the data itself, rather than the schema, to get the definition of columns.) Building a `RecordBatch` is complex and requires building up a set of value vectors and other machinery. Yet, all the test needs is to return the type of a single field. This is a perfect case for mocking. Some tests need the `RecordBatch}` but never use it. Those tests look like this:
-
-```
-  @Test
-  public void testBasicExpression(@Injectable RecordBatch batch) throws Exception {
-    checkExpressionCode("if(true) then 1 else 0 end", batch, "/code/expr/basicExpr.txt");
-  }
-```
-
-Others need a single method to return the correct (or "expected") value:
-```
-  @Test
-  public void testExprParseUpperExponent(@Injectable RecordBatch batch) throws Exception {
-    final TypeProtos.MajorType type = Types.optional(MinorType.FLOAT8);
-    final TypedFieldId tfid = new TypedFieldId(type, false, 0);
-
-    new Expectations( ) {{
-      batch.getValueVectorId(new SchemaPath("$f0", ExpressionPosition.UNKNOWN)); result=tfid;
-    }};
-
-    checkExpressionCode("multiply(`$f0`, 1.0E-4)", batch, "/code/expr/upperExponent.txt");
-  }
-```
-
-Mocking is a quick and easy way to focus on one bit of code (the expression parser) without doing a bunch of work to set up other parts that are not actually needed. The mechanism is, however, not entirely obvious, so you'll want to spend time reading up on JMockit and looking at the existing examples in Drill.
-
-References:
-
-* [JMockit Tutorial](http://jmockit.org/tutorial/Mocking.html) - A comprehensive guide to the purpose and operation of JMockit.
-* [Getting Started](http://jmockit.org/gettingStarted.html) - More detail.
-* [Mocking](http://jmockit.org/tutorial/Mocking.html) - Detail on the various forms of mocking.
-* [Development History](http://jmockit.org/changes.html) - JMockit changes quickly. Drill has been on a very old version.
-* [Advanced JMockit](http://www.baeldung.com/jmockit-advanced-usage) - Shows how to set up mocks in the JUnit `@Before` block.
-* [JMockit Code Coverage](http://jmockit.org/tutorial/CodeCoverage.html) - Not something Drill currency uses, but work a look.
+* [[Testing with JMockit]]
 
 ## Mockito
 
@@ -151,13 +111,6 @@ Since this is a Maven configuration (not a POM file change), you must make it on
 As noted above, logging within Drill tests is controlled by Logback, not Maven.
 
 ## Eclipse
-
-Using JUnit with Eclipse is trivial:
-
-* To run all tests in a class, select the class name (or ensure no text is selected) and use the context menu option Debug As... --> JUnit.
-* To run a single test, select the name of the test method, and invoke the same menu command.
-
-Using JMockit is a bit more fussy. See the [Getting Started](http://jmockit.org/gettingStarted.html#library) page for info. See also the [[Development Tips]] page for properly setting up Eclipse.
 
 ### Logback Logging
 
