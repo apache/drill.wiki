@@ -30,9 +30,13 @@ Others need a single method to return the correct (or "expected") value:
 
 Mocking is a quick and easy way to focus on one bit of code (the expression parser) without doing a bunch of work to set up other parts that are not actually needed. The mechanism is, however, not entirely obvious, so you'll want to spend time reading up on JMockit and looking at the existing examples in Drill.
 
+## JMockit Versions
+
+JMockit is currently on version 1.29, but Drill still uses version 1.3. There are quite a few differences in the versions. The largest is how the `Expectations` mechanism works.
+
 ## The JUnit `@Before` Annotation and JMockit `Expectations`
 
-JMockit defines two kinds of expectations: strict and non-strict. The default is non-strict with at-least-once semantics for each mocked method. That is, JMockit will verify that each of the mocked methods you define is called at least once. There are many tests, however, that set up a "generic" `DrillbitContext` with methods that may be called 0, 1 or more times. For this, we use the JMockit `minTimes` field set to 0. However, JMockit allows the use of 0 only in code called from a `@Before` block. (See `TestSimpleProjection` for an example.) The solution is to use the following idiom:
+The latest JMockit defines two kinds of expectations: strict and non-strict. The default is non-strict with at-least-once semantics for each mocked method. That is, JMockit will verify that each of the mocked methods you define is called at least once. There are many tests, however, that set up a "generic" `DrillbitContext` with methods that may be called 0, 1 or more times. For this, we use the JMockit `minTimes` field set to 0. However, JMockit allows the use of 0 only in code called from a `@Before` block. (See `TestSimpleProjection` for an example.) The solution is to use the following idiom:
 
 ```
 public class TestSimpleProjection extends ExecTest {
