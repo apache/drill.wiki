@@ -75,3 +75,19 @@ Many tests require a `UserClientConnection` object, but don't actually use it fo
 Using JMockit is a bit fussy. See the [Getting Started](http://jmockit.org/gettingStarted.html#library) page for info. See also the [[Development Tips]] page for properly setting up Eclipse.
 
 One problem encountered is that Eclipse itself may be set up to run using a different Java version than the application. When this occurs, you will get very unhelpful error messages that the required test runner class can't be found, and/or Java version errors.
+```
+java.lang.NoClassDefFoundError: org.junit.runner.Runner
+	at org.junit.runners.model.RunnerBuilder.safeRunnerForClass(RunnerBuilder.java:61)
+        ...
+```
+This is more and more likely: Java 8 is has been the current Java version for quite some time, but Drill still builds with Java 7. If you use Java 8, you will get conflicts. To work around the issue, standardize on a single version. For Java 8, change the `drill-root/pom.xml` file as follows:
+```
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <source>1.8</source>
+          <target>1.8</target>
+          ...
+```
+That is, change "1.7" to "1.8". This won't be necessary once Drill itself upgrades.
