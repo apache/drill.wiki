@@ -45,11 +45,20 @@ The [`FragmentExecutor`](https://github.com/apache/drill/blob/master/exec/java-e
           }
 ```
 
+## `next()`: Coming and Going
+
+When discussing the behavior of `next()`, we have to consider two views:
+
+* The "consumer" the bit of code (usually an operator) that calls `next()` and handles the results.
+* The "producer" that implements the `next()` method.
+
+We discuss both views below.
+
 ## First Batch
 
 The `next()` call propagates down the tree (the order is highly dependent on the particular type of operator). For any given operator, it will eventually see a first call to `next()`.
 
-That first call to `next()` completes initialization:
+At this point the operator does not know the data schema. Therefore, the operator must call `next()` on its own input in order to get the first batch. (That call may, in turn, cascade down the operator tree until it reaches a leaf: a scanner or a network receiver.) Once we have a schema, the operator can complete initialization:
 
 * Call `next()` on the input to get a first batch.
 * Initialize the present operator based on the returned schema.
@@ -57,16 +66,34 @@ That first call to `next()` completes initialization:
 
 That is, the first `next()` both initializes and processes records the same way that subsequent `next()` calls will.
 
-At this point the operator does not know the data schema. Therefore, the operator must call `next()` on its own input in order to get the first batch. (That call may, in turn, cascade down the operator tree until it reaches a leaf: a scanner or a network receiver.)
-
-The operator now must consider what to do based on the return value from `next()`. For example:
+The operator now must consider what to do based on the return value from it's input `next()`. For example:
 
 * `OK`: Indicates that the child (input) operator returned a batch of records (along with a schema.) Since this is the first batch, the present operator must usually do some form of setup which often involves generating code based on the schema.
 * `OK_NEW_SCHEMA`: In theory, the input should return the `OK_NEW_SCHEMA` status each time the schema changes, including the first time. In practice, the first batch seems to be returned (for some operators) as simply `OK`. Operators contain code to handle this ambiguity.
 * `DONE`: It could be that the query has no data at all: as scanner read an empty file, a filter removed all records, etc. In this case, the very first call to the input `next()` can return `DONE`, indicating that no data is available.
 * `STOP`: Indicates that an error occurred and that the operator should stop processing and exit.
 
+Each operator processes the first batch differently. A filter will process the one batch; a sort will read all its incoming batches before returning from the first `next()`. In general, the return values are the above, but seen from the consumer's perspective:
+
+* `OK_NEW_SCHEMA`: Should be returned from the first `next()` call for successful results. Note that the actual results may be empty if all rows in the batch were filtered away.
+* `DONE`: No data from the query. Either no data was received from input, or this operator discarded all the data.
+* `STOP`: An error occurred.
+
 ## Subsequent `next()` Calls
+
+Consumers handle subsequent calls to `next()` work similarly to the first. The first call returned a schema and caused stop to occur. Since Drill has late schema binding, schemas may change. Thus any call to `next()` may return a new schema, requiring new initialization (assuming that the consumer can handle schema changes.) Expected return codes are thus:
+
+* `OK`: Indicates another batch with the same schema as the previous one.
+* `OK_NEW_SCHEMA`: Indicates a schema change (with optional data).
+* `DONE`: End of data.
+* `STOP`: Error condition.
+
+Again, the operator must return a status as a producer using the same codes as above:
+
+* `OK`: Indicates another batch with the same schema as the previous one.
+* `OK_NEW_SCHEMA`: Indicates this operator encountered a schema change (with optional data).
+* `DONE`: End of data.
+* `STOP`: Error condition.
 
 ## End of Data
 
