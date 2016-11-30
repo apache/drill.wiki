@@ -32,6 +32,14 @@ Each operator has a `Creator` class. For example, `FilterRecordBatch` has a `Fil
 
 The [`FragmentExecutor`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/work/fragment/FragmentExecutor.java) runs the fragment which consists of a tree of operators, one of which is the root. The fragment executor calls `next()` on the root fragment to start execution. The `next()` call propagates down the tree (the order is highly dependent on the particular type of operator). For any given operator, it will eventually see a first call to `next()`.
 
+That first call to `next()` completes initialization:
+
+* Call `next()` on the input to get a first batch.
+* Initialize the present operator based on the returned schema.
+* Process the record batch.
+
+That is, the first `next()` both initializes and processes records the same way that subsequent `next()` calls will.
+
 At this point the operator does not know the data schema. Therefore, the operator must call `next()` on its own input in order to get the first batch. (That call may, in turn, cascade down the operator tree until it reaches a leaf: a scanner or a network receiver.)
 
 The operator now must consider what to do based on the return value from `next()`. For example:
@@ -41,3 +49,12 @@ The operator now must consider what to do based on the return value from `next()
 * `DONE`: It could be that the query has no data at all: as scanner read an empty file, a filter removed all records, etc. In this case, the very first call to the input `next()` can return `DONE`, indicating that no data is available.
 * `STOP`: Indicates that an error occurred and that the operator should stop processing and exit.
 
+## Subsequent `next()` Calls
+
+## End of Data
+
+## Error Handling
+
+## Normal Close
+
+## Error Close
