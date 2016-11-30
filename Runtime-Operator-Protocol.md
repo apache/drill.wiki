@@ -4,6 +4,10 @@ Drill's execution model consists of a [[large variety of runtime operators|Runti
 
 Each operator implements some relational operator: scan, sort, join, broadcast, etc. The Volcano iterator approach provides a unified iterator model implemented by all operators. No matter whether the operator reads data, sorts, or performs aggregations, it implements the same basic iterator model. Here we focus on that iterator model, not on the unique behavior of each operator.
 
+## Operator Creation
+
+Each operator has a `Creator` class. For example, `FilterRecordBatch` has a `FilterBatchCreator`. The creator builds the operator. The operator constructor performs one-time initial setup. The key fact to understand is that the constructor does not have visibility to the schema of the data, hence the constructor cannot do setup that requires this information. Most operators therefore have some internal state (sometimes explicit as an enum, sometimes implicit via some variable) to know that they are in the "have not yet seen a schema" state.
+
 ## Operator Protocol
 
 As [Runtime Model|described elsewhere], operators are implemented in a bit of a non-intuitive way. The term "operator" in Drill is what we might call an "operator definition": the information that describes the operator. The actual runtime operator is called a "record batch" in Drill. All such runtime operators derive from [RecordBatch](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/record/RecordBatch.java). The basic (highly simplified) protocol is:
@@ -22,15 +26,28 @@ The [actual code](https://github.com/apache/drill/blob/master/exec/java-exec/src
 
 ## The `next()` Method
 
-The heart of the protocol is the `next()` method. The theory in Volcano is simple: each call returns a record until all records are read. In Drill, the operation is a bit more complex because operators return batches of records (as value vectors), not individual records. Drill also allows the schema to vary as the query runs, and handles error cases. This results in the following protocol:
+The heart of the protocol is the `next()` method. The theory in Volcano is simple: each call returns a record until all records are read. In Drill, the operation is a bit more complex because operators return batches of records (as value vectors), not individual records. Drill also allows the schema to vary as the query runs, and handles error cases. This results in the protocol explained here.
 
-### Start State
+First, note that `next()` returns a variety of exit codes:
 
-Each operator has a `Creator` class. For example, `FilterRecordBatch` has a `FilterBatchCreator`. The creator builds the operator. The operator constructor performs one-time initial setup. The key fact to understand is that the constructor does not have visibility to the schema of the data, hence the constructor cannot do setup that requires this information. Most operators therefore have some internal state (sometimes explicit as an enum, sometimes implicit via some variable) to know that they are in the "have not yet seen a schema" state.
+* `OK_NEW_SCHEMA`: Returned a schema (and optionally a record batch). Returned (ideally) each time the schema from this call to `next()` differs from that of previous calls.
+* `OK`: Returned a record batch (which always includes a schema). The schema is the same as that from the previous call.
+* `DONE`: No data returned, end of data. Equivalent to an EOF from a file reader.
+* `STOP`: Error condition: stop processing.
 
-### First Batch
+## Running the Operator Tree
 
-The [`FragmentExecutor`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/work/fragment/FragmentExecutor.java) runs the fragment which consists of a tree of operators, one of which is the root. The fragment executor calls `next()` on the root fragment to start execution. The `next()` call propagates down the tree (the order is highly dependent on the particular type of operator). For any given operator, it will eventually see a first call to `next()`.
+The [`FragmentExecutor`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/work/fragment/FragmentExecutor.java) runs the fragment which consists of a tree of operators, one of which is the root. The fragment executor calls `next()` on the root fragment to start execution.
+
+```
+          while (shouldContinue() && root.next()) {
+            // loop
+          }
+```
+
+## First Batch
+
+The `next()` call propagates down the tree (the order is highly dependent on the particular type of operator). For any given operator, it will eventually see a first call to `next()`.
 
 That first call to `next()` completes initialization:
 
