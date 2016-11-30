@@ -19,6 +19,7 @@ public interface RecordBatch {
   public IterOutcome next();
   public BatchSchema getSchema();
   public VectorContainer getOutgoingContainer();
+  public void close();
 }
 ```
 
@@ -97,8 +98,25 @@ Again, the operator must return a status as a producer using the same codes as a
 
 ## End of Data
 
-## Error Handling
+Every query must end at some time. When a scanner finds it has no more records to read, it returns `DONE` from the (last) call to `next()`. `DONE` never includes data; it instead indicates EOF.
+
+Each operator includes some internal state that must be shut down: release (direct memory) buffers, close files, etc. This is, in general, _not_ done in response to end-of-data, but is done later in the `close()` call.
+
+The protocol should dictate that once a producer returns `DONE`, its consumer must never again call `next()`. At present, this rule is vague: an operator must be prepared for further calls to `next()`. Such spurious calls must continue to return `DONE`.
 
 ## Normal Close
 
-## Error Close
+Once the root operator returns `DONE` in the loop shown earlier, the fragment executor starts the process of operator shutdown. The fragment executor (actually, a helper class) loops over operators and invokes `close()` on each. This occurs from root to leaf order, down all branches of the operator tree. `close()` must release all resources, especially direct memory buffers, open files, open connections, etc. While this seems simple, actual implementation can be quite complex in some operators.
+
+Some general rules:
+
+* `close()` should invoke no methods on either its parent or child operators. (However, some operators violate this rule.)
+* `close()` should allocate no new direct memory (since it may be called in an out-of-memory condition.)
+
+A complexity is that the [record iterator operator](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/record/RecordIterator.java) does, in fact, call `next()` on its input operator in an attempt to clear incoming batches. This appears to be more of a "bug" than a feature.
+
+Similarly, the [merge join](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/join/MergeJoinBatch.java) directly calls `close()` on its child operators. Again, this seems to be an attempt to fix a specific bug rather than by design.
+
+## Error Handling
+
+Error handling in Drill operators is a complex topic explained on [[its own page|Operator Error Handling]].
