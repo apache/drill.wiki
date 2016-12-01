@@ -100,4 +100,49 @@ Finally, the `STOP` return value tell the parent operator that an error has occu
 
 Note that the internal termination does virtually the same work as throwing an unchecked exception. While the unchecked exception propagates up the stack automatically and toggles failure at the fragment executor, the internal termination does the failure toggle in each and every operator, and requires each operator to correctly include code that handles `STOP`.
 
+## External Fragment Termination
+
+Other threads may choose to terminate the operator tree. For example, a fragment for the same query on a different node might fail, causing the Foreman to terminate this operator tree.
+
+Cancellation is done in four steps:
+
+* An external thread calls `cancel()` on the fragment executor.
+* The fragment transitions to the `CANCELLATION_REQUESTED` state.
+* The fragment thread is interrupted with `Thread.interrupt()`.
+* The fragment thread processes the resulting `ThreadInterrupted` exception using one of the methods listed above.
+
+## Detecting Termination
+
+Although `AbstractRecordBatch.kill()` informs operators (from the current one down) that the query failed, this message does not propagate up to parent operators, or down to operators on parallel subtrees. For this, an alternative means is needed to know that the query has terminated. This is the `FragmentContext..shouldContinue()` method that detects if the fragment (as a whole) has been put into a termination condition. Code frequently checks this state:
+
+```
+  public final IterOutcome next(final int inputIndex, final RecordBatch b){
+    ...
+    try{
+      if (!context.shouldContinue()) {
+        return IterOutcome.STOP;
+      }
+      next = b.next();
+```
+ 
+Problems occur when some operator fails to check this case: it may attempt to run even during the clean-up phase.
+
 ## Clean-up
+
+Once an error occurs, Drill starts a process to clean up the operator tree. Much of this clean-up is common in both the success and failure case. The key difference is that, in the success case, operator generally know their internal state: all batches have been processed and other activities brought to a natural end. In the error case, however, operators can be in virtually any of their valid internal states, and may even be in an invalid state (due to the failure of some state transition such as partial allocation of memory.) Clean-up is made complex by the need to handle all such cases.
+
+As noted earlier, operators do not perform cleanup on either the normal end-of-data (`DONE` status) or error (`STOP` status). Instead, they defer clean-up until the fragment executor invokes the `close()` method on the operator. This occurs as follows:
+
+* The fragment executor calls the root operator's `next()` method until execution should end. Execution ends:
+** When the root fragment operator returns a terminating status (`DONE` or `STOP`).
+** When the root fragment `next()` throws an (unchecked) exception.
+** When some other operator has called `fail()` to put the fragment into the failed state.
+* The fragment is put into a completed state (normal case) or failed state.
+** If a child operator called `fail()`, the fragment transitioned to the failed state at that time.
+** If the root operator exited normally, the fragment executor moves the thread to the normal completion state.
+** If the root operator throws an exception, then an exception handler marks the fragment as failed.
+* `.closeOutResources()` closes the root `RootExec` and the fragment context.
+* The `RootExec` iterates over all operators in the tree, calling `close()` from the top down, and surpassing any exceptions thrown.
+* Each operator releases its own resources, including those that may be in an unexpected state due to an error condition.
+
+The confusing bit is that some operators attempt to close their inputs. Is this a vestige of an earlier design in which each operator was tasked with closing its inputs?
