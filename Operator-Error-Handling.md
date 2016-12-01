@@ -64,4 +64,40 @@ The operator code appears to be inconsistent in how it handles unchecked excepti
 * `RuntimeException`: Java's root unchecked exception which seems to be thrown as a last result when "something is wrong."
 * `OutOfMemoryException`: Thrown when Drill exhausts its direct memory. (This exception is separate from Java's own `OutOfMemoryError`.)
 
+All unchecked exceptions bubble up to the fragment executor which cleans up the fragment:
+
+```
+          while (shouldContinue() && root.next()) {
+            // loop
+          }
+        ...
+    } catch (OutOfMemoryError | OutOfMemoryException e) {
+      ...
+    } catch (AssertionError | Exception e) {
+      fail(e);
+    } finally {
+      ...
+      // here we could be in FAILED, RUNNING, or CANCELLATION_REQUESTED
+      cleanup(FragmentState.FINISHED);
+```
+
+## Internal Fragment Termination
+
+While throwing an unchecked exception is a very common way to report errors, other code takes a different approach (which seems to lead to the same result): internal fragment termination. This requires the following lines of code in `next()` (or the methods that `next()` calls):
+
+```
+    } catch(SomeException ex) {
+      kill(false);
+      context.fail(ex);
+      return IterOutcome.STOP;
+```
+
+Here, the call to `kill()` propagates the call to the input operator(s). The flag supposedly says whether to propagate the kill event downward, but some (many?) operators ignore the flag. The idea here seems to be to tell operators down the tree that something has failed. The problem (observed in a bug), is that this does not work for branches that occur off of a parent of the current operator.
+
+The call to `context.fail()` informs the fragment context (which manages the fragment as a whole) that the fragment has failed. The call may alert listeners of the failure. This call is only a state change; it does not propagate errors to other operators.
+
+Finally, the `STOP` return value tell the parent operator that an error has occurred. The parent should return `STOP` to its parent, and so on.
+
+Note that the internal termination does virtually the same work as throwing an unchecked exception. While the unchecked exception propagates up the stack automatically and toggles failure at the fragment executor, the internal termination does the failure toggle in each and every operator, and requires each operator to correctly include code that handles `STOP`.
+
 ## Clean-up
