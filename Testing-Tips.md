@@ -9,7 +9,7 @@ Caveat: information here about Drill is "reverse engineered" from the code; this
 * [[Testing with JUnit]]
 * [[Testing with JMockit]]
 * [[Test Logging]]
-* [[Test with Physical Plans and Mock Data]]
+* [[Testing with Physical Plans and Mock Data]]
 
 ## Mockito
 
