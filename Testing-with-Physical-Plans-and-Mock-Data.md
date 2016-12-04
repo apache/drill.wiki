@@ -30,7 +30,7 @@ There are two ways to get a physical plan (short of writing it from scratch):
 
 ## Using the Mock Scanner
 
-Take a look at [TestSimpleExternalSort](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/java/org/apache/drill/exec/physical/impl/xsort/TestSimpleExternalSort.java). This uses a physical plan: [xsort/one_key_sort_descending.json](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/resources/xsort/one_key_sort_descending.json). This plan contains the following:
+Take a look at [`TestSimpleExternalSort`](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/java/org/apache/drill/exec/physical/impl/xsort/TestSimpleExternalSort.java). This uses a physical plan: [`xsort/one_key_sort_descending.json`](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/resources/xsort/one_key_sort_descending.json). This plan contains the following:
 
 ```
       {
@@ -46,7 +46,7 @@ Take a look at [TestSimpleExternalSort](https://github.com/apache/drill/blob/mas
        },
 ```
 
-Which, when invoked, uses [MockScanBatchCreator](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/mock/MockScanBatchCreator.java) which creates [MockRecordReader](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/mock/MockRecordReader.java).
+Which, when invoked, uses [`MockScanBatchCreator`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/mock/MockScanBatchCreator.java) which creates [`MockRecordReader`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/mock/MockRecordReader.java).
 
 The mock reader invokes the `generateTestData()` method on value vectors to generate data. The generated data is not very random, however. Also, the `generateTestData()` method is marked as deprecated, meaning someone intended to remove it.
 
@@ -55,3 +55,21 @@ It seems this concept could be extended to do a better job of random data genera
 I've not found a way to invoke the mock reader from SQL. That would be another handy addition.
 
 ## Test Framework for Physical Plans
+
+Once you have a physical plan, you need a way to execute it within a test. Again, consider [`TestSimpleExternalSort`](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/java/org/apache/drill/exec/physical/impl/xsort/TestSimpleExternalSort.java) which runs physical plans as follows:
+
+```
+public class TestSimpleExternalSort extends BaseTestQuery {
+  ...
+  private void sortOneKeyDescendingMergeSort() throws Throwable {
+    List<QueryDataBatch> results = testPhysicalFromFileWithResults("xsort/one_key_sort_descending.json");
+    // Process the results
+```
+
+The `BaseTestQuery` class sets up an embedded Drillbit and client. This pattern is different from other tests which do the setup work as part of the test. Because the client is already running, you can set session options in SQL before you run the physical plan:
+
+```
+    QueryTestUtil.test(client, "ALTER SESSION SET `a.b.c` = "def");
+```
+
+Another good enhancement would be to rationalize the many ways that tests set up the test Drillbit and client.
