@@ -46,6 +46,10 @@ The [`FragmentExecutor`](https://github.com/apache/drill/blob/master/exec/java-e
           }
 ```
 
+## Special First Batch Handling
+
+In general, the protocol is that the downstream operator calls `next()` on the upstream operator. The implementation adds an additional layer defined in `AbstractRecordBatch` that performs some standard processing in `next()` before calling `innerNext()` that does work unique to each operator. The very first batch is handled specially, however. On the initial call to `next()`, `AbstractRecordBatch` calls a "fast path" to get the schema: `buildSchema()`, which calls `next()` on the upstream operator. By the type that `AbstractRecordBatch` calls `innerNext()`, a batch has already been fetched. Note that this behavior is different than all subsequent rows in which `innerNext()` is responsible for fetching any needed batch.
+
 ## `next()`: Coming and Going
 
 When discussing the behavior of `next()`, we have to consider two views:
