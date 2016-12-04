@@ -30,5 +30,28 @@ There are two ways to get a physical plan (short of writing it from scratch):
 
 ## Using the Mock Scanner
 
-## Test Framework for Physical Plans
+Take a look at [TestSimpleExternalSort](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/java/org/apache/drill/exec/physical/impl/xsort/TestSimpleExternalSort.java). This uses a physical plan: [xsort/one_key_sort_descending.json](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/resources/xsort/one_key_sort_descending.json). This plan contains the following:
 
+```
+      {
+           @id:1,
+           pop:"mock-scan",
+           url: "http://apache.org",
+           entries:[
+               {records: 1000000, types: [
+                 {name: "blue", type: "INT", mode: "REQUIRED"},
+                 {name: "green", type: "INT", mode: "REQUIRED"}
+               ]}
+           ]
+       },
+```
+
+Which, when invoked, uses [MockScanBatchCreator](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/mock/MockScanBatchCreator.java) which creates [MockRecordReader](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/mock/MockRecordReader.java).
+
+The mock reader invokes the `generateTestData()` method on value vectors to generate data. The generated data is not very random, however. Also, the `generateTestData()` method is marked as deprecated, meaning someone intended to remove it.
+
+It seems this concept could be extended to do a better job of random data generation. Or, generate the data using a class provided in the physical spec.
+
+I've not found a way to invoke the mock reader from SQL. That would be another handy addition.
+
+## Test Framework for Physical Plans
