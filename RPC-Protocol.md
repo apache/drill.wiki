@@ -4,6 +4,38 @@ Drill protocols:
 
 (TBD)
 
+## Common Protocol
+
+Drill uses Netty for RPC. A good understanding of Netty is assumed here.
+
+At the most basic level, Drill messages are of one of five "modes":
+
+| Message Mode Name | Number | Description |
+| ----------------- | ------ | ----------- |
+| REQUEST | 0 | Request message sent from client or server |
+| RESPONSE | 1 | Response message returned server or client |
+| RESPONSE_FAILURE | 2 | Error response |
+| PING | 3 | Heartbeat message from client |
+| PONG | 4 | Heartbeat response from server |
+
+In this table, a `REQUEST` is sent from either end of the connection. A request invites a `RESPONSE` (or a `RESPONSE_FAILURE`). The `PING`/`PONG` messages are Drill's heartbeat keep-alive mechanism.
+
+Drill messages (both `REQUEST` and `RESPONSE`) have three parts:
+
+* Header, which includes the RPC type, and the lengths of the two body portions. The lengths are consumed internally, RPC type passed to the caller.
+* A Protobuf ("pbody")
+* Data as serialized value vectors ("dbody")
+
+The bodies are optional: any given message may have only a pbody, only a dbody, neither or both. The type of content is determined by the RPC type as will be discussed later.
+
+When receiving messages, Drill sets up a series of Netty handlers to receive and decode messages. The key handler is the `RPCBus` which handles the "modes" mentioned above. `RPCBus` handle the `PING`/`PONG` messages itself. All others must be handed over to other parts of Drill for processing.
+
+The `RPCBus` places the incoming message parts (RPC type, pbody and dbody) into a "Request" object: either `RequestEvent` or `ResponseEvent`
+
+Netty is asynchronous, so that message processing must be done on other than Netty threads. The `RPCBus` handles Netty messages on the Netty thread, but immediately creates "Event" objects which are handed off to an `Executor` (which implements `java.util.concurrent.Executor`) on another thread for processing. Drill's implementation is `SerializedExecutor` which serializes messages to execute one-by-one.
+
+Once on a worker thread, the event hands the message parts to a `ResponseSenderImpl` object.
+
 ## Data Protocol
 
 Sent over a "data tunnel". The data tunnel protocol is very basic: just connect and send batches. There is no handshake, no setup and very little flow control.
@@ -22,6 +54,8 @@ Basic protocol:
 | Step | Upstream | Downstream |
 | ---- | -------- | ---------- |
 | Connect | Connect | Accept Connection |
+| Heartbeat | sends PING | accepts PING |
+| | accepts PONG | sends PONG |
 | Send Batch | Send Batch 1 | Receive Batch 1 |
 | | Send Batch 2 | Receive Batch 2 |
 | | Send Batch 3 | Receive Batch 3 |
@@ -36,12 +70,6 @@ Key steps:
 * `DataServer` handles incoming RPC messages using the `handle()` method. 
 * The same `DataServer` processes incoming batches via the `submit()` and `
 * REQ_RECORD_BATCH
-
-A data message has three parts:
-
-* Header (details...)
-* A Protobuf ("pbody")
-* Data as serialized value vectors ("dbody")
 
 The `FragmentRecordBatch` message is the key to the protocol. It has three key parts:
 
