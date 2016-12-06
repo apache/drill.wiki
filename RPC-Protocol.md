@@ -32,9 +32,15 @@ When receiving messages, Drill sets up a series of Netty handlers to receive and
 
 The `RPCBus` places the incoming message parts (RPC type, pbody and dbody) into a "Request" object: either `RequestEvent` or `ResponseEvent`
 
-Netty is asynchronous, so that message processing must be done on other than Netty threads. The `RPCBus` handles Netty messages on the Netty thread, but immediately creates "Event" objects which are handed off to an `Executor` (which implements `java.util.concurrent.Executor`) on another thread for processing. Drill's implementation is `SerializedExecutor` which serializes messages to execute one-by-one.
+Netty is asynchronous, so that message processing must be done on other than Netty threads. The `RPCBus` handles Netty messages on the Netty thread, but immediately creates "Event" objects which are handed off (via a series of indirections) to a worker thread pulled from a thread pool.
 
-Once on a worker thread, the event hands the message parts to a `ResponseSenderImpl` object.
+The worker thread (via configuration) hands control over to the `handle()` method on one of the `BasicServer` implementations:
+
+* `UserServer`: Handles communication with a Drill client.
+* `DataServer`: Handle data transfers.
+* `ControlServer`: Handles control signals between Drillbits.
+
+The following sessions discuss each resulting application-level protocol.
 
 ## Data Protocol
 
