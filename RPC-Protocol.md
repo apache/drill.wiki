@@ -1,10 +1,4 @@
-# RPC Protocol
-
-Drill protocols:
-
-(TBD)
-
-## Common Protocol
+# Common Protocol
 
 Drill uses Netty for RPC. A good understanding of Netty is assumed here.
 
@@ -42,7 +36,7 @@ The worker thread (via configuration) hands control over to the `handle()` metho
 
 The following sessions discuss each resulting application-level protocol.
 
-## User Protocol
+# User Protocol
 
 The user protocol, implemented in `UserServer` is the easiest application protocol to understand as it consists of a series of well-defined requests and responses.
 
@@ -66,9 +60,11 @@ RUN_QUERY_VALUE : [RESUME_PAUSED_QUERY_VALUE |
                   CANCEL_QUERY_VALUE ?
 ```
 
-## Data Protocol
+# Data Protocol
 
-Sent over a "data tunnel". The data tunnel protocol is very basic: just connect and send batches. There is no handshake, no setup and very little flow control.
+The data protocol, implemented by `DataServer` is very different than the user protocol. The data protocol implements a "data tunnel" that moves data from the root of one fragment to the leaf of another. The data tunnel protocol is very basic: just connect and send batches. There is no handshake, no setup and very little flow control.
+
+`DataServer` itself implants a `handle()` method that accepts just a single kind of message: `REQ_RECORD_BATCH_VALUE` (3).
 
 The data channel uses the protobuf definitions from `BitData.proto`. The mapping is:
 
@@ -79,6 +75,8 @@ The data channel uses the protobuf definitions from `BitData.proto`. The mapping
 | GOODBYE | 2 | N/A |
 | REQ_RECORD_BATCH | 3 | FragmentRecordBatch |
 
+Presumably some mechanism sets up the data channel. (Need to track that down.)
+
 Basic protocol:
 
 | Step | Upstream | Downstream |
@@ -88,18 +86,11 @@ Basic protocol:
 | | accepts PONG | sends PONG |
 | Send Batch | Send Batch 1 | Receive Batch 1 |
 | | Send Batch 2 | Receive Batch 2 |
-| | Send Batch 3 | Receive Batch 3 |
+| | Send Batch 3 | Receive Batch 3. Reply with ACK with status OK |
+| Send failure | Send Batch | Reply with ACK with status FAIL |
 | Flow Control | Wait | |
 | | Receive OK | Send OK |
 | Send | ... | ... |
-
-Key steps:
-
-* Open the data tunnel using `DataConnectorCreator` which creates holds a connection `DataServer`, one for each destination endpoint.
-* Batches are sent with ...
-* `DataServer` handles incoming RPC messages using the `handle()` method. 
-* The same `DataServer` processes incoming batches via the `submit()` and `
-* REQ_RECORD_BATCH
 
 The `FragmentRecordBatch` message is the key to the protocol. It has three key parts:
 
@@ -107,3 +98,21 @@ The `FragmentRecordBatch` message is the key to the protocol. It has three key p
 * A destination address (query id, major fragment id, minor fragment id)
 * The actual record batch
 * Flag to indicate if the batch is the last batch.
+
+Key steps:
+
+* Open the data tunnel using `DataConnectorCreator` which creates holds a connection `DataServer`, one for each destination endpoint.
+* Batches are sent with ...
+* `DataServer` handles incoming RPC messages using the `handle()` method. `DataServer` handles only RPC batch messages.
+* Each batch can be sent to any number of minor fragments on the receiving node. (Batches are multiplexed on the receiver side.) `handle()` starts at a random point to distributed batches to the set of receivers.
+* Batches are handled via the `submit()` method which uses the (query id, major, minor) address to locate the receiving fragment, iterating over the set of minor fragments provided.
+* The fragment may have failed. In this case, the fragment may have been removed from the fragment registry. If so, the batch is simply discarded.
+* Otherwise, if the fragment exists (without a check to see if the fragment has failed) ask the fragment to handle the batch by calling `FragmentManager.handle()`. A special protocol here accepts the batch, but returns `false` if the fragment has not yet started.
+* If the fragment has not yet started, start it.
+* The `FragmentManager` uses an `IncomingBuffers` to dispatch the batch to the minor fragment.
+* The `IncomingBuffers`, when created, retrieves the set of `Collector` objects from the `PlanFragment` associated with this fragment.
+* For each batch, `IncomingBuffers` routes the batch to a `DataCollector` (while also tracking the number of incoming streams and stream EOF.)
+* The `DataCollector` must consume the batch, even if the fragment is busy doing other processing. It does so by buffering batches until they can be processed by implementing producer-consumer queue.
+* Finally, a `MergingRecordBatch` or `UnorderedReceiverBatch` pulls buffers from the queue and sends them up the fragment tree.
+
+`DataServer` implements some error handling. If any of the `submit()` operations fails for the incoming batch, the client is notified via an `ACK` message with a status of `FAIL`. Otherwise, the client is notified with an `ACK` every three batches.
