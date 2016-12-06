@@ -42,6 +42,30 @@ The worker thread (via configuration) hands control over to the `handle()` metho
 
 The following sessions discuss each resulting application-level protocol.
 
+## User Protocol
+
+The user protocol, implemented in `UserServer` is the easiest application protocol to understand as it consists of a series of well-defined requests and responses.
+
+| Operation | Request | Number | Response | Number |
+| --------- | ------- | ------ | -------- | ------ |
+| Run query | RUN_QUERY_VALUE | 3 | QUERY_HANDLE (with query ID) | 7 |
+| Cancel Query | CANCEL_QUERY_VALUE | 4 | ACK | 1 |
+| ? | RESUME_PAUSED_QUERY_VALUE | 11 | ACK | 1 |
+| ? | GET_QUERY_PLAN_FRAGMENTS_VALUE | 12 | QUERY_PLAN_FRAGMENTS | 13 |
+| ? | GET_CATALOGS_VALUE | 14 | ? | ? |
+| Get list of known schemas | GET_SCHEMAS_VALUE | 15 | ? | ? |
+| Get list of tables in current schema | GET_TABLES_VALUE | 16 | ? | ? |
+| ? | GET_COLUMNS_VALUE | 17 | ? | ? |
+| ? | CREATE_PREPARED_STATEMENT_VALUE | 22 | ? | ? |
+
+The messages imply a flow:
+
+```
+RUN_QUERY_VALUE : [RESUME_PAUSED_QUERY_VALUE |
+                   GET_QUERY_PLAN_FRAGMENTS_VALUE]*
+                  CANCEL_QUERY_VALUE ?
+```
+
 ## Data Protocol
 
 Sent over a "data tunnel". The data tunnel protocol is very basic: just connect and send batches. There is no handshake, no setup and very little flow control.
