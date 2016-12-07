@@ -116,3 +116,31 @@ Key steps:
 * Finally, a `MergingRecordBatch` or `UnorderedReceiverBatch` pulls buffers from the queue and sends them up the fragment tree.
 
 `DataServer` implements some error handling. If any of the `submit()` operations fails for the incoming batch, the client is notified via an `ACK` message with a status of `FAIL`. Otherwise, the client is notified with an `ACK` every three batches.
+
+# Raw Notes on Data Tunnel
+
+* A BaseRootExec subclass, such as PartitionSenderRootExec is responsible for sending data to the receiving fragment.
+The sender uses a PartitionerDecorator to augment a batch with the schema-change and last-batch flags. The sender calls the flushOutgoingBatches() method to initiate sending of batches.
+* The flush batches method can throw an `IOException`, but has no means to indicate that the receiver has failed (sent a negative ACK.)
+* The partition decorator creates a runnable (CustomRunnable), then hands it to the  ExecutorService to send the message on another thread, then waits on a latch until the batch is actually sent.
+* The runnable invokes the code generated from PartitionerTemplate which turns around and gets the data tunnel and invokes DataTunnel.sendRecordBatch() to move the batch along.
+* DataTunnel acquires the send semaphore and invokes ReconnectingConnection.runCommand() to obtain a BasicClient connection and invoke  connectAsClient() to send the batch, waiting for the response.
+* SendBatchAsyncListen.doRpcCall sends the batch message via a ThrottlingOutcomeListener.
+* ThrottlingOutcomeListener handles send success and failure (at the Netty level).
+
+When the client returns an Ack, the message is routed to StatusHandler.success() as shown below.
+
+
+ StatusHandler.success():
+
+```
+   public void success(Ack value, ByteBuf buffer) {
+    sendingAccountor.decrement();
+    if (value.getOk()) { return; }
+
+
+    logger.error("Data not accepted downstream. Stopping future sends.");
+    // if we didn't get ack ok, we'll need to kill the query.
+    consumer.accept(new RpcException("Data not accepted downstream."));
+  }
+```
