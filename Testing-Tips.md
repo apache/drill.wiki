@@ -1,29 +1,27 @@
-# Testing Tips
-
 Drill makes extensive use of [JUnit](http://junit.org/junit4/) and other libraries for testing. This page provides pointers to the information you need to work with Drill tests. We don't repeat that information; you will want to follow the links and read the original material to get a complete understanding of the libraries that Drill uses.
 
 Caveat: information here about Drill is "reverse engineered" from the code; this page has not yet had the benefit of insight from the developers who created Drill's test structure.
 
-## Topics
+# Topics
 
 * [[Testing with JUnit]]
 * [[Testing with JMockit]]
 * [[Test Logging]]
 * [[Testing with Physical Plans and Mock Data]]
 
-## Mockito
+# Mockito
 
 Drill depends on the [Mockito](http://site.mockito.org) framework. (Need to find & document usages.)
 
-## Drill Test Structure
+# Drill Test Structure
 
 (TBD)
 
-## Maven
+# Maven
 
 It is often helpful to know the [set of properties](https://cwiki.apache.org/confluence/display/MAVEN/Maven+Properties+Guide) that Maven defines and are available for use in the POM file.
 
-### Surefire Plugin
+## Surefire Plugin
 
 Drill uses the [Maven Surefire plugin](http://maven.apache.org/components/surefire/maven-surefire-plugin/) to run tests. The root POM contains significant test configuration that you may or may not want to include when running tests in a debugger:
 ```
@@ -51,6 +49,19 @@ cd /path/to/drill/project
 mvn surefire:test -Dtest=TestCircle
 ```
 
-## IntelliJ
+# Java Assertions
+
+Drill code makes sparse use of Java exceptions, preferring the Guava equivalents. One area that assertions (`-ea` option) does affect is performance: queries run about 10x slower with assertions enabled due to allocator logging. When doing any performance-related work, ensure that assertions are not enabled.
+
+```
+class DrillBuf ...
+  public boolean release(int decrement) {
+    ...
+    if (BaseAllocator.DEBUG) {
+      historicalLog.recordEvent("release(%d). original value: %d", decrement, refCnt + decrement);
+    }
+``` 
+
+# IntelliJ
 
 Hey IntelliJ users, what advice can we put here?
