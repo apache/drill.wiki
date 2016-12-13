@@ -8,6 +8,7 @@ Caveat: information here about Drill is "reverse engineered" from the code; this
 * [[Testing with JMockit]]
 * [[Test Logging]]
 * [[Testing with Physical Plans and Mock Data]]
+* [[The Mock Record Reader]]
 
 # Mockito
 
