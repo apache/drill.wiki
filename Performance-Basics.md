@@ -35,7 +35,7 @@ If you run Drill from an IDE, beware of the multiple (or missing) Logback config
 Depending on your focus, it is helpful to limit Drill's parallelism in order to force Drill to run a query on a single Drillbit in a single fragment. Doing so focusses efforts on the performance of a specific set of operators, if that is what you want to optimize.
 
 ```
-ALTER SESSION SET ...TBD...
+ALTER SESSION SET `planner.width.max_per_node` = 1;
 ```
 
 This can also be done via a data source that supports just one fragment, such as the mock data source described below.
