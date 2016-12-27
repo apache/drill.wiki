@@ -103,3 +103,29 @@ Drill provides a mock data source that has historically only been available when
 ```
 SELECT id_i FROM `mock`.employee_10M ORDER BY id_i
 ```
+
+# Use Option to Debug, Replace Generated Sources
+
+Good advice is to optimize the inner loop of a program as that is where Drill spends the most time. The query profile will guide you to the operator that takes the most time. We can either find ways to eliminate the operator altogether (perhaps choose a different plan), or can optimize the operator itself. Since most of the work is done in generated code, that is where we should focus. Unfortunately, it can be hard to work with that code as it exists only as byte codes at runtime.
+
+Using [DRILL-5052](https://issues.apache.org/jira/browse/DRILL-5052), you can ask Drill to generate the code as "plain old Java" which Drill will save to disk so that your IDE can find it. You may wish to experiment with alternative forms of the generated code. The easy way to do that is:
+
+* Make a copy of the generated code and place the copy somewhere in your source tree (for example, in the same package as the operator itself.)
+* Give the copied class a unique name. For a generated `SorterGen7` say, perhaps call it `SorterExp`.
+* Find the place where the operator generates the class. Comment out that code and replace it with your experimental version:
+
+```
+    return new SorterExp();
+```
+
+* At this point, you can run only one query: the one used to generate the code.
+* Rerun the query to ensure that the test code works.
+* Have at the test code, trying different code variations and measuring the results to see if you can find improvements.
+
+Once you are satisfied, put the operator back as it was. The next step would be to alter the code generator to emit the newly optimized code in place of the original. Use the code capture & debug mechanism described above to verify that the generated code is correct.
+
+# Beware of Mac Performance Degredation
+
+Experience has shown that the exact same Drill run on a Mac will have radically different performance characteristics over the span of a few days. The reasons are not yet clear. A particular run started at about 6 seconds. Optimizations were done and time dropped. At some point, times started climbing again; despite no code changes. Times grew to 8 then 10, finally 15 seconds. No other programs were using CPU during the runs. Because of this long-term degradation, subtle performance improvements can be masked so that it becomes hard to determine which changes actually improved performance.
+
+One key factor is clearly whether the Mac is on batter or external power. After a long period of degradation, a particular run, which started at 6 seconds, took about 12. Removing the power charger caused the average to increase to 16 seconds on battery. Reconnecting the power brought the average down to about 15 seconds.
