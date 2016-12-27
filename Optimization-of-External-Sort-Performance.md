@@ -34,33 +34,37 @@ SELECT id_i FROM `mock`.employee_10M ORDER BY id_i
 
 This simply says to select an integer field ("_i") that we call "id" for convenience. Create 10 million rows ("_10M") from a table we call "employee" for convenience. Sort by the integer field.
 
-The query runs in 6201 ms (6.2 seconds). The physical plan, and time breakdown is as follows:
+The query runs in 9684 ms. The physical plan, and time breakdown is as follows:
 
 ```
+Sorted 10,000,000 records in 154 batches, elapsed: 9684 ms
+
 Op: 0 Screen
-  Setup:   0 - 0%, 0%
-  Process: 3 - 0%, 0%
-  Wait:    4
+  Process: 10 - 0%, 0%
+  Wait:    8
 Op: 1 Project
-  Setup:   1 - 100%, 0%
-  Process: 1 - 0%, 0%
+  Process: 3 - 0%, 0%
 Op: 2 SelectionVectorRemover
-  Setup:   0 - 0%, 0%
-  Process: 762 - 12%, 12%
+  Process: 846 - 8%, 8%
 Op: 3 Sort
-  Setup:   0 - 0%, 0%
-  Process: 5016 - 84%, 84%
+  Process: 8482 - 89%, 89%
   Spills: 0
   Memory: 118
 Op: 4 Scan
-  Setup:   0 - 0%, 0%
-  Process: 143 - 2%, 2%
+  Process: 144 - 1%, 1%
 Total:
   Setup:   1
-  Process: 5925
+  Process: 9485
 ```
 
-As expected, the bulk of the time (84%) is spent in the (in-memory) sort. A bit of analysis showed that the time is spent in two key "inner loops" the in-memory sorter and the in-memory merger (called, for some reason, an "MSort".)
+As expected, the bulk of the time (89%) is spent in the (in-memory) sort. A bit of analysis showed that the time is spent in two key "inner loops" the in-memory sorter and the in-memory merger (called, for some reason, an "MSort"):
+
+```
+Load time: 3219 - 144 = 3075 ms.
+MSort time: 5256 ms.
+```
+
+Here, load time is mostly the per-batch sorter (shown with the scan time subtracted.) The rest of the time is in the MSorter (merger).
 
 # Optimizing the In-Memory Sorter
 
@@ -195,4 +199,47 @@ The `compare` method is called by the Hadoop QuickSort so we can't optimize beyo
     }
 ```
 
+## Results
+
 We've now removed a total of five more function calls for a total savings of 11 function calls per compare. Not bad.
+
+Run time decreases from ~9700 ms to about ~8200 ms or about 15%. But, if we measure just the time in the in-memory sorter, time decreases from ~3200 ms to about ~1800 ms or about 44%. This is a significant savings.
+
+# Merge Sorter
+
+The other main component of an in-memory sort is the merge pass which successively merges pairs of runs until a single, final, run remains. We can apply the same step-by-step analysis above to convert a prototype implementation to work directly with memory buffers. That work is too large to show here.
+
+The results are significant. Total runtime drops from ~8200 ms to ~4700 or about 30%. Time for just the memory sorter drops from ~5300 ms to ~1900 ms or 64%. (That is, the new "M sorter" time is just 36% of the original time. Said yet another way, this is a speed-up of almost 3x.)
+
+The output of a typical run is as follows:
+
+```
+Per-batch sort time: 1797
+MSort time: 1806
+Sorted 10,000,000 records in 153 batches.
+
+Op: 0 Screen
+  Process: 10 - 0%, 0%
+  Wait:    13
+Op: 1 Project
+  Process: 3 - 0%, 0%
+Op: 2 SelectionVectorRemover
+  Process: 830 - 18%, 18%
+Op: 3 Sort
+  Process: 3612 - 78%, 78%
+  Spills: 0
+  Memory: 118
+Op: 4 Scan
+  Process: 142 - 3%, 3%
+Total:
+  Setup:   1
+  Process: 4597
+```
+
+We see that sort still takes the majority of the time, but the percentage dropped from 89% to 78%.
+
+# Summary
+
+The external sort, when operating in in-memory sort mode, spends most of its run time in compare and merge methods in generated code. By converting that code to work directly with memory buffers (and avoiding the three levels of indirection from value vector to accessor to Drillbuf to memory), total run time of a 10 million integer data set reduces from ~9700 ms to ~4700 ms for a savings of 52%. That is, sort performance doubles.
+
+The experiments were done using a prototype version of query-specific code created by hand for this one query. The next step would be to modify the code generation mechanism to emit code of this new form for all queries.
