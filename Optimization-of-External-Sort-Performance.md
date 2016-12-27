@@ -103,6 +103,8 @@ To make our task a bit easier, we can rewrite the code as the JVM sees it:
 
 Note that since vv0 and vv4 are the same, we retain just one of them.
 
+## Cache Accessor
+
 What we want to notice runs a bit deeper. Notice that we get the values as follows:
 
 ```
@@ -133,3 +135,64 @@ Now eval is:
         left = a0.get(leftIndex);
         right = a0.get(rightIndex);
 ```
+
+## Cache the DrillBuf
+
+This provides a bit of an improvement, but we want to to further. We can ask what the `get()` method does. Turns out, for `IntVector`, this just turns around and invokes a `DrillBuf` method:
+
+```
+    public int get(int index) {
+      return data.getInt(index * 4);
+    }
+```
+
+So, we could repeat the above, caching the DrillBuf instead of the accessor. In doing so, we are now required to do the byte indexing calculations:
+
+```
+        b0 = vv0.getBuffer( );
+
+        left = b0.get(leftIndex * 4);
+        right = b0.get(rightIndex * 4);
+  
+```
+
+## Work with Memory Addresses
+
+This is again a bit of an improvement, but we can go further. Recall that Drill's value vectors are just direct memory blocks. Why not work directly with the underlying memory addresses? (Yes, this strips away lots of abstraction and so on, but the code here would be generated in production so the code generator can track any changes in value vector implementation.)
+
+Now we have:
+
+```
+      addr0 = vv0.getBuffer().memoryAddress();
+
+      int left = PlatformDependent.getInt(addr0 + (leftIndex <<2));
+      int right = PlatformDependent.getInt(addr0 + (rightIndex <<2));
+```
+
+Doing all this reduces run time noticeably because we've squeezed out six function calls per comparison.
+
+## Optimizing the Selection Vector
+
+The methods looked at so far reside within a larger context in the `SingleBatchSorterTemplate`. Sorting is actually done in a 2-byte selection vector (and "SV2"). Original code:
+
+```
+  public int compare(int leftIndex, int rightIndex) {
+    char sv1 = vector2.getIndex(leftIndex);
+    char sv2 = vector2.getIndex(rightIndex);
+    return doEval(sv1, sv2);
+  }
+```
+
+The `compare` method is called by the Hadoop QuickSort so we can't optimize beyond this method. Note that the method works with a selection vector using the same levels of indirection as we saw for the data vectors. We can replace the above with direct memory access, then combine the result with `doEval` to avoid another method call. The result is:
+
+```
+    public int compare(int leftIndex, int rightIndex) {
+      int sv1 = PlatformDependent.getShort(addrSv + (leftIndex << 1)) & 0xFFFF;
+      int sv2 = PlatformDependent.getShort(addrSv + (rightIndex << 1)) & 0xFFFF;
+      int left = PlatformDependent.getInt(addr0 + (sv1<<2));
+      int right = PlatformDependent.getInt(addr4 + (sv2<<2));
+      return left < right ? -1 : (left == right) ? 0 : 1;
+    }
+```
+
+We've now removed a total of five more function calls for a total savings of 11 function calls per compare. Not bad.
