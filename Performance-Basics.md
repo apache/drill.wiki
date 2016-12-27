@@ -129,3 +129,11 @@ Once you are satisfied, put the operator back as it was. The next step would be 
 Experience has shown that the exact same Drill run on a Mac will have radically different performance characteristics over the span of a few days. The reasons are not yet clear. A particular run started at about 6 seconds. Optimizations were done and time dropped. At some point, times started climbing again; despite no code changes. Times grew to 8 then 10, finally 15 seconds. No other programs were using CPU during the runs. Because of this long-term degradation, subtle performance improvements can be masked so that it becomes hard to determine which changes actually improved performance.
 
 One key factor is clearly whether the Mac is on batter or external power. After a long period of degradation, a particular run, which started at 6 seconds, took about 12. Removing the power charger caused the average to increase to 16 seconds on battery. Reconnecting the power brought the average down to about 15 seconds.
+
+Some factors that have been ruled out:
+
+* Restart of IDE had no effect.
+* Rebuild of Drill using Maven (`mvn clean install -DskipTests`) made no difference.
+* Restart of the Mac made no difference.
+
+There must be some state within Drill itself causing the shift.
