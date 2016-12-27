@@ -216,7 +216,7 @@ The output of a typical run is as follows:
 ```
 Per-batch sort time: 1797
 MSort time: 1806
-Sorted 10,000,000 records in 153 batches.
+Sorted 10,000,000 records in 153 batches, elapsed: 4641 ms
 
 Op: 0 Screen
   Process: 10 - 0%, 0%
@@ -240,6 +240,6 @@ We see that sort still takes the majority of the time, but the percentage droppe
 
 # Summary
 
-The external sort, when operating in in-memory sort mode, spends most of its run time in compare and merge methods in generated code. By converting that code to work directly with memory buffers (and avoiding the three levels of indirection from value vector to accessor to Drillbuf to memory), total run time of a 10 million integer data set reduces from ~9700 ms to ~4700 ms for a savings of 52%. That is, sort performance doubles.
+Sorting is one of the fundamental operations in a query engine (the other is hashing.) The Drill external sort, when operating in memory, spends most of its run time in compare and merge methods in generated code. By converting that code to work directly with memory buffers (and avoiding the three levels of indirection from value vector to accessor to Drillbuf to memory), total run time of a 10 million integer data set reduces from ~9700 ms to ~4700 ms for a savings of 52%. That is, sort performance doubles.
 
 The experiments were done using a prototype version of query-specific code created by hand for this one query. The next step would be to modify the code generation mechanism to emit code of this new form for all queries.
