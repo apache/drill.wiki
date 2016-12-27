@@ -1,6 +1,6 @@
 Drill performance work consists of focusing on one particular area, discovering current performance, and seeking ways to make that particular operation or query run faster. The "school of hard knocks" has taught that the unwary novice Drill developer can spend time "discovering" that Drill runs slow if you set the wrong options. This page describes those options, when to use them, and how to turn them off when doing performance runs.
 
-# Memory Allocator Debug Logging
+# Disable Memory Allocator Debug Logging
 
 Drill has a very complex memory allocator to manage direct memory. Clearly, those who wrestled this part of Drill into perfection found the need to carefully monitor each allocation. This shows up in the effect of enabling assertions (the -ea option the Java command) when running Drill. In general, assertions are very handy to include debugging checks that Java will optimize out at run-time. Drill, unfortunately, uses the -ea option as an indication to turn on detailed memory allocation logging. This logging has the effect of adding 10x to 20x to the run time of each query.
 
@@ -8,7 +8,7 @@ Be sure to turn on assertions when changing Drill to catch memory issues early. 
 
 Note that [DRILL-5122](https://issues.apache.org/jira/browse/DRILL-5122) is in progress to address this issue.
 
-# Drill Debug Logging
+# Disable Drill Debug Logging
 
 Drill provides comprehensive logging via the [Logback Classic](http://logback.qos.ch) logging system. Like most loggers, Logback provides a variety of logging levels. At the default logging levels, logging will consume much of the run time of a query.
 
