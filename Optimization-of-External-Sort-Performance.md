@@ -238,6 +238,10 @@ Total:
 
 We see that sort still takes the majority of the time, but the percentage dropped from 89% to 78%.
 
+# No Need to Go Further
+
+The optimizations above use the Netty `PlatformDependent` class. The functions in this class are a wrapper around another class that is itself a wrapper around the `sun.misc.Unsafe` class. Perhaps we can optimize further by working directly with the `Unsafe` class? Experiments, however, showed no benefit at all in the 10 million integer query if we replace calls to `PlatformDependent` with equivalent calls to `Unsafe`. This is just as well; if we saw gains in using `Unsafe` then the code generator would have to make the same decisions that Netty already makes to use `Unsafe` correctly.
+
 # Summary
 
 Sorting is one of the fundamental operations in a query engine (the other is hashing.) The Drill external sort, when operating in memory, spends most of its run time in compare and merge methods in generated code. By converting that code to work directly with memory buffers (and avoiding the three levels of indirection from value vector to accessor to Drillbuf to memory), total run time of a 10 million integer data set reduces from ~9700 ms to ~4700 ms for a savings of 52%. That is, sort performance doubles.
