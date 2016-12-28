@@ -1,5 +1,7 @@
 Drill is a query engine for "Big Data" queries: scans of files with billions of records distributed over large clusters. As it turns out, sometimes people want to use Drill for smaller queries: queries that could run just as well in a typical database such as MySQL. The advantage of Drill, however, is the lack of an ETL step: no need to load data into a table. For this reason, people seek to use Drill even on small data files.
 
+We can speed up such uses cases by 33% using plain-old Java compilation. We can achieve a 2.5x speedup by using "pre-written" code in selection vectors that is optimized for performance.
+
 This write-up discusses work done to analyze performance of one such query: a "short, fat" query that has just 6000 rows, but 240+ columns, mostly of float columns representing money amounts.
 
 # Using Plain-old Java Compilation
