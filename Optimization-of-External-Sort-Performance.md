@@ -1,5 +1,44 @@
 Sorting is one of the fundamental operations of any query system. Good sort performance pays benefits in overall query performance. Drill external sort performs an in-memory sort-merge when data fits in memory, and spills to disk otherwise. The performance of the in-memory sort is already quite good. Can we make it better? It turns out we can double performance (reduce run time by half) by revising how Drill generates code for the external sort operator.
 
+# Overview
+
+Recent experiments show that we can double in-memory sort performance by generating tighter code in the “inner loops” of the sort and merge implementations. Doubling sort performance causes a 30% reduction in overall runtime for the sample query: 10 million rows of randomly-generated integers. Other queries will, of course, have different results.
+
+The details are below. In short, generated code makes expensive use of layer upon layer of function calls to fetch each value. The speed-up comes from eliminating 13 function calls per compare operation. This matters because, in the sort, we do something like O(n log n) compares: so savings add up quickly.
+
+Existing:
+
+```
+compare()
+. SelectionVector2.getIndex( ) // x 2
+. . DrillBuf.getChar( )
+. . . DrillBuf.getShort()
+. . . . PlatformDependent.getShort()
+. doEval( ) // Generated, this is for required int
+. . IntVector.getAccessor() // x 2
+. . . Accessor.get()
+. . . . DrillBuf.getInt()
+. . . . . PlatformDependent.getInt()
+```
+
+Revised:
+
+```
+    public int compare(int leftIndex, int rightIndex) {
+      int sv1 = PlatformDependent.getShort(addrSv + (leftIndex << 1)) & 0xFFFF;
+      int sv2 = PlatformDependent.getShort(addrSv + (rightIndex << 1)) & 0xFFFF;
+      int left = PlatformDependent.getInt(addr0 + (sv1<<2));
+      int right = PlatformDependent.getInt(addr4 + (sv2<<2));
+```
+
+A similar change was made in the “MSorter”: the code that merges sorted batches in memory.
+
+Interestingly, no additional performance gain was seen in replacing the PlatformDependent calls with direct calls to Unsafe. Presumably that path is simple enough to be optimized away by the JVM. 
+
+This experiment hand-coded the replacement “SingleBatchSorter” and “MSorter". A next step would be to revise the code generator to generate the required code. And, of course, nullable, variable-length and array vectors will be more complex than the simple required int vector used in the experiment.
+
+This technique can be used anywhere we have compute-intensive inner loops in generated code.
+
 # Baseline Sort Numbers
 
 To determine where we stand, we can start with a baseline using several available sort algorithms. All tests use a data set of 10 million randomly generated integers uniformly distributed over the entire range of values (both positive and negative.)
