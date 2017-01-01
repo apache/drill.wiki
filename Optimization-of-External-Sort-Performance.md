@@ -2,7 +2,7 @@ Sorting is one of the fundamental operations of any query system. Good sort perf
 
 # Overview
 
-Recent experiments show that we can double in-memory sort performance by generating tighter code in the “inner loops” of the sort and merge implementations. Doubling sort performance causes a 30% reduction in overall runtime for the sample query: 10 million rows of randomly-generated integers. Other queries will, of course, have different results.
+Recent experiments show that we can more than double in-memory sort performance by generating tighter code in the “inner loops” of the sort and merge implementations. The improved sort performance causes a 50% reduction in overall runtime (doubling of performance) for the sample query: 10 million rows of randomly-generated integers. Other queries will, of course, have different results.
 
 The details are below. In short, generated code makes expensive use of layer upon layer of function calls to fetch each value. The speed-up comes from eliminating 13 function calls per compare operation. This matters because, in the sort, we do something like O(n log n) compares: so savings add up quickly.
 
