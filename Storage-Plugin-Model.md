@@ -50,9 +50,34 @@ The planner now must move from a table definition to an operator (definition) fo
 * The `getPhysicalScan()` method returns a "group scan" A definition of the scan of the table as a whole. (Presumably the "group" refers to the fact that this object represents a group of scans...). The returned group scan object implements `GroupScan` typically by extending `AbstractGroupScan`. This class is also Jackson-serializable and is serialized and cloned during the planning process. (Thus, the object cannot hold pointers to objects, only simple string and primitive values, and/or objects composed of such values.)
 * The group scan provides much metadata information to the planner about how to create the required scan plan.
 * The planner then calls `applyAssignments()` to inform the group scan of the Drillbits on which scans will run. (It is not clear how the planner or group scan decides how many scans to run on each Drillbit.)
-* 
+* The planner calls `getSpecificScan()` on the group scan, providing a minor fragment id, to get the `SubScan` physical operator (definition) for one specific scan. The storage plugin provides a subclass that is, again, Jackson serializable and is sent to the fragment executor as the physical operator ("POp") for this operation. 
 
 ## Storage Plugin Configuration
+
+This section provides more detail about plugin configuration. Several forms are required.
+
+### Plugin Class
+
+The plugin class itself provides two forms of configuration information:
+
+* If the storage plugin is not within one of Drill's own packages, then the jar file containing the plugin must contain a `drill-module.conf` file which adds that package to Drill's class path scan:
+```
+drill: {
+  classpath.scanning: {
+    packages += "org.apache.drill.exec.store.kudu"
+  }
+}
+```
+* The storage plugin class must implement `StoragePlugin` (often via the `AbstractStoragePlugin` class.) It is the implementation of this interface which marks the class as a storage plugin. Any class that implements `StoragePlugin` is presumed to be one. To *disable* a class which is not really a plugin, create a configuration but mark the plugin as disabled in the configuration.
+* The class must implement a three-argument constructor:
+```
+  public MockStorageEngine(MockStorageEngineConfig configuration, DrillbitContext context, String name) {
+```
+* The type of the first argument identifies the class of the configuration for this plugin.
+* The plugin configuration class must be 1) Jackson serializable, and 2) implement the `StoragePluginConfig` interface (often via the `StoragePluginConfigBase` class.)
+* Somewhere on the class path a file must exist called `bootstrap-storage-plugins.json` which contains at least one serialized form of the storage plugin configuration. Without such as class, the plugin is invisible to Drill. (That is, the plugin exists only via a configuration.)
+
+Given these six elements, Drill will find, load and configure the storage plugin, and you will see the default plugin configuration in Drill's web UI when you first start Drill. (Perhaps the configuration must be created manually if the plugin registration already exists?...)
 
 ## Plan-time Operations
 
