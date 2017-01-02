@@ -71,7 +71,8 @@ drill: {
 * The storage plugin class must implement `StoragePlugin` (often via the `AbstractStoragePlugin` class.) It is the implementation of this interface which marks the class as a storage plugin. Any class that implements `StoragePlugin` is presumed to be one. To *disable* a class which is not really a plugin, create a configuration but mark the plugin as disabled in the configuration.
 * The class must implement a three-argument constructor:
 ```
-  public MockStorageEngine(MockStorageEngineConfig configuration, DrillbitContext context, String name) {
+  public MockStorageEngine(MockStorageEngineConfig configuration,
+                           DrillbitContext context, String name) {
 ```
 * The type of the first argument identifies the class of the configuration for this plugin.
 * The plugin configuration class must be 1) Jackson serializable, and 2) implement the `StoragePluginConfig` interface (often via the `StoragePluginConfigBase` class.)
