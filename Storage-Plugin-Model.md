@@ -32,15 +32,25 @@ The following setup steps make the plugin available to use:
 * Drill checks if the storage plugin configuration registry has any entries. If so, Drill loads them. If not, Drill loads `bootstrap-storage-plugins.json` instead.
 * The user defines a storage plugin configuration that creates a entry in Drill's global schema name space.
 
-Now the plugin is available to users. Each query does the following to find the storage plugin:
+Now the plugin is available to users. Next the planner must resolve the table name:
 
 * Drill looks for the schema name space portion of the table name: the `myPlugin` in the earlier example.
 * Drill uses that name to look up the storage plugin configuration in the schema name space.
 * Drill looks at the `type` field to identify the type of the schema. The type for storage plugins is `file` (sic).
 * Drill uses the class of the storage plugin configuration as a key to locate the constructor for the storage plugin itself.
-* Drill creates an instance of the storage plugin to use for the query. Actually, Drill will create multiple instances as planning proceeds.
+* Drill creates an instance of the storage plugin to use for the query, passing the storage plugin instance an instance of the plugin configuration. Actually, Drill will create multiple instances as planning proceeds.
+* Drill calls the `registerSchemas` method of the plugin. This method creates an instance of a schema which implements the Calcite `Schema` interface and adds it to the schemas registered for this plugin. (The schemas are registered in Calcite, not in the plugin itself.)
+* Calcite calls the `getTable()` method on the schema object to resolve the table name from the query into a Calcite `Table` object, typically using the `DynamicDrillTable` class which extends `Table`.
+* `DynamicDrillTable` holds a list of Jackson-serializable objects which the plugin can retrieve later by deserializing the serialized form of the table data.
 
-Next the planner must resolve the table name:
+The planner now must move from a table definition to an operator (definition) for a scan of that table. Tables in Drill usually resolve to a directory of files, or a large file with distributed blocks. In either case, the query can launch multiple parallel scans on the table. The next step is for the planner to resolve the table into a physical scan plan (definition).
+
+* The planner calls the `getPhysicalScan` method in the plugin class, providing it with the user name (for security checks), a place to obtain the deserialized table hints created above, and a list of columns that the user selected from the table. (Though, strangely, for a SQL query, the list of columns is always just `*`, even if the SELECT statement names specific columns.
+* The actual set of columns is provided later in a call to the `clone()` method which must make a copy of the group scan using the now-non-empty list of columns.
+* The `getPhysicalScan()` method returns a "group scan" A definition of the scan of the table as a whole. (Presumably the "group" refers to the fact that this object represents a group of scans...). The returned group scan object implements `GroupScan` typically by extending `AbstractGroupScan`. This class is also Jackson-serializable and is serialized and cloned during the planning process. (Thus, the object cannot hold pointers to objects, only simple string and primitive values, and/or objects composed of such values.)
+* The group scan provides much metadata information to the planner about how to create the required scan plan.
+* The planner then calls `applyAssignments()` to inform the group scan of the Drillbits on which scans will run. (It is not clear how the planner or group scan decides how many scans to run on each Drillbit.)
+* 
 
 ## Storage Plugin Configuration
 
@@ -59,4 +69,17 @@ A number of improvements are possible to the current design.
 * Each plugin should have a registration file that identifies the class name of the plugin. It is far cheaper to search for such files than to scan every class looking for those that extends some particular interface.
 * Each plugin should use annotations to provide static properties such as the plugin tag name (`file`, `mock` or whatever) instead of looking for the type of the first constructor argument as is done now.
 * Rather than searching for a known constructor, require that plugins have no constructor or a zero-argument constructor. In the plugin interface define a `register` method that does what the three-argument constructor currently does. This moves registration into the API rather than as a special non-obvious form of the constructor.
-* 
+* Each plugin configuration should name its storage plugin using the tag from the plugin definition.
+
+The above greatly simplifies the storage plugin system:
+
+* Definition files name the storage plugin class.
+* The class (or definition entry) gives a tag to identify the plugin.
+* Given a definition file, Drill builds a (tag --> plugin) table.
+* Given a storage plugin definition, the plugin tag in the definition maps, via the above table, to the plugin itself.
+
+Other changes:
+
+* Storage plugins should have extended lives. As it is, they are created multiple times for each query, and thus many times across queries. This makes it had for the plugin to hold onto state (such as a connection to an external system, cached data, etc.)
+* Clearly separate the planner-time (transient) objects and the persistent plan objects passed across the network. This will allow the planner-only objects to contain handles to internal state (something that now is impossible given the internal Jackson serializations.)
+* Avoid unnecessary copies of the planning-time objects by tightening up the API. (Provide columns once rather than twice, etc.)
