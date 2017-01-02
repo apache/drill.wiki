@@ -28,3 +28,4 @@ Discussions of Drill internals and architecture.
 * [[External Sort Operator]]
 * [[Code Generation]]
 * [[RPC Protocol]]
+* [[Storage Plugin Model]]
