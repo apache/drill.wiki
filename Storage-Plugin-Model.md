@@ -56,7 +56,7 @@ The planner now must move from a table definition to an operator (definition) fo
 
 This section provides more detail about plugin configuration. Several forms are required.
 
-### Plugin Class
+### Basics
 
 The plugin class itself provides two forms of configuration information:
 
@@ -79,6 +79,13 @@ drill: {
 * Somewhere on the class path a file must exist called `bootstrap-storage-plugins.json` which contains at least one serialized form of the storage plugin configuration. Without such as class, the plugin is invisible to Drill. (That is, the plugin exists only via a configuration.)
 
 Given these six elements, Drill will find, load and configure the storage plugin, and you will see the default plugin configuration in Drill's web UI when you first start Drill. (Perhaps the configuration must be created manually if the plugin registration already exists?...)
+
+### Storage Plugin Configuration Class
+
+The storage plugin configuration class must:
+
+* Extend `StoragePluginConfigBase`
+* Implement the `equals()` and `hash()` methods. Evidently, plugins are considered based on their content and Drill must sometimes determine if two plugin configurations are identical.
 
 ## Plan-time Operations
 
