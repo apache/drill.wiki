@@ -93,7 +93,30 @@ The storage plugin configuration class must:
 
 ## Format Plugin Lifecycle
 
-# Scan Operators
+# Scan Operator
+
+Scans are created at runtime as follows:
+
+* The physical plan contains the "sub-scan" physical operator (definition) created above.
+* The `ImplCreator` class uses the operator name in the sub-scan to look up the corresponding operator implementation (record batch) in using the `OperatorCreatorRegistry` associated with the Drillbit.
+* The batch creator class is associated with each operator (implementation) and is responsible for converting the physical operator (definition) into an record batch (operator implementation.)
+* Scans appear to create a `RecordReader` subclass to handle actual reading, and pair this with a `ScanBatch` operator implementation to handle interfacing into the Drill operator hierarchy.
+* `ScanBatch` calls `setup` on the `RecordReader` to do initial setup. Operators that know their schema can set up the schema here. Otherwise, schema setup can wait until later.
+
+The fragment now runs. The tree calls `next()` on the `ScanBatch` to return a batch of records. (By convention, the first batch should return just a schema.)
+
+* `ScanBatch` calls `allocate()` on the `RecordReader` to set up the vectors for the record batch.
+* Repeatedly calls the `next()` method on the `RecordReader` to read a batch of rows into the vectors allocated above.
+* Sets the row count on each of the value vectors.
+* Determines if the batch includes a schema different than the previous batch.
+* Passes along the proper status code to the caller.
+
+Of course, some of these steps involve more than the summary suggests.
+
+* `ScanBatch` defines a `Mutator` class which must be used to build the set of value vectors. The `Mutator` takes a field schema in the form of a `MaterializedField`.
+* Uses the `TypeHelper` to convert from the field schema to a value vector instance.
+* Registers the value vector with the vector container associated with the `ScanBatch`.
+* Adds the value vector to the field vector map, indexed by field name (actually, a field path for nested structures.)
 
 # Comments on Current Design
 
