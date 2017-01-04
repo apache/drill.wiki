@@ -80,6 +80,8 @@ drill: {
 
 Given these six elements, Drill will find, load and configure the storage plugin, and you will see the default plugin configuration in Drill's web UI when you first start Drill. (Perhaps the configuration must be created manually if the plugin registration already exists?...)
 
+Each operator seems to also need a unique enum value in {{UserProtos.CoreOperatorType}}, but a quick survey of the code finds very limited use of this enum.
+
 ### Storage Plugin Configuration Class
 
 The storage plugin configuration class must:
