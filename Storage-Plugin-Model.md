@@ -1,7 +1,5 @@
 # Overview
 
-# Storage Plugin API
-
 A storage plugin provides access to a set of tables. In Hadoop-based systems, tables are implemented as files in the HDFS file system, so Drill's primary storage plugin is the `FileSystemPlugin`. Since a file system stores many kinds of files, the file system plugin is associated with a collection of format plugins (see below). Drill supports any arbitrary storage plugin, including for systems other than file systems.
 
 The storage plugin is a plan-time concept and is not directly available at run time (while fragments execute.) The storage plugin itself is meant to be a light-weight description of the external system and, as such, can be created and discarded frequently, even within the scope of a single query plan session.
@@ -31,11 +29,9 @@ The key elements of a storage plugin include:
 
 ## Storage Plugin and Configuration
 
-The gateway to a storage plugin is the configuration for the plugin. The general rule is that the storage plugin defines a storage *type* while the storage plugin configuration defines an *instance* of that type. Only instances are visible to users. That is, a user cannot see that a storage plugin exists unless at least one configuration exists for that plugin. This is why many people call the configuration itself the "storage plugin" (even though it is not that.)
+A storage plugin starts with the plugin configuration and plugin class. Given the elements described below, Drill will find, load and configure the storage plugin, and you will see the default plugin configuration in Drill's web UI when you first start Drill. (Perhaps the configuration must be created manually if the plugin registration already exists?...)
 
-Given the elements described below, Drill will find, load and configure the storage plugin, and you will see the default plugin configuration in Drill's web UI when you first start Drill. (Perhaps the configuration must be created manually if the plugin registration already exists?...)
-
-### Storage Plugin
+## Storage Plugin
 
 Drill locates a storage plugin using the following process:
 
@@ -43,7 +39,7 @@ Drill locates a storage plugin using the following process:
 * In the `drill-module.conf` file, add the Java package to Drill's class path scan.
 * Drill scans the class path looking for classes that derive from `StoragePlugin`.
 
-### `drill-module.conf`
+## `drill-module.conf`
 
 Storage plugins are of two types: intrinsic or extensions. An intrinsic plugin is one (such as [`FileSystemPlugin`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/dfs/FileSystemPlugin.java)) defined within the Drill source tree. An extension lives outside of the Drill source tree, is packaged into a jar, and is placed in one of Drill's class path folders: often `$DRILL_HOME/jars/3rdparty` or `$DRILL_SITE/jars`.
 
@@ -61,7 +57,7 @@ drill: {
 
 The file can, of course, add other configuration as desired.
 
-### Storage Plugin Class
+## Storage Plugin Class
 
 The storage plugin class must implement [`StoragePlugin`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/StoragePlugin.java) (often via the [`AbstractStoragePlugin`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/AbstractStoragePlugin.java) class.) It is the implementation of this interface which marks the class as a storage plugin. Any class that implements `StoragePlugin` is presumed to be one. To *disable* a class which is not really a plugin, create a configuration but mark the plugin as disabled in the configuration.
 
@@ -74,24 +70,20 @@ The class must implement a three-argument constructor:
 
 The first argument is "magic". Drill uses Java introspection to find this constructor and find its first argument. The type of the first argument identifies the class of the configuration for this plugin. That is, it is this constructor that associates a storage plugin configuration (class) with the corresponding storage plugin class.
 
-### Storage Plugin Configuration Class
+## Storage Plugin Configuration Class
 
 The plugin configuration class must
 1) Be [Jackson](https://github.com/FasterXML/jackson) serializable, and
 2) implement the [`StoragePluginConfig`](https://github.com/apache/drill/blob/master/logical/src/main/java/org/apache/drill/common/logical/StoragePluginConfig.java) interface (often via the [`StoragePluginConfigBase`](https://github.com/apache/drill/blob/master/logical/src/main/java/org/apache/drill/common/logical/StoragePluginConfigBase.java) class.)
+3) Implement the `equals()` and `hash()` methods. Evidently, plugins are considered based on their content and Drill must sometimes determine if two plugin configurations are identical.
 
-* Somewhere on the class path a file must exist called `bootstrap-storage-plugins.json` which contains at least one serialized form of the storage plugin configuration. Without such as class, the plugin is invisible to Drill. (That is, the plugin exists only via a configuration.)
+## `bootstrap-storage-plugins.json`
 
+Somewhere on the class path a file must exist called `bootstrap-storage-plugins.json` which contains at least one serialized form of the storage plugin configuration. Without such as class, the plugin is invisible to Drill. (That is, the plugin exists only via a configuration.) Again, intrinsic plugins use the [file in Drill's java-exec](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/resources/bootstrap-storage-plugins.json), an extension must provide its own file.
 
+## Operator Type (Deprecated)
 
-Each operator seems to also need a unique enum value in {{UserProtos.CoreOperatorType}}, but a quick survey of the code finds very limited use of this enum.
-
-### Storage Plugin Configuration Class
-
-The storage plugin configuration class must:
-
-* Extend `StoragePluginConfigBase`
-* Implement the `equals()` and `hash()` methods. Evidently, plugins are considered based on their content and Drill must sometimes determine if two plugin configurations are identical.
+At one point, each operator also needed a unique enum value in [`UserBit.proto, CoreOperatorType`](https://github.com/apache/drill/blob/master/protocol/src/main/protobuf/UserBitShared.proto), but this use is now deprecated. It is used primarily to identify the operator IDs used in the query profile.
 
 
 
