@@ -143,32 +143,26 @@ Once the group scan is negotiated, the next step is to negotiation the sub-scans
 
 Next, for each minor fragment (thread of execution), the planner calls `getSpecificScan` with the minor fragment ID. The method returns the definition of the sub scan that will implement each of the actual physical scans for that minor fragment. Each scan operator may scan multiple table partitions if necessary to scan the entire table in the number of fragments available. (Again, it is bit vague at present how the number of fragments is calculated, and how that information is passed to the group scan.)
 
-The return from `getNewWithChildren`
-
-Next, the planner provides the group scan with the list of Drillbit endpoints (via `applyAssignments`) so that the group scan can define a set of sub scans. The planner then asks for these subscans while, at the same time, identifying any columns named in the `SELECT` clause of the query.
-
 ## Planning-time Storage Plugin Classes
 
-Planning starts by calling the 
+Planning starts by resolving the table name within the plugin. This involves three storage plugin classes:
 
-Drill's purpose is to launch multiple parallel scans on the table. 
-* The actual set of columns is provided later in a call to the `clone()` method which must make a copy of the group scan using the now-non-empty list of columns.
-*  The returned group scan object implements `GroupScan` typically by extending `AbstractGroupScan`. This class is also Jackson-serializable and is serialized and cloned during the planning process. (Thus, the object cannot hold pointers to objects, only simple string and primitive values, and/or objects composed of such values.)
-* The group scan provides much metadata information to the planner about how to create the required scan plan.
-* The planner then calls `applyAssignments()` to inform the group scan of the Drillbits on which scans will run. (It is not clear how the planner or group scan decides how many scans to run on each Drillbit.)
-* The planner calls `getSpecificScan()` on the group scan, providing a minor fragment id, to get the `SubScan` physical operator (definition) for one specific scan. The storage plugin provides a subclass that is, again, Jackson serializable and is sent to the fragment executor as the physical operator ("POp") for this operation. 
+* The storage plugin class implements `registerSchemas` to register its schema(s).
+# The schema class is an extension-specific subclass of `AbstractSchema`.
+* The schema class implements `getTable` to return an extension-specific representation of the table.
+* The table class decorates a Drill subclass of `Table` to hold extension-specific information about the table.
 
-## Storage Plugin Configuration
+Because the planner serializes, then deserializes, the table information within the planning process, the extension cannot simply add fields to the `Table` class. Instead, the extension creates a Jackson-serializable class to hold the information. A list of these objects (usually just one) is attached to the `DynamicDrillTable`.
 
-This section provides more detail about plugin configuration. Several forms are required.
+Planning then moves onto the scan.
 
-### Basics
+The planner serializes the table information, then calls `getPhysicalScan` on the storage plugin to get a group scan operator. The `getPhysicalScan` implementation uses Jackson to deserialize the JSON table data, recovering the information provided in the `getTable` method above.
 
-## Plan-time Operations
+The planner then uses that table information to create an extension-specific, Jackson-serializable extension of the `AbstractGroupScan` class. This class may hold the same table information from above, or may hold additional (or different) scan-specific information.
 
-# Format Plugin API
+As noted above, the planner calls a number of methods on the group scan to negotiate aspects of the scan. The group scan can accumulate information as work proceeds and (so it seems) that information need not be stored in Jackson-serializable form if used just within the planner. The state information must be copied, however, in the various calls to `clone` or `getWithChildren`.
 
-## Format Plugin Lifecycle
+The planner finally calls `getSpecificScan` to get a sub scan. This method returns another extension-specific class, this one derives from `AbstractSubScan` and is also Jackson-serializable. Since the sub scan is serialized and sent to each Drillbit, all of its state must be serializable. Think of this class as the description of the subscan sent from Foreman to execution Drillbit, leaving all other intermediate state behind.
 
 # Scan Operator
 
