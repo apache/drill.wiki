@@ -85,38 +85,75 @@ Somewhere on the class path a file must exist called `bootstrap-storage-plugins.
 
 At one point, each operator also needed a unique enum value in [`UserBit.proto, CoreOperatorType`](https://github.com/apache/drill/blob/master/protocol/src/main/protobuf/UserBitShared.proto), but this use is now deprecated. It is used primarily to identify the operator IDs used in the query profile.
 
+## Load Plugins from Configuration
 
+Drill maintains a storage registry storage in Zookeeper (normally) or on disk (for an embedded Drillbit.) When Drill starts, it scans the class path for storage plugins as indicated above. Drill then reads either the stored plugin configurations or the `bootstrap-storage-plugins` file if no stored configurations exist. Each plugin configuration is deserialized using Jackson. Jackson maps from the JSON to Java class form using the `type` field. For the mock storage configuration:
+```
+  "type" : "mock",
+```
 
-## Storage Plugin Lifecycle
+This must map to an annotation on the configuration class:
 
-The best way to understand a storage plugin is to sketch out the storage plugin lifecycle as seen from a single query.
+```
+@JsonTypeName("mock")
+public class MockStorageEngineConfig extends StoragePluginConfigBase {
+```
 
-The following setup steps make the plugin available to use:
+Given this, Jackson can search the class path looking for the class with the proper annotation. Jackson then deserializes the JSON form to produce the storage plugin configuration instance. (This is, by the way, why Drill fails if a storage plugin implementation is no longer available: the Jackson deserialization causes a fatal error if the required class does not exist on the class path.)
 
-* The developer defines a storage plugin class that implements the `StoragePlugin` interface.
-* The developer also provides a `drill-module.conf` file that adds the developer's package to the Drill scan path.
-* The developer may also provide a `bootstrap-storage-plugins.json` file that is used to create the initial set of plugin configurations when Drill first starts.
-* At startup, Drill scans the class path looking for `drill-module.conf` files, and loads each, which adds the custom plugin package to the scan path.
-* Drill then scans the scan path looking for classes that extend `StoragePlugin`. Each is registered as a storage plugin (type), keyed by the type of the first argument to its (required) three-argument constructor. The first argument is the plugin configuration, so this provides a link from the plugin configuration class to the plugin itself.
-* Drill checks if the storage plugin configuration registry has any entries. If so, Drill loads them. If not, Drill loads `bootstrap-storage-plugins.json` instead.
-* The user defines a storage plugin configuration that creates a entry in Drill's global schema name space.
+Next, the configuration instance is mapped to the storage plugin class using a mapping from storage plugin configuration class to storage plugin class. Recall the special three-argument constructor mentioned above: that gives Drill the information to associate the two classes. (Actually, Drill maintains a table from storage plugin configuration class to storage plugin *constructor* so that Drill can create a new instance on each reference.)
 
-Now the plugin is available to users. Next the planner must resolve the table name:
+# Planning Time
 
-* Drill looks for the schema name space portion of the table name: the `myPlugin` in the earlier example.
-* Drill uses that name to look up the storage plugin configuration in the schema name space.
-* Drill looks at the `type` field to identify the type of the schema. The type for storage plugins is `file` (sic).
-* Drill uses the class of the storage plugin configuration as a key to locate the constructor for the storage plugin itself.
-* Drill creates an instance of the storage plugin to use for the query, passing the storage plugin instance an instance of the plugin configuration. Actually, Drill will create multiple instances as planning proceeds.
-* Drill calls the `registerSchemas` method of the plugin. This method creates an instance of a schema which implements the Calcite `Schema` interface and adds it to the schemas registered for this plugin. (The schemas are registered in Calcite, not in the plugin itself.)
-* Calcite calls the `getTable()` method on the schema object to resolve the table name from the query into a Calcite `Table` object, typically using the `DynamicDrillTable` class which extends `Table`.
-* `DynamicDrillTable` holds a list of Jackson-serializable objects which the plugin can retrieve later by deserializing the serialized form of the table data.
+Once configuration is complete, the the plugin is available to users to use in queries. The first step in each query is to for the planner to resolve the table name. We first describe the process, then describe the classes that the storage plugin must provide.
 
-The planner now must move from a table definition to an operator (definition) for a scan of that table. Tables in Drill usually resolve to a directory of files, or a large file with distributed blocks. In either case, the query can launch multiple parallel scans on the table. The next step is for the planner to resolve the table into a physical scan plan (definition).
+## Planning Process for Scans
 
-* The planner calls the `getPhysicalScan` method in the plugin class, providing it with the user name (for security checks), a place to obtain the deserialized table hints created above, and a list of columns that the user selected from the table. (Though, strangely, for a SQL query, the list of columns is always just `*`, even if the SELECT statement names specific columns.
+Drill looks for the schema name space portion of the table name: the `myPlugin` in the earlier example. (The name may also be set using a `USE` statement.)
+
+Drill uses that name to look up the storage plugin configuration in the schema name space. The schema name space is formed from the storage plugin configurations, workspace configurations, and a few pre-defined items.
+
+Drill uses the class of the storage plugin configuration as a key to locate the constructor for the storage plugin itself using a mapping from storage plugin configuration class to to storage plugin constructor as described above.
+
+Drill creates an instance of the storage plugin to use for the query, passing the storage plugin instance an instance of the plugin configuration. Actually, Drill will create multiple instances as planning proceeds.
+
+In addition to the schema defined by the storage plugin configuration, the storage plugin can define an additional schema. (Or, perhaps it must redefine the schema given by the configuration?) To do this, Drill calls the `registerSchemas` method of the plugin. This method creates an instance of a schema which implements the Calcite `Schema` interface and adds it to the schemas registered for this plugin. (The schemas are registered in Calcite, not in the plugin itself.)
+
+Next, the planner must resolve the actual table name within the schema defined by the storage plugin configuration.  (This seems redundant since we had to resolve the schema to get the storage plugin (configuration) in the first place...) Calcite calls the `getTable()` method on the schema object to resolve the table name from the query into a Calcite `Table` object, typically using the `DynamicDrillTable` class which extends `Table`. `DynamicDrillTable` holds a list of Jackson-serializable objects which the plugin can retrieve later by deserializing the serialized form of the table data.
+
+The planner now must move from a table definition to a scan operator (definition) for a scan of that table. Tables in Drill usually resolve to a directory of files, or a large file with distributed blocks. To handle this, the planner defines two kinds of scans:
+
+* A group (or logical) scan that operates on the logical table referenced in the query.
+* A group of sub (or physical) scans that read partitions (chunks, pages, blocks, groups) of the logical table.
+
+The terminology is a bit confusing. A "group scan" is the logical scan of the whole table. A "sub-scan" is a scan of a partition. In some contexts, both the "group scan" and "sub scan" are both called physical scans. This is confusing because the logical scan is not a physical scan (the logical table is often just a concept, not an actual file...)
+
+In any event, the first step is to get the group (logical) scan. The planner to resolves the table into a group scan plan (definition) by calling the `getPhysicalScan` method in the plugin class, providing it with the user name (for security checks), a place to obtain the deserialized table hints created above, and a list of columns that the user selected from the table. (Though, strangely, for a SQL query, the list of columns is always just `*`, even if the SELECT statement names specific columns.) The `getPhysicalScan()` method returns a "group scan" which is a definition of the scan of the table as a whole. (Presumably the "group" refers to the fact that this object represents a group of scans...)
+
+The actual list of `SELECT` class columns is provided using a two-part process:
+
+* First, the planner calls `canPushdownProjects` on the group scan, asking if the scan handles projection (can do anything with the list of columns.)
+* If the return value is `true`, the planner calls `clone`, including the list of columns, to produce a new copy of the group scan operator that includes the column set. (The scan operator is not responsible to return just the projected columns.)
+
+The clone operation may occur multiple times.
+
+The planner calls `getNewWithChildren` to make copy of the node (for reasons not yet clear.) For a scan, the provided child list will always be empty. Again, this may occur multiple times.
+
+Once the group scan is negotiated, the next step is to negotiation the sub-scans. This starts with a call to `getMaxParallelizationWidth` to discover the maximum number of scanners. The planner then determines the actual number and provides the scan Drillbits (decided upon by a process that needs research) by calling `applyAssignments` with the Drillbit list.
+
+Next, for each minor fragment (thread of execution), the planner calls `getSpecificScan` with the minor fragment ID. The method returns the definition of the sub scan that will implement each of the actual physical scans for that minor fragment. Each scan operator may scan multiple table partitions if necessary to scan the entire table in the number of fragments available. (Again, it is bit vague at present how the number of fragments is calculated, and how that information is passed to the group scan.)
+
+The return from `getNewWithChildren`
+
+Next, the planner provides the group scan with the list of Drillbit endpoints (via `applyAssignments`) so that the group scan can define a set of sub scans. The planner then asks for these subscans while, at the same time, identifying any columns named in the `SELECT` clause of the query.
+
+## Planning-time Storage Plugin Classes
+
+Planning starts by calling the 
+
+Drill's purpose is to launch multiple parallel scans on the table. 
 * The actual set of columns is provided later in a call to the `clone()` method which must make a copy of the group scan using the now-non-empty list of columns.
-* The `getPhysicalScan()` method returns a "group scan" A definition of the scan of the table as a whole. (Presumably the "group" refers to the fact that this object represents a group of scans...). The returned group scan object implements `GroupScan` typically by extending `AbstractGroupScan`. This class is also Jackson-serializable and is serialized and cloned during the planning process. (Thus, the object cannot hold pointers to objects, only simple string and primitive values, and/or objects composed of such values.)
+*  The returned group scan object implements `GroupScan` typically by extending `AbstractGroupScan`. This class is also Jackson-serializable and is serialized and cloned during the planning process. (Thus, the object cannot hold pointers to objects, only simple string and primitive values, and/or objects composed of such values.)
 * The group scan provides much metadata information to the planner about how to create the required scan plan.
 * The planner then calls `applyAssignments()` to inform the group scan of the Drillbits on which scans will run. (It is not clear how the planner or group scan decides how many scans to run on each Drillbit.)
 * The planner calls `getSpecificScan()` on the group scan, providing a minor fragment id, to get the `SubScan` physical operator (definition) for one specific scan. The storage plugin provides a subclass that is, again, Jackson serializable and is sent to the fragment executor as the physical operator ("POp") for this operation. 
