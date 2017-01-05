@@ -18,6 +18,83 @@ SELECT * FROM `myPlugin`.`myTable`
 
 Here, `myPlugin` is the name of a storage plugin *configuration* (that maps to a storage plugin via the `type` field in the configuration), and `myTable` is a table defined by that plugin instance.
 
+# Configuration
+
+This section discusses how Drill learns of the storage plugin and instantiates it and its related classes. Later sections will discuss the operations performed on it.
+
+The key elements of a storage plugin include:
+
+* The storage plugin configuration: the JSON format and the corresponding Jackson-serialized Java class.
+* The storage plugin class.
+* Planning nodes and physical operators.
+* Execution time operator implementations.
+
+## Storage Plugin and Configuration
+
+The gateway to a storage plugin is the configuration for the plugin. The general rule is that the storage plugin defines a storage *type* while the storage plugin configuration defines an *instance* of that type. Only instances are visible to users. That is, a user cannot see that a storage plugin exists unless at least one configuration exists for that plugin. This is why many people call the configuration itself the "storage plugin" (even though it is not that.)
+
+Given the elements described below, Drill will find, load and configure the storage plugin, and you will see the default plugin configuration in Drill's web UI when you first start Drill. (Perhaps the configuration must be created manually if the plugin registration already exists?...)
+
+### Storage Plugin
+
+Drill locates a storage plugin using the following process:
+
+* Add a `drill-module.conf` file that Drill finds at start-up.
+* In the `drill-module.conf` file, add the Java package to Drill's class path scan.
+* Drill scans the class path looking for classes that derive from `StoragePlugin`.
+
+### `drill-module.conf`
+
+Storage plugins are of two types: intrinsic or extensions. An intrinsic plugin is one (such as [`FileSystemPlugin`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/dfs/FileSystemPlugin.java)) defined within the Drill source tree. An extension lives outside of the Drill source tree, is packaged into a jar, and is placed in one of Drill's class path folders: often `$DRILL_HOME/jars/3rdparty` or `$DRILL_SITE/jars`.
+
+Intrinsic plugins tend to put their configuration into the [`java-exec/src/main/resources/drill-module.conf`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/resources/drill-module.conf) file which is packaged into the `drill-java-exec-x.y.z.jar` file.
+
+Extension plugins are packaged into a jar and that jar must contain a `drill-module.conf` file in standard [HOCON](https://github.com/typesafehub/config/blob/master/HOCON.md) format. The bare minimum configuration file contents is to add the extension package to Drill's class path scan. Here is an example from the Kudu plugin:
+
+```
+drill: {
+  classpath.scanning: {
+    packages += "org.apache.drill.exec.store.kudu"
+  }
+}
+```
+
+The file can, of course, add other configuration as desired.
+
+### Storage Plugin Class
+
+The storage plugin class must implement [`StoragePlugin`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/StoragePlugin.java) (often via the [`AbstractStoragePlugin`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/AbstractStoragePlugin.java) class.) It is the implementation of this interface which marks the class as a storage plugin. Any class that implements `StoragePlugin` is presumed to be one. To *disable* a class which is not really a plugin, create a configuration but mark the plugin as disabled in the configuration.
+
+The class must implement a three-argument constructor:
+
+```
+  public MockStorageEngine(MockStorageEngineConfig configuration,
+                           DrillbitContext context, String name) {
+```
+
+The first argument is "magic". Drill uses Java introspection to find this constructor and find its first argument. The type of the first argument identifies the class of the configuration for this plugin. That is, it is this constructor that associates a storage plugin configuration (class) with the corresponding storage plugin class.
+
+### Storage Plugin Configuration Class
+
+The plugin configuration class must
+1) Be [Jackson](https://github.com/FasterXML/jackson) serializable, and
+2) implement the [`StoragePluginConfig`](https://github.com/apache/drill/blob/master/logical/src/main/java/org/apache/drill/common/logical/StoragePluginConfig.java) interface (often via the [`StoragePluginConfigBase`](https://github.com/apache/drill/blob/master/logical/src/main/java/org/apache/drill/common/logical/StoragePluginConfigBase.java) class.)
+
+* Somewhere on the class path a file must exist called `bootstrap-storage-plugins.json` which contains at least one serialized form of the storage plugin configuration. Without such as class, the plugin is invisible to Drill. (That is, the plugin exists only via a configuration.)
+
+
+
+Each operator seems to also need a unique enum value in {{UserProtos.CoreOperatorType}}, but a quick survey of the code finds very limited use of this enum.
+
+### Storage Plugin Configuration Class
+
+The storage plugin configuration class must:
+
+* Extend `StoragePluginConfigBase`
+* Implement the `equals()` and `hash()` methods. Evidently, plugins are considered based on their content and Drill must sometimes determine if two plugin configurations are identical.
+
+
+
 ## Storage Plugin Lifecycle
 
 The best way to understand a storage plugin is to sketch out the storage plugin lifecycle as seen from a single query.
@@ -57,37 +134,6 @@ The planner now must move from a table definition to an operator (definition) fo
 This section provides more detail about plugin configuration. Several forms are required.
 
 ### Basics
-
-The plugin class itself provides two forms of configuration information:
-
-* If the storage plugin is not within one of Drill's own packages, then the jar file containing the plugin must contain a `drill-module.conf` file which adds that package to Drill's class path scan:
-```
-drill: {
-  classpath.scanning: {
-    packages += "org.apache.drill.exec.store.kudu"
-  }
-}
-```
-* The storage plugin class must implement `StoragePlugin` (often via the `AbstractStoragePlugin` class.) It is the implementation of this interface which marks the class as a storage plugin. Any class that implements `StoragePlugin` is presumed to be one. To *disable* a class which is not really a plugin, create a configuration but mark the plugin as disabled in the configuration.
-* The class must implement a three-argument constructor:
-```
-  public MockStorageEngine(MockStorageEngineConfig configuration,
-                           DrillbitContext context, String name) {
-```
-* The type of the first argument identifies the class of the configuration for this plugin.
-* The plugin configuration class must be 1) Jackson serializable, and 2) implement the `StoragePluginConfig` interface (often via the `StoragePluginConfigBase` class.)
-* Somewhere on the class path a file must exist called `bootstrap-storage-plugins.json` which contains at least one serialized form of the storage plugin configuration. Without such as class, the plugin is invisible to Drill. (That is, the plugin exists only via a configuration.)
-
-Given these six elements, Drill will find, load and configure the storage plugin, and you will see the default plugin configuration in Drill's web UI when you first start Drill. (Perhaps the configuration must be created manually if the plugin registration already exists?...)
-
-Each operator seems to also need a unique enum value in {{UserProtos.CoreOperatorType}}, but a quick survey of the code finds very limited use of this enum.
-
-### Storage Plugin Configuration Class
-
-The storage plugin configuration class must:
-
-* Extend `StoragePluginConfigBase`
-* Implement the `equals()` and `hash()` methods. Evidently, plugins are considered based on their content and Drill must sometimes determine if two plugin configurations are identical.
 
 ## Plan-time Operations
 
