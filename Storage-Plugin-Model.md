@@ -166,13 +166,31 @@ The planner finally calls `getSpecificScan` to get a sub scan. This method retur
 
 # Scan Operator
 
-Scans are created at runtime as follows:
+With the plan complete, attention now shifts to execution. The foreman serializes the plan (including the sub scan operator descriptions), then ships the plan to each Drillbit for execution. Each minor fragment is run by a dedicated thread. The first task is to create the record batch (operator implementation) for each operator (description). To do this, the Foreman deserializes the plan to recreate the operator tree, using Jackson to create the plan objects as described above.
 
-* The physical plan contains the "sub-scan" physical operator (definition) created above.
-* The `ImplCreator` class uses the operator name in the sub-scan to look up the corresponding operator implementation (record batch) in using the `OperatorCreatorRegistry` associated with the Drillbit.
-* The batch creator class is associated with each operator (implementation) and is responsible for converting the physical operator (definition) into an record batch (operator implementation.)
-* Scans appear to create a `RecordReader` subclass to handle actual reading, and pair this with a `ScanBatch` operator implementation to handle interfacing into the Drill operator hierarchy.
-* `ScanBatch` calls `setup` on the `RecordReader` to do initial setup. Operators that know their schema can set up the schema here. Otherwise, schema setup can wait until later.
+Next, the fragment executor must create an record batch each operator definition via the indirection of a record batch creator which implements `BatchCreator`. This is done using a process similar to the way that plugin configurations are linked to plugins: via a map from operator definition class to record batch creator constructor.
+
+During start the Drillbit searches the scan path for classes which implement `BatchCreator`. For each, the code gets the list of implemented interfaces, one of which must be `BatchCreator`. `BatchCreator` itself is a parameterized type, so the code next looks for the type of the parameterization argument. For example:
+
+```
+public class MockScanBatchCreator implements BatchCreator<MockSubScanPOP> {
+```
+
+The creator class must have a zero-argument constructor. If so, that constructor is placed into a map keyed by the parameterized class (here `MockSubScanPOP`.) The result: a map from physical operator (pop) definition to creator constructor.
+
+Given this map, the fragment executor can easily find the constructor for the batch creator. From the constructor the executor gets the batch creator class and creates an instance. Finally, the executor calls:
+
+```
+  public ScanBatch getBatch(FragmentContext context, MockSubScanPOP config, List<RecordBatch> children)
+```
+
+To get an instance of the scan batch (operator implementation) given the fragment context, operator definition and the list of previously-created children (upstream operators) for this operator. Since our focus here is on scanners, the child list will always be empty.
+
+Given the batch created above, the fragment executor initializes the batch by calling the `setup` method. Operators that know their schema can set up the schema here. Otherwise, schema setup can wait until later.
+
+Most scanners extend `ScanBatch`, but doing so is not required; it is simply a convenience. `ScanBatch` creates an operator-specific `RecordReader` subclass to handle actual reading, allowing the generic `ScanBatch` operator implementation to handle interfacing into the Drill operator hierarchy.
+
+## Runtime Events
 
 The fragment now runs. The tree calls `next()` on the `ScanBatch` to return a batch of records. (By convention, the first batch should return just a schema.)
 
