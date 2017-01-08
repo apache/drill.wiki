@@ -1,3 +1,12 @@
+Drill exists to rapidly scan (and analyze) data from a variety of data sources. Each data source is represented in Drill as a *storage plugin*. This discussion describes how the storage plugin system works from a number of angles. The goal is to provide background information for those who maintain the existing storage plugins, and perhaps ease the learning curve for those creating new storage plugins.
+
+# Topics
+
+* [Overview](#Overview)
+* [[Configuration | Storage Plugin Configuration]]
+* [[Planning Time Operation | Storage Plugin Planning Interface]]
+* [[Runtime Operation | Storage Plugin Runtime Interface]]
+
 # Overview
 
 A storage plugin provides access to a set of tables. In Hadoop-based systems, tables are implemented as files in the HDFS file system, so Drill's primary storage plugin is the `FileSystemPlugin`. Since a file system stores many kinds of files, the file system plugin is associated with a collection of format plugins (see below). Drill supports any arbitrary storage plugin, including for systems other than file systems.
