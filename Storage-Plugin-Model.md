@@ -70,6 +70,8 @@ The class must implement a three-argument constructor:
 
 The first argument is "magic". Drill uses Java introspection to find this constructor and find its first argument. The type of the first argument identifies the class of the configuration for this plugin. That is, it is this constructor that associates a storage plugin configuration (class) with the corresponding storage plugin class.
 
+It appears that Drill attempts to create a single instance of the storage plugin per Drillbit. Some of the logic in {{StoragePluginRegistryImpl}} that seems to suggest the one-per-Drillbit semantics. However, empirical tests suggest that the plugin instance is created multiple times. (Need to clarify.)
+
 ## Storage Plugin Configuration Class
 
 The plugin configuration class must
@@ -142,6 +144,41 @@ The planner calls `getNewWithChildren` to make copy of the node (for reasons not
 Once the group scan is negotiated, the next step is to negotiation the sub-scans. This starts with a call to `getMaxParallelizationWidth` to discover the maximum number of scanners. The planner then determines the actual number and provides the scan Drillbits (decided upon by a process that needs research) by calling `applyAssignments` with the Drillbit list.
 
 Next, for each minor fragment (thread of execution), the planner calls `getSpecificScan` with the minor fragment ID. The method returns the definition of the sub scan that will implement each of the actual physical scans for that minor fragment. Each scan operator may scan multiple table partitions if necessary to scan the entire table in the number of fragments available. (Again, it is bit vague at present how the number of fragments is calculated, and how that information is passed to the group scan.)
+
+### Planning Details
+
+Drill uses the Calcite "Volcano" planner (so called because it is based on a paper that describe the Volcano research project.) Volcano is a rules-based engine that works on immutable trees of operators. Scans are the leaf nodes. As Volcano works, it recreates the planning tree, including the leaf scans. Hence, the group and sub scan nodes can expect to be copied many times during a single planning session.
+
+Volcano is a cost-based planner. The group scan must report its estimated cost via the following:
+
+```
+    public ScanStats getScanStats() {
+      return ScanStats.TRIVIAL_TABLE;
+    }
+```
+
+It seems that some (all?) scans use the `TRIVIAL_TABLE` constant. (Need more info about how to provide a real estimate.)
+
+### Parallelization and Node Assignments
+
+The move from a group scan to a sub scan represents a move from a logical scan of a logical table to a set of physical scans on partitions of the physical table. The question arises, how many sub scans are possible and available. Factors considered are:
+
+* How many sub scans are possible for a group scan: `getMaxParallelizationWidth()`.
+* Which nodes are available: `applyAssignments()`.
+* How many threads of execution (minor fragments) are available per node? `applyAssignments()`.
+* Given the above, which sub scan(s) should be done per minor fragment: `getSpecificScan()`.
+
+Some the work is done by the planner (determine the set of nodes, the maximum parallelization per nodes). Some is done by the group scan (reporting maximum possible parallelization, deciding how to schedule sub scans on the available nodes.)
+
+Two key methods control this process.
+
+`applyAssignments()` provides a table of (minor fragment id, Drillbit endpoint) pairs. Since minor fragment IDs start from 0 and monotonically increase, the minor fragment id is implicit as the index into a `List<DrillbitEndpoint> endpoints`. That is, you may see the list contain (Endpoint1, Endpoint1, Endpoint2, Endpoint3). This means that minor fragments 0 and 1 are both on Endpoint1, minor fragment 2 is on Endpoint2 and minor fragment 3 is on Endpoint 3.
+
+The group scan must decide how to distribute table partitions to the available minor fragments given the node on which they run. The group scan must consider affinity (which node has which data) as well as load balancing (don't schedule all scans on the same node, even if that is where the data resides; it may be better to do network reads than overload the node.)
+
+The group scan has some number of table partitions, *n* as reported by `getMaxParallelizationWidth()`. In the ideal case, `applyAssignments()` will provide this number of threads (minor fragments) to scan those partitions. In practice, however, the number of threads may be smaller than the number of partitions. In this case, the group scan must run multiple scans within a single thread. In terms of Drill, this means scheduling multiple physical scans per to a single sub scan.
+
+This decision is communicated to the planner via the `getSpecificScan()` method. Assuming that the group scan did the necessary work in response to `applyAssignments()`, the call to `getSpecificScan()` simply reads off the decisions already made. `getSpecificScan()` returns a sub scan. The sub scan can contain a plugin-specific description of multiple physical scans to be done in the sub scan. (For example, for a table given by a directory of files, a sub scan may include scans of 10 of the files.) Each partition scan will give rise (if using the standard framework) to a `RecordReader` instance as described below.
 
 ## Planning-time Storage Plugin Classes
 
