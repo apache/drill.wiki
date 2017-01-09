@@ -1,6 +1,9 @@
+
+# Planner Name Resolution
+
 Once configuration is complete, the the plugin is available to users to use in queries. The first step in each query is to for the planner to resolve the table name. We first describe the process, then describe the classes that the storage plugin must provide.
 
-# Resolve the Schema Name to a Storage Plugin Configuration
+## Resolve the Schema Name to a Storage Plugin Configuration
 
 Drill looks for the schema name space portion of the table name: the `myPlugin` in the earlier example. (The name may also be set using a `USE` statement.)
 
