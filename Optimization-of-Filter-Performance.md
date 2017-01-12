@@ -74,3 +74,59 @@ Total:
 
 This got us a very small gain: about 60ms or about 3%. The important reason for the switch is that doing so allows us to hand-optimize the filter code.
 
+# Generated Code
+
+Next, let's use the "plain Java" feature mentioned above to capture the generated filter code (with extra fluff removed), and the outer loop in the template:
+
+```
+public abstract class FilterTemplate2 implements Filterer {
+
+public class FiltererGen0 extends FilterTemplate2 {
+...
+  private void filterBatchNoSV(int recordCount) throws SchemaChangeException {
+    int svIndex = 0;
+    for(int i = 0; i < recordCount; i++){
+      if(doEval(i, 0)){
+        outgoingSelectionVector.setIndex(svIndex, (char)i);
+        svIndex++;
+      }
+    }
+    outgoingSelectionVector.setRecordCount(svIndex);
+  }
+...
+    public boolean doEval(int inIndex, int outIndex) throws SchemaChangeException
+    {
+             IntHolder out3 = new IntHolder();
+                out3 .value = vv0 .getAccessor().get((inIndex));
+             BitHolder out6 = new BitHolder();
+                final BitHolder out = new BitHolder();
+                IntHolder left = out3;
+                IntHolder right = constant5;
+                 
+GCompareIntVsInt$GreaterThanIntVsInt_eval: {
+    out.value = left.value > right.value ? 1 : 0; }
+                out6 = out;
+            return (out6 .value == 1);
+    }
+
+    public void doSetup(FragmentContext context, RecordBatch incoming, RecordBatch outgoing)
+        throws SchemaChangeException {
+            int[] fieldIds1 = new int[ 1 ] ;
+            fieldIds1 [ 0 ] = 0;
+            Object tmp2 = (incoming).getValueAccessorById(IntVector.class, fieldIds1).getValueVector();
+            if (tmp2 == null) {
+                throw new SchemaChangeException("Failure while loading vector vv0 with id: TypedFieldId [fieldIds=[0], remainder=null].");
+            }
+            vv0 = ((IntVector) tmp2);
+            IntHolder out4 = new IntHolder();
+            out4 .value = 0;
+            constant5 = out4;
+                IntHolder right = constant5;
+    }
+}
+```
+
+The above suggests we can play the same tricks as for the sort operator:
+
+* Replace vector code and holders with direct calls to the underlying buffers.
+* Combine the template `filterBatchNoSV` with the generated `doEval` methods.
