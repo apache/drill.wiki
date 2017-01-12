@@ -331,3 +331,7 @@ The filter itself showed a greater improvement:
 The filter percentage dropped from 38% (of the original run time) to 20% (of the smaller run time.)
 
 This did, however, push the selection vector remover from 12% to 15% of run time and so might benefit from its own round of optimization.
+
+The test was run on the simplest possible query: a row containing only a required integer. Nullable ints would show greater savings because of the extra level of indirection (first check the null bit vector, then the data vector.) Compound conditions (x > 10 AND x < 20) would also show greater benefit as more time would be spent in the generated code relative to the rest of the query execution.
+
+This experiment again suggests we may want to find the opportunity to improve code generation across the board to eliminate unnecessary method calls.
