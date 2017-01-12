@@ -221,7 +221,7 @@ The above code still calls `doEval()` for every value: all 50 million of them. L
         }
 ```
 
-Surprisingly, this saves no time. Actually, it is understandable: the `doEval()` method is not so simple the JVM can do he optimization automatically, so doing it by hand adds nothing.
+Surprisingly, this saves no time. Actually, it is understandable: the `doEval()` method is not so simple the JVM can do he optimization automatically, so doing it by hand adds nothing. Not, however, that in production code we must combine the two functions: the JVM can optimize this call only because the template ever calls one implementation; the optimization will likely fail once multiple subclasses are used.
 
 ```
 Read  25001261 records in 6104 batches.
@@ -235,3 +235,99 @@ Op: 3 Filter
 # Direct Access to Selection Vector Memory
 
 We can play the same trick with the selection vector as with the data vector: work directly with the memory backing the selection vector.
+
+```
+    protected void filterBatchNoSV(int recordCount) throws SchemaChangeException {
+//      long addrSV = outgoingSelectionVector.getBuffer().memoryAddress();
+      long addrSV = outgoingSelectionVector.getDataAddr();
+      int svIndex = 0;
+      for(int i = 0; i < recordCount; i++){
+        if(doEval(i, 0)){
+          PlatformDependent.putShort(addrSV + (svIndex<<1), (short) i);
+          svIndex++;
+        }
+      }
+```
+
+Note a "gotcha" in the above. For value vectors, `getBuffer()` simply returns the `DrillBuf`. But for some silly reason, the same method on selection vectors *clears* the buffer before returning it. Fun for the whole family tracking down that error...
+
+The results are that run time drops another 121 ms. or 8%.
+
+```
+Read  24996154 records in 6104 batches.
+Avg run time: 1490
+...
+Op: 2 SelectionVectorRemover
+  Setup:   1 - 25%, 0%
+  Process: 182 - 15%, 15%
+Op: 3 Filter
+  Setup:   3 - 75%, 0%
+  Process: 263 - 22%, 22%
+Op: 4 Scan
+  Setup:   0 - 0%, 0%
+  Process: 714 - 60%, 60%
+Total:
+  Setup:   4
+  Process: 1175
+```
+
+# Final Tweaks
+
+The above was done with the `doEval()` method in place. Let's again merge the `doEval()` code and do number of other minor optimizations:
+
+```
+    @Override
+    protected void filterBatchNoSV(int recordCount) throws SchemaChangeException {
+      long addr0 = vv0.getBuffer().memoryAddress();
+      long addrSV = outgoingSelectionVector.getDataAddr();
+      int svIndex = 0;
+      for(int i = 0; i < recordCount; i++) {
+        int value = PlatformDependent.getInt(addr0 + (i<<2));
+        if(value > 0) {
+          PlatformDependent.putShort(addrSV + (svIndex<<1), (short) i);
+          svIndex++;
+        }
+      }
+      outgoingSelectionVector.setRecordCount(svIndex);
+    }
+```
+
+This final change provides no real benefit:
+
+```
+Read  25000601 records in 6104 batches.
+Avg run time: 1653
+...
+Op: 2 SelectionVectorRemover
+  Setup:   1 - 33%, 0%
+  Process: 214 - 15%, 15%
+Op: 3 Filter
+  Setup:   2 - 66%, 0%
+  Process: 273 - 20%, 20%
+Op: 4 Scan
+  Setup:   0 - 0%, 0%
+  Process: 825 - 61%, 61%
+Total:
+  Setup:   3
+  Process: 1338
+```
+
+The lack of benefit is likely again because the JVM already inlined the `doEval()` method. Experiments replacing shifts with additions showed no benefits because CPUs are pretty good at shifts. Such are the joys of performance tuning. Still, for the reasons cited above, the final code is what we want the code generator to produce.
+
+# Conclusion
+
+The above provided the following savings:
+
+* Original run time: 1784 ms.
+* Best new run time: 1490
+* Overall savings: ~300 ms or about 17%.
+
+The filter itself showed a greater improvement:
+
+* Original filter time: 575 ms.
+* Best new filter time: 263
+* Overall savings: ~310 ms or 54%
+
+The filter percentage dropped from 38% (of the original run time) to 20% (of the smaller run time.)
+
+This did, however, push the selection vector remover from 12% to 15% of run time and so might benefit from its own round of optimization.
