@@ -15,6 +15,7 @@ Results of various informal forays into Drill performance and more.
 * [[Performance Basics]]
 * [[Code Generation and "Short, Fat" Queries]]
 * [[Optimization of External Sort Performance]]
+* [[Optimization of Filter Performance]]
 
 ## Internals Topics
 
