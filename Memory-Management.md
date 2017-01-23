@@ -43,7 +43,7 @@ It seems Drill was originally designed so that all record batches hold 64K recor
 ```
 This is quite a small allocation for a big data system.
 
-Later, it was realized (it seems) that now all rows are (or can be restricted to) such a favorable layout. Consider analytics over documents. Each row may be 10s of K in size. Document databases, which favor denormalized data, are often of this size. Now the math becomes:
+Later, it was realized (it seems) that not all rows are (or can be restricted to) such a favorable layout. Consider analytics over documents. Each row may be 10s of K in size. Document databases, which favor denormalized data, are often of this size. Now the math becomes:
 ```
 1 column * 50K characters * 64K rows = 3.3 GB
 ```
