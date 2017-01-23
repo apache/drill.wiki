@@ -26,7 +26,7 @@ Allocation proceeds as follows:
 
 Freeing proceeds as follows:
 
-* If the request is 16MB or larger, release memory back to the pool in 16 MB chunks.
+* If the request is 16MB or larger, release memory back to the pool in 16 MB chunks. (Need to verify this...)
 * If the request is smaller than 16 MB, find the existing chunk in the memory pool and mark the used portion as now free.
 
 Notice the asymmetry: any size request can be made. But, releasing memory carves it up into 16 MB chunks. Large requests come from `Unsafe`, but releases of those blocks go into the pooled allocator as 16 MB chunks.
