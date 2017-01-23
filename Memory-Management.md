@@ -55,3 +55,32 @@ First, Drill provides no metadata information in order to predict (or track) col
 Second, the target batch size is a per-operator decision. The Flatten operator chose 512 MB. The text scanner appears to have chosen 128 MB. Other operators don't enforce size. The result is that there is no standard, no guideline for how large record batches can be (or even if size is a concern.)
 
 ## Vector Serialization
+
+Some operators serialize value vectors. Indeed, serialization is one of the key benefits of the vector format.
+
+When creating a vector, Drill _may_ (need to verify) rely on Netty's concept of a "composite" `ByteBuf`: a logical buffer that is backed by a collection of separate physical buffers. Or, Drill may allocate a contiguous buffer.
+
+When serializing a vector, Drill (actually Netty) writes the bytes out as one continuous stream of bytes. Drill prepends type and length information.
+
+When deserializing, Drill:
+
+* Obtains type information
+* Obtains the data length
+* Allocates a (single contiguous) buffer to hold the data
+* Reads data into the newly created buffer
+* Wraps the data in a value vector depending on type type information
+
+Notice that deserialization _is always contiguous_, this will be important in the next section.
+
+# Memory Fragmentation of Death
+
+We can now combine the above two descriptions to explain the fatal flaw in Drill's memory management design.
+
+Consider a summary of the facts presented above:
+
+* Allocations of any size are permitted: those above 16 MB come directly from `Unsafe`.
+* Release of memory always goes into the pooled allocator with large allocations sliced into 16 MB chunks.
+* Drill targets 64K record batches, and has no effective knowledge of column width.
+* Deserialization reads an entire value vector into one contiguous buffer.
+
+Now, consider what happens when input records have large columns, say 1K in size.
