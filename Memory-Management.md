@@ -170,7 +170,7 @@ The above results in:
 * Initial Repeated Varchar size also of 3,276,750 bytes, in this case we assume each element is 50 / 10 = 5 bytes in size.
 * For repeated vectors (such as used when reading from a text file), the index vector starts with 64K int elements, or 256K bytes.
 
-Value vectors embed their own upper allocation size. For UInt4Vector:
+Value vectors enforce their own upper allocation size. For `UInt4Vector`:
 
 ```
   public static final int MAX_ALLOCATION_SIZE = Integer.MAX_VALUE;
@@ -184,7 +184,15 @@ Value vectors embed their own upper allocation size. For UInt4Vector:
 
 This means that vectors can allocate buffers of up to 2 GB (far larger than the free list size of 16 MB.)
 
-When reading, the value vector is initialized as above. The vector size then grows as data arrives. On each growth, the vectors double in size. (One mystery is that, for a text reader, the vector starts at the 3 MB size above, but somehow shrinks to 32K by the time that the first reallocation occurs...)
+When reading, the value vector is initialized as above. The vector size then grows as data arrives. On each growth, the vectors double in size. (One mystery is that, for a text reader, the vector starts at the 3 MB size above, but somehow shrinks to 32K by the time that the first reallocation occurs...) Each reallocation consists of:
+
+* Allocate a new buffer double the original size
+* Copy the bytes from the old to the new buffer
+* Release the old buffer.
+
+The above shows that Drill is prone to memory fragmentation: Drill happily allocates buffers larger than the 16 MB free list chunk size. The code does not support "composite" buffers that result from stringing together buffers (say 16 MB chunks) to form a larger "logical" buffer.
+
+The frequent memory allocations, releases and copies are an obvious performance penalty that serve no useful purpose.
 
 Each record batch contains up to 64K records, or up to end of file. No limit applies to the memory consumed by the record batch. The memory consumed is driven purely by the 64K record goal and the actual row width of data on disk. In practice, no single column can be above the limits above:
 ```
