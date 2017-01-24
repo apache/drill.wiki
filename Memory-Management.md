@@ -184,6 +184,8 @@ Value vectors enforce their own upper allocation size. For `UInt4Vector`:
 
 This means that vectors can allocate buffers of up to 2 GB (far larger than the free list size of 16 MB.)
 
+## Vector Growth
+
 When reading, the value vector is initialized as above. The vector size then grows as data arrives. On each growth, the vectors double in size. (One mystery is that, for a text reader, the vector starts at the 3 MB size above, but somehow shrinks to 32K by the time that the first reallocation occurs...) Each reallocation consists of:
 
 * Allocate a new buffer double the original size
@@ -194,6 +196,8 @@ The above shows that Drill is prone to memory fragmentation: Drill happily alloc
 
 The frequent memory allocations, releases and copies are an obvious performance penalty that serve no useful purpose.
 
+## Maximum Vector Size
+
 Each record batch contains up to 64K records, or up to end of file. No limit applies to the memory consumed by the record batch. The memory consumed is driven purely by the 64K record goal and the actual row width of data on disk. In practice, no single column can be above the limits above:
 ```
 Max. column width = 2 GB allocation limit / 64 K row limit = 32,768 bytes.
@@ -201,4 +205,15 @@ Max. column width = 2 GB allocation limit / 64 K row limit = 32,768 bytes.
 
 This means that if any single input file were to contain a run of 64K records where the average column width is greater than 32K, the scan operator will fail when it attempts to (re)allocate the buffer for the data. (Of course, as the scan operator doubles the vector size, it will badly fragment the `Unsafe` memory pool.)
 
-The test case in question reads records with a single 8K column from an 18 GB file. The scanner resizes the column vector as it reads up to a maximum size of 64 MB. The project above the scanner then grows another vector of the same type up to 64 MB. (Need to clarify this aspect.) This is seems an unnecessary allocation (since there is nothing in the SQL that would require copying the values.) This also, somehow, causes the sort (sitting above the project) to see an incoming batch of 128 MB in size.
+## Double Vectors Passed to Sort
+
+The test case in question reads records with a single 8K column from an 18 GB file. The scanner resizes the column vector as it reads up to a maximum size of 64 MB. The project above the scanner then grows another vector of the same type up to 64 MB. (Need to clarify this aspect.) This is seems an unnecessary allocation (since there is nothing in the SQL that would require copying the values.) This also, somehow, causes the sort (sitting above the project) to see an incoming batch of 128 MB in size. The double size appears to come from the project: data is read into a `RepeatableVarChar` vector, the project copies it into a `NullableVarChar` vector. Both are passed to the sort.
+
+## Vector Storage
+
+Vectors are built upon `DrillBuf` which is built upon Netty's "Unsafe Direct Little Endian" (UDLE) family of classes. Of these, the most important are:
+
+* `PooledUnsafeLittleEndian` which references chunks of memory of 16 MB size or less, and
+* `UnpooledUnsafeDirectByteBuf` which references memory larger than 16 MB.
+
+The decision about which to allocate is made in Netty's `PooledByteBufAllocatorL.InnerAllocator` class. Actual allocation is done via the `java.nio.DirectByteBuffer` class. The NIO class takes care of page alignment, allocation from the Java VM and so on. On deallocation, NIO provides a `Cleaner` mechanism. Netty seems to take over part of that process itself. However, ultimately, the memory passes back to the JVM; it is not sliced up into the free list via `Unsafe.freeMemory()`.
