@@ -4,6 +4,10 @@ Memory management in Drill is a complex topic. Here we describe just enough to e
 * Explanation of Drill batch sizes
 * Explanation of how the above two are in direct conflict.
 
+Good references:
+
+* [Fragmentation](https://en.wikipedia.org/wiki/Fragmentation_(computing)) on Wikipedia.
+
 # Memory Manager
 
 Drill is a columnar system, with data for each column stored in a value vector. Each vector is backed by a direct memory allocation. While Java provides robust management of heap memory, each application must invent its own manager for direct memory. Drill's manager is based on that provided by Netty, since Drill uses Netty to send (and thus release) and receive (and thus allocate) value vectors.
