@@ -184,7 +184,7 @@ Value vectors embed their own upper allocation size. For UInt4Vector:
 
 This means that vectors can allocate buffers of up to 2 GB (far larger than the free list size of 16 MB.)
 
-When reading, the value vector is initialized as above. The vector size then grows as data arrives. On each growth, the vectors double in size.
+When reading, the value vector is initialized as above. The vector size then grows as data arrives. On each growth, the vectors double in size. (One mystery is that, for a text reader, the vector starts at the 3 MB size above, but somehow shrinks to 32K by the time that the first reallocation occurs...)
 
 Each record batch contains up to 64K records, or up to end of file. No limit applies to the memory consumed by the record batch. The memory consumed is driven purely by the 64K record goal and the actual row width of data on disk. In practice, no single column can be above the limits above:
 ```
@@ -192,3 +192,5 @@ Max. column width = 2 GB allocation limit / 64 K row limit = 32,768 bytes.
 ```
 
 This means that if any single input file were to contain a run of 64K records where the average column width is greater than 32K, the scan operator will fail when it attempts to (re)allocate the buffer for the data. (Of course, as the scan operator doubles the vector size, it will badly fragment the `Unsafe` memory pool.)
+
+The test case in question reads records with a single 8K column from an 18 GB file. The scanner resizes the column vector as it reads up to a maximum size of 64 MB. The project above the scanner then grows another vector of the same type up to 64 MB. (Need to clarify this aspect.) This is seems an unnecessary allocation (since there is nothing in the SQL that would require copying the values.) This also, somehow, causes the sort (sitting above the project) to see an incoming batch of 128 MB in size.
