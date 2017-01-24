@@ -149,3 +149,37 @@ Of the above, only two appear practical:
 
 1. Switch to use heap memory.
 2. Design a buffer pool system for Drill.
+
+# Other Related Material
+
+The text scanner (and many others), allocate value vectors based on assumed row counts and widths:
+
+```
+      AllocationHelper.allocate(v, Character.MAX_VALUE, 50, 10);
+```
+
+That is:
+
+* Row count is assumed to be 64K.
+* Row width is assumed to be 50 bytes.
+* In repeated fields, each repeatable element is assumed to repeat 10 times.
+
+The above results in:
+
+* Initial Varchar vector size of 50 * 64K = 3,276,750 bytes.
+* Initial Repeated Varchar size also of 3,276,750 bytes, in this case we assume each element is 50 / 10 = 5 bytes in size.
+* For repeated vectors (such as used when reading from a text file), the index vector starts with 64K int elements, or 256K bytes.
+
+Value vectors embed their own upper allocation size. For UInt4Vector:
+
+```
+  public static final int MAX_ALLOCATION_SIZE = Integer.MAX_VALUE;
+
+  private void allocateBytes(final long size) {
+    if (size > MAX_ALLOCATION_SIZE) {
+      throw new OversizedAllocationException("Requested amount of memory is more than max allowed allocation size");
+    }
+    ...
+```
+
+This means that vectors can allocate buffers of up to 2 GB (far larger than the free list size of 16 MB.)
