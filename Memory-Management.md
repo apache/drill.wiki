@@ -217,3 +217,7 @@ Vectors are built upon `DrillBuf` which is built upon Netty's "Unsafe Direct Lit
 * `UnpooledUnsafeDirectByteBuf` which references memory larger than 16 MB.
 
 The decision about which to allocate is made in Netty's `PooledByteBufAllocatorL.InnerAllocator` class. Actual allocation is done via the `java.nio.DirectByteBuffer` class. The NIO class takes care of page alignment, allocation from the Java VM and so on. On deallocation, NIO provides a `Cleaner` mechanism. Netty seems to take over part of that process itself. However, ultimately, the memory passes back to the JVM; it is not sliced up into the free list via `Unsafe.freeMemory()`.
+
+# Tentative Conclusion
+
+Drill is a big data analytics engine. Big data mostly means large quantities of numbers. It may be unrealistic to think data sets contain text columns beyond, say, 250 characters. Given that assumption, all Drill vector allocations will be of size 16 MB or less and the fragmentation issue will never occur. So, nothing to fix here, move along...
