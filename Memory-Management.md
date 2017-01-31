@@ -220,4 +220,10 @@ The decision about which to allocate is made in Netty's `PooledByteBufAllocatorL
 
 # Tentative Conclusion
 
-Drill is a big data analytics engine. Big data mostly means large quantities of numbers. It may be unrealistic to think data sets contain text columns beyond, say, 250 characters. Given that assumption, all Drill vector allocations will be of size 16 MB or less and the fragmentation issue will never occur. So, nothing to fix here, move along...
+Drill is a big data analytics engine. Big data mostly means large quantities of numbers, perhaps with short text columns. Memory fragmentation is not a new issue. Indeed, it is well-established in the literature. Here is a passage from an ’84 paper on buffer managers:
+
+> Since pages can be displaced deliberately, variable-sized pages would cause heavy fragmentation problems.
+
+Since the original Drill designers chose to use variable-sized pages for column widths greater than 256 characters, they either did not know about this fundamental fact of buffer pool design, or they understood the problem but determined it was not an actual risk because we designed Drill to handle columns small enough to use Netty's fixed-size 16 MB chunks.
+
+The result is that either Drill usage is restricted to a maximum column width of 256 characters (allows 64K values per value vector in 16 MB of memory), or a redesign is needed of the memory allocator. Since that redesign is out of scope, we must live with the limitation at present.
