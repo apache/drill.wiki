@@ -6,7 +6,7 @@ Drill exists to rapidly scan (and analyze) data from a variety of data sources. 
 * [[Configuration | Storage Plugin Configuration]]
 * [[Planning Time Operation | Storage Plugin Planning Interface]]
 * [[Runtime Operation | Storage Plugin Runtime Interface]]
-* [Comments on Current Design](#Comments on Current Design)
+* Comments on Current Design
 
 # Overview
 
