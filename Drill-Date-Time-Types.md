@@ -9,9 +9,9 @@ The date/time types include:
 | N/A | TIMETZ | | N/A |
 | N/A | TIMESTAMPTZ | | N/A |
 | N/A | TIMESTAMP | TIMESTAMP | `TimeStampVector` |
-| INTERVAL FROM ... TO ... | INTERVAL | `IntervalVector` |
-| N/A | INTERVALYEAR | `IntervalYearVector` | N/A |
-| N/A | INTERVALDAY | `IntervalDayVector` | N/A |
+| INTERVAL FROM ... TO ... | INTERVAL | N/A | `IntervalVector` |
+| N/A | INTERVALYEAR | N/A | `IntervalYearVector` |
+| N/A | INTERVALDAY | N/A | `IntervalDayVector` |
 
 Documentation information:
 
