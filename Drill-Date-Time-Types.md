@@ -4,14 +4,14 @@ The date/time types include:
 
 | Drill Type | Minor Type | SQL Type | Value Vector |
 |------------|------------|----------|--------------|
-| DATE  | DATE | DATE |
-| TIME  | TIME | TIME |
-| N/A | TIMETZ | |
-| N/A | TIMESTAMPTZ | |
-| N/A | TIMESTAMP | TIMESTAMP |
-| INTERVAL FROM ... TO ... | INTERVAL | |
-| N/A | INTERVALYEAR | |
-| N/A | INTERVALDAY | |
+| DATE  | DATE | DATE | `DateVector` |
+| TIME  | TIME | TIME | `TimeVector` |
+| N/A | TIMETZ | | N/A |
+| N/A | TIMESTAMPTZ | | N/A |
+| N/A | TIMESTAMP | TIMESTAMP | `TimeStampVector` |
+| INTERVAL FROM ... TO ... | INTERVAL | `IntervalVector` |
+| N/A | INTERVALYEAR | `IntervalYearVector` | N/A |
+| N/A | INTERVALDAY | `IntervalDayVector` | N/A |
 
 Documentation information:
 
@@ -23,31 +23,63 @@ Documentation information:
 
 Documentation: *Drill stores values in Coordinated Universal Time (UTC). Drill supports time functions in the range 1971 to 2037.*
 
+Minor Type: `DATE` <br>
+Vector class: `DateVector` <br>
+Width: 8 bytes
+
 Dates are in absolute time: dates in UTC. This means that 2016-07-08 PST should, in Drill, be represented as 2016-07-07T08:00:00 (the time in UTC of midnight PST on that date.) As a result, Drill cannot represent the idea of a relative date.
 
 # Time
 
 Documentation: *24-hour based time before or after January 1, 2001 in hours, minutes, seconds. Format: HH:mm:ss* *Drill stores values in Coordinated Universal Time (UTC). Drill supports time functions in the range 1971 to 2037.*
 
+Minor Type: `TIME` <br>
+Vector class: `TimeVector ` <br>
+Width: 4 bytes
+
 Drill time is an absolute time: it is measured in UTC. This means Drill cannot represent the idea of "let's meet at 2 PM" independent of "2 PM, PST" or "2 PM PDT". Further, since Time include seconds since 2001, it is also a date.
 
 # TimeTZ
+
+Minor Type: `TIMETZ`
+
+Defined in `MinorTypes` but never implemented.
 
 # TimeStamp
 
 Documentation: *JDBC timestamp in year, month, date hour, minute, second, and optional milliseconds format: yyyy-MM-dd HH:mm:ss.SSS* *Drill stores values in Coordinated Universal Time (UTC). Drill supports time functions in the range 1971 to 2037.* *Drill does not support TIMESTAMP with time zone*
 
+Minor Type: `TIMESTAMP` <br>
+Vector class: `TimeStampVector` <br>
+Width: 8 bytes
+
 # TimeStampTZ
+
+Minor Type: `TIMESTAMPTZ`
+
+Defined in `MinorTypes` but never implemented.
 
 # Interval
 
 Documentation: *A day-time or year-month interval* and *Internally, INTERVAL is represented as INTERVALDAY or INTERVALYEAR.* Also: *The INTERVALYEAR and INTERVALDAY internal types represent a period of time. The INTERVALYEAR type specifies values from a year to a month. The INTERVALDAY type specifies values from a day to seconds.*
 
+Minor Type: `INTERVAL` <br>
+Vector class: `IntervalVector` <br>
+Width: 16 bytes
+
 SQL Syntax: `INTERVAL '1' YEAR, INTERVAL '2' DAY`
 
 # IntervalYear
 
+Minor Type: `INTERVALYEAR` <br>
+Vector class: `IntervalYearVector` <br>
+Width: 4 bytes
+
 # IntervalDay
+
+Minor Type: `INTERVALDAY` <br>
+Vector class: `IntervalDayVector` <br>
+Width: 12 bytes
 
 # Comparison to Other DBs
 
