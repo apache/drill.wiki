@@ -61,6 +61,15 @@ Representation: Number of milliseconds after the Unix epoch, 1970-01-01T00:00:00
 
 This is a true Unix-style absolute time stamp with a UTC time zone.
 
+However, it turns out that Drill does not actually do the above. Consider this:
+
+```
+      long before = System.currentTimeMillis();
+      long value = getDateValue(client, "SELECT NOW() FROM (VALUES(1))" );
+```
+
+The above gets the current time stamp then runs a query to get `NOW()` as a long. It turns out that the Drill value is 7 hours off of the Java timestamp, which is the offset of the PDT time zone active on the test machine. So, Drill timestamps are *NOT* UTC, they are local time.
+
 # TimeStampTZ
 
 Minor Type: `TIMESTAMPTZ`
