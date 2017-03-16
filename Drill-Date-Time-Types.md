@@ -4,12 +4,69 @@ The date/time types include:
 
 | Drill Type | Minor Type | SQL Type | Value Vector |
 |------------|------------|----------|--------------|
-| | DATE | |
-| | TIME | |
-| | TIMETZ | |
-| | TIMESTAMPTZ | |
-| | TIMESTAMP | |
-| | INTERVAL | |
-| | INTERVALYEAR | |
-| | INTERVALDAY | |
+| DATE  | DATE | DATE |
+| TIME  | TIME | TIME |
+| N/A | TIMETZ | |
+| N/A | TIMESTAMPTZ | |
+| N/A | TIMESTAMP | TIMESTAMP |
+| INTERVAL FROM ... TO ... | INTERVAL | |
+| N/A | INTERVALYEAR | |
+| N/A | INTERVALDAY | |
+
+Documentation information:
+
+* [Supported Data Types](http://drill.apache.org/docs/supported-data-types/)
+* [Date, Time, and Timestamp](http://drill.apache.org/docs/date-time-and-timestamp/)
+* [SQL Data Types for Various DBs](https://www.w3schools.com/sql/sql_datatypes.asp)
+
+# Date
+
+Documentation: *Drill stores values in Coordinated Universal Time (UTC). Drill supports time functions in the range 1971 to 2037.*
+
+# Time
+
+Documentation: *24-hour based time before or after January 1, 2001 in hours, minutes, seconds format: HH:mm:ss* *Drill stores values in Coordinated Universal Time (UTC). Drill supports time functions in the range 1971 to 2037.*
+
+# TimeTZ
+
+# TimeStamp
+
+Documentation: *JDBC timestamp in year, month, date hour, minute, second, and optional milliseconds format: yyyy-MM-dd HH:mm:ss.SSS* *Drill stores values in Coordinated Universal Time (UTC). Drill supports time functions in the range 1971 to 2037.* *Drill does not support TIMESTAMP with time zone*
+
+# TimeStampTZ
+
+# Interval
+
+Documentation: *A day-time or year-month interval* and *Internally, INTERVAL is represented as INTERVALDAY or INTERVALYEAR.* Also: *The INTERVALYEAR and INTERVALDAY internal types represent a period of time. The INTERVALYEAR type specifies values from a year to a month. The INTERVALDAY type specifies values from a day to seconds.*
+
+SQL Syntax: `INTERVAL '1' YEAR, INTERVAL '2' DAY`
+
+# IntervalYear
+
+# IntervalDay
+
+# Comparison to Other DBs
+
+From [this source](https://www.w3schools.com/sql/sql_datatypes.asp):
+
+| Type | SQL | MySQL | SQL Server |
+| -----|-----| ----- |------------|
+| DATE | Stores year, month, and day values | Format: YYYY-MM-DD. Supported range is from '1000-01-01' to '9999-12-31' | From January 1, 0001 to December 31, 9999 |
+| TIME | Stores hour, minute, and second values | A time. Format: HH:MI:SS | Time only
+| DATETIME | | A date and time combination. Format: YYYY-MM-DD HH:MI:SS | From January 1, 1753 to December 31, 9999
+| DATETIMEOFFSET | | | The same as DATETIME with the addition of a time zone offset
+| TIMESTAMP | Stores year, month, day, hour, minute, and second values | Stored as the number of seconds since the Unix epoch ('1970-01-01 00:00:00' UTC). | Internal version.
+| INTERVAL | Composed of a number of integer fields, representing a period of time, depending on the type of interval ||
+
+# Implied, Local and Absolute Times
+
+The historical format for dates and times was a simple value: 1/2/1950 or 3 PM. These are "implied" times: values that can be understood only to a local (or implied) time zone. Knowing if "3 PM" is one time zone or another is specified outside of the date value itself: "3 PM my time" or "3 PM in New York."
+
+Later, with increasing international communication, it became important to establish an absolute time, given by UTC: 2001-03-04T10:20:30Z is a date and time relative to Zulu (UTC). In Unix, all times are milliseconds since a specific point in UTC, 1970-01-01T00:00:00. This is called a timestamp and is identical across all Unix/Linux systems regardless of their physical location.
+
+UTC can then be converted to a local time: a date and time with a numeric or named time-zone offset: 2017-03-15T16:47:30PDT.
+
+Local and UTC times can be readily converted, often with the use of a time library that is aware of the politically-defined time zones, daylight savings times and so on.
+
+On the other hand, implied dates and times cannot be converted: we don't know if "3 PM" is in one time zone or another. Further, we don't know if it was when daylight savings time was in effect or not. Similarly, "3/4/15" means a particular date wherever you happen to be: it is not tied to a time zone.
 
