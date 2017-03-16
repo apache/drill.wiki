@@ -23,9 +23,13 @@ Documentation information:
 
 Documentation: *Drill stores values in Coordinated Universal Time (UTC). Drill supports time functions in the range 1971 to 2037.*
 
+Dates are in absolute time: dates in UTC. This means that 2016-07-08 PST should, in Drill, be represented as 2016-07-07T08:00:00 (the time in UTC of midnight PST on that date.) As a result, Drill cannot represent the idea of a relative date.
+
 # Time
 
-Documentation: *24-hour based time before or after January 1, 2001 in hours, minutes, seconds format: HH:mm:ss* *Drill stores values in Coordinated Universal Time (UTC). Drill supports time functions in the range 1971 to 2037.*
+Documentation: *24-hour based time before or after January 1, 2001 in hours, minutes, seconds. Format: HH:mm:ss* *Drill stores values in Coordinated Universal Time (UTC). Drill supports time functions in the range 1971 to 2037.*
+
+Drill time is an absolute time: it is measured in UTC. This means Drill cannot represent the idea of "let's meet at 2 PM" independent of "2 PM, PST" or "2 PM PDT". Further, since Time include seconds since 2001, it is also a date.
 
 # TimeTZ
 
@@ -69,4 +73,3 @@ UTC can then be converted to a local time: a date and time with a numeric or nam
 Local and UTC times can be readily converted, often with the use of a time library that is aware of the politically-defined time zones, daylight savings times and so on.
 
 On the other hand, implied dates and times cannot be converted: we don't know if "3 PM" is in one time zone or another. Further, we don't know if it was when daylight savings time was in effect or not. Similarly, "3/4/15" means a particular date wherever you happen to be: it is not tied to a time zone.
-
