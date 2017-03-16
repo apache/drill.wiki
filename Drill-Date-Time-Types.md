@@ -25,7 +25,9 @@ Documentation: *Drill stores values in Coordinated Universal Time (UTC). Drill s
 
 Minor Type: `DATE` <br>
 Vector class: `DateVector` <br>
-Width: 8 bytes
+Width: 8 bytes <br>
+Drill SQL constant: date '2017-03-14' <br>
+Encoding: Number of ms since 1970-01-01T00:00:00 (UTC or unspecified?)
 
 Dates are in absolute time: dates in UTC. This means that 2016-07-08 PST should, in Drill, be represented as 2016-07-07T08:00:00 (the time in UTC of midnight PST on that date.) As a result, Drill cannot represent the idea of a relative date.
 
