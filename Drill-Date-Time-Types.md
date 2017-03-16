@@ -26,8 +26,9 @@ Documentation: *Drill stores values in Coordinated Universal Time (UTC). Drill s
 Minor Type: `DATE` <br>
 Vector class: `DateVector` <br>
 Width: 8 bytes <br>
+Java type: `long` <br>
 Drill SQL constant: date '2017-03-14' <br>
-Encoding: Number of ms since 1970-01-01T00:00:00 (UTC or unspecified?)
+Encoding: Number of ms since 1970-01-01T00:00:00 in an unspecified time zone
 
 Dates are in absolute time: dates in UTC. This means that 2016-07-08 PST should, in Drill, be represented as 2016-07-07T08:00:00 (the time in UTC of midnight PST on that date.) As a result, Drill cannot represent the idea of a relative date.
 
@@ -37,7 +38,8 @@ Documentation: *24-hour based time before or after January 1, 2001 in hours, min
 
 Minor Type: `TIME` <br>
 Vector class: `TimeVector ` <br>
-Width: 4 bytes
+Width: 4 bytes <br>
+Java type: `long`
 
 Drill time is an absolute time: it is measured in UTC. This means Drill cannot represent the idea of "let's meet at 2 PM" independent of "2 PM, PST" or "2 PM PDT". Further, since Time include seconds since 2001, it is also a date.
 
@@ -53,7 +55,11 @@ Documentation: *JDBC timestamp in year, month, date hour, minute, second, and op
 
 Minor Type: `TIMESTAMP` <br>
 Vector class: `TimeStampVector` <br>
-Width: 8 bytes
+Width: 8 bytes <br>
+Java type: `long` <br>
+Representation: Number of milliseconds after the Unix epoch, 1970-01-01T00:00:00 UTC.
+
+This is a true Unix-style absolute time stamp with a UTC time zone.
 
 # TimeStampTZ
 
