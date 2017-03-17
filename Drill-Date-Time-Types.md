@@ -57,18 +57,22 @@ Minor Type: `TIMESTAMP` <br>
 Vector class: `TimeStampVector` <br>
 Width: 8 bytes <br>
 Java type: `long` <br>
-Representation: Number of milliseconds after the Unix epoch, 1970-01-01T00:00:00 UTC.
+Representation: Number of milliseconds after the Unix epoch, 1970-01-01T00:00:00 server local time.
+JDBC: `getTimestamp()` with a time zone that depends on the difference between the client and server time zones.
 
-This is a true Unix-style absolute time stamp with a UTC time zone.
+Although the documentation implies that TIMESTAMP is UTC, it is, in fact, in server local time.
 
-However, it turns out that Drill does not actually do the above. Consider this:
+Although the documentation says the range is 1971-2037, the range is actually 1903-2037 (the full range of a signed long.)
+
+The JDBC driver *tries* to convert the value to UTC but it does so by converting the server local time to UTC using the client time zone. This works only if the client and server are in the same time zone. Otherwise the returned time is not UTC, but `UTC + (client offset - server offset)`. This is deemed to be a feature.
+
+It seems that JDBC users can learn the server time zone (via a means other than Drill), then pass that to an alternative JDBC method:
 
 ```
-      long before = System.currentTimeMillis();
-      long value = getDateValue(client, "SELECT NOW() FROM (VALUES(1))" );
+   Timestamp realUtc = resultSet.getTimestamp(serverTimeZone);
 ```
 
-The above gets the current time stamp then runs a query to get `NOW()` as a long. It turns out that the Drill value is 7 hours off of the Java timestamp, which is the offset of the PDT time zone active on the test machine. So, Drill timestamps are *NOT* UTC, they are local time.
+Common advice is to run both the client and servers in the UTC time zone. Then, a TIMESTAMP is UTC (because the server time zone is UTC), and the client will convert from server time to UTC correctly.
 
 # TimeStampTZ
 
