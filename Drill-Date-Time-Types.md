@@ -28,9 +28,13 @@ Vector class: `DateVector` <br>
 Width: 8 bytes <br>
 Java type: `long` <br>
 Drill SQL constant: date '2017-03-14' <br>
-Encoding: Number of ms since 1970-01-01T00:00:00 in an unspecified time zone
+Encoding: Number of ms since 1970-01-01T00:00:00 in the server time zone
 
-Dates are in absolute time: dates in UTC. This means that 2016-07-08 PST should, in Drill, be represented as 2016-07-07T08:00:00 (the time in UTC of midnight PST on that date.) As a result, Drill cannot represent the idea of a relative date.
+Dates are assumed to be in the server time zone. For example `CURRENT_DATE` returns today, midnight as the number of ms since 1970-01-01T00:00:00 in the server time zone. Presumably, if time conversion functions convert date strings to DATE columns, the values are assumed to be in server local time.
+
+As long as code does not compare values to `CURRENT_DATE`, the values can be assumed to be in any time zone, allowing Drill to represent relative dates: 2017-03-17 as a concept rather than as a point in time.
+
+Although the documentation says that DATE is stored in UTC, that is only true if the server time zone is UTC, else DATE is stored in the server local time zone. Also, as with TIMESTAMP, the actual range is 1903-2037.
 
 # Time
 
@@ -57,12 +61,14 @@ Minor Type: `TIMESTAMP` <br>
 Vector class: `TimeStampVector` <br>
 Width: 8 bytes <br>
 Java type: `long` <br>
-Representation: Number of milliseconds after the Unix epoch, 1970-01-01T00:00:00 server local time.
+Representation: Number of milliseconds after the Unix epoch, 1970-01-01T00:00:00 server local time. <br>
 JDBC: `getTimestamp()` with a time zone that depends on the difference between the client and server time zones.
 
 Although the documentation implies that TIMESTAMP is UTC, it is, in fact, in server local time.
 
 Although the documentation says the range is 1971-2037, the range is actually 1903-2037 (the full range of a signed long.)
+
+The `NOW()` function returns the current time in server local time, 
 
 The JDBC driver *tries* to convert the value to UTC but it does so by converting the server local time to UTC using the client time zone. This works only if the client and server are in the same time zone. Otherwise the returned time is not UTC, but `UTC + (client offset - server offset)`. This is deemed to be a feature.
 
@@ -73,6 +79,8 @@ It seems that JDBC users can learn the server time zone (via a means other than 
 ```
 
 Common advice is to run both the client and servers in the UTC time zone. Then, a TIMESTAMP is UTC (because the server time zone is UTC), and the client will convert from server time to UTC correctly.
+
+See [this note|http://drill.apache.org/docs/data-type-conversion/#time-zone-limitation] and [this blog entry|http://www.openkb.info/2015/05/understanding-drills-timestamp-and.html#.VUzhotpVhHw] explain the time zone issues, and their workarounds, in detail.
 
 # TimeStampTZ
 
