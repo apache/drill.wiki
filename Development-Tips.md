@@ -31,7 +31,7 @@ Doing the above removes the all the red error indicators from your Drill project
 Since Eclipse cannot do the full Drill build, you must help it. When you switch branches in Git, to a full build:
 
 ```
-git clean install -DskipTests
+mvn clean install -DskipTests
 ```
 
 Doing the above builds the parts of Drill that Eclipse cannot. Then, switch to Eclipse which can do incremental Java builds from there on out.
