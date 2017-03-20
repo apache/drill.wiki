@@ -94,7 +94,8 @@ Documentation: *A day-time or year-month interval* and *Internally, INTERVAL is 
 
 Minor Type: `INTERVAL` <br>
 Vector class: `IntervalVector` <br>
-Width: 16 bytes
+Width: 16 bytes (Int32 + Int32 + Int32 : Month + Days + Milliseconds) <br>
+Java Type: Joda `Period`
 
 SQL Syntax: `INTERVAL '1' YEAR, INTERVAL '2' DAY`
 
