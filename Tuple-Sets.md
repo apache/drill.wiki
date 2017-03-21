@@ -77,7 +77,7 @@ First, the structure of the three modes differs:
 
 * Required is a simple vector of values (fixed-width) or with one layer of indirection (variable-width).
 * Optional includes a separate bit-vector of null-value flags.
-* Repeated includes an index vector that that points to the first list value for each row.
+* Repeated includes an index vector that points to the first list value for each row.
 
 Second, the data format differs for each minor type. Differences include:
 
