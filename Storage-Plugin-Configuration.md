@@ -50,7 +50,7 @@ The class must implement a three-argument constructor:
 
 The first argument is "magic". Drill uses Java introspection to find this constructor and find its first argument. The type of the first argument identifies the class of the configuration for this plugin. That is, it is this constructor that associates a storage plugin configuration (class) with the corresponding storage plugin class.
 
-It appears that Drill attempts to create a single instance of the storage plugin per Drillbit. Some of the logic in {{StoragePluginRegistryImpl}} that seems to suggest the one-per-Drillbit semantics. However, empirical tests suggest that the plugin instance is created multiple times. (Need to clarify.)
+It appears that Drill attempts to create a single instance of the storage plugin per Drillbit. Some of the logic in [StoragePluginRegistryImpl](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/StoragePluginRegistryImpl.java) that seems to suggest the one-per-Drillbit semantics. However, empirical tests suggest that the plugin instance is created multiple times. (Need to clarify.)
 
 # Storage Plugin Configuration Class
 
