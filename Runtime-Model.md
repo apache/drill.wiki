@@ -12,7 +12,7 @@ The runtime model is based on an execution graph composed of three kinds of _nod
 * **Transforms** which modify the data in some manner specified by the query, and
 * **Sinks** which write data to a destination outside of Drill.
 
-Drill execution graph nodes are joined by _edges_ realized as _tuple sets_. (In data base terms, a _tuple_ is a row or record. A tuple set is a collection or rows or records.) Sources produce (but do not consume) tuple sets, sinks consume (but do not produce) tuple sets, and transforms both produce and consume tuple sets. Note that edges are sets of tuples, not a single tuple. Tuple sets themselves are implemented as columnar _value vectors_, as described here ((need link)).
+Drill execution graph nodes are joined by _edges_ realized as _tuple sets_. (In data base terms, a _tuple_ is a row or record. A tuple set is a collection or rows or records.) Sources produce (but do not consume) tuple sets, sinks consume (but do not produce) tuple sets, and transforms both produce and consume tuple sets. Note that edges are sets of tuples, not a single tuple. Tuple sets themselves are implemented as columnar _value vectors_, as described [here](http://drill.apache.org/docs/value-vectors/).
 
 The terms used here are generic; Drill itself uses other terms which we'll come to later.
 
