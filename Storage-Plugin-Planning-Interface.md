@@ -1,7 +1,7 @@
 
 # Planner Name Resolution
 
-Once configuration is complete, the the plugin is available to users to use in queries. The first step in each query is to for the planner to resolve the table name. We first describe the process, then describe the classes that the storage plugin must provide.
+Once configuration is complete, the plugin is available to users to use in queries. The first step in each query is to for the planner to resolve the table name. We first describe the process, then describe the classes that the storage plugin must provide.
 
 ## Resolve the Schema Name to a Storage Plugin Configuration
 
