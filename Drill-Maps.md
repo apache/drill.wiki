@@ -118,7 +118,7 @@ To give:
 
 All of this makes perfect sense. But, it can be a surprise to someone that sees the term “map” because a map is normally a collection of name/value pairs and each map instance is unrelated to others.
 
-In fact, other products use different names to be clearer. Impala and Hive provide both a Map and a Struct type. A Hive Struct is similar to a Drill Map: both are tuples. Drill has no equivalent of the Hive Map type (that is, Drill does not support true maps, despite the name of our Map data type.)
+In fact, other products use different names to be clearer. [Impala](https://www.cloudera.com/documentation/enterprise/5-5-x/topics/impala_complex_types.html) and [Hive](http://hadooptutorial.info/hive-data-types-examples/) provide both a Map and a Struct type. A Hive Struct is similar to a Drill Map: both are tuples. Drill has no equivalent of the Hive Map type (that is, Drill does not support true maps, despite the name of our Map data type.)
 
 In short:
 
@@ -129,7 +129,7 @@ In short:
 
 Note that a Drill Map has no corresponding type in JSON; and the JSON object type has no equivalent in Drill. Instead, we insist that JSON objects are defined by the file creator so that they can be treated as if they were structures. Because the JSON objects are structures, they can be flattened into a plain old relational tuple (albeit with dotted column names.) Again, this leads to all manner of bugs when people expect that Drill maps are “real” maps.
 
-Now, it is not a bad thing to use JSON to represent structures. In fact, there is a standard for doing so and specifying (in JSON) the schema of that structure. This approach started with the Space Telescope group no less.
+Now, it is not a bad thing to use JSON to represent structures. In fact, there is a [standard](http://json-schema.org/) for doing so and specifying (in JSON) the [schema of that structure](https://spacetelescope.github.io/understanding-json-schema/). This approach started with the Space Telescope group no less.
 
 As noted earlier, even though Drill maps ended up being implemented as nested tuples (Hive structs), Drill code does not take advantage of this fact. In Drill, “orderID” and “item.quan” are far different constructs, but need not be. Drill cannot simply reference “cust.name.first”, it must go through costly projections that involve copying data.
 
