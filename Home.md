@@ -17,6 +17,7 @@ Results of various informal forays into Drill performance and more.
 * [[Optimization of External Sort Performance]]
 * [[Optimization of Filter Performance]]
 * [[Drill Date/Time Types]]
+* [[Drill Maps]]
 
 ## Internals Topics
 
