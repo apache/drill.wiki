@@ -19,3 +19,73 @@ Let's start with a single vector. To keep things simple, let's take a required i
 ```
 
 If our data set consisted of a single column, then the above represents a set of 10 rows. The arrow above points to the second row. We can also see that this is the second position in the array of integers that make up the vector.
+
+Now, here is where things get interesting. Once we have two or more columns, we have a collection of vectors with no intrinsic relationship. One might be a vector of integers, another a vector of strings. In Drill, these are just vectors. We need a way to signal that the vectors are related. We do this by combining vectors into a "bundle" (my term). Vectors in a bundle observe a convention: that the data in each column position corresponds to the same row. So, if our rows are:
+
+```
+[ 10 | Fred     ]
+[ 20 | Barney   ]
+[ 30 | Wilma    ]
+```
+We end up with two columns, in a "bundle" with an implied correspondence between column positions:
+```
+|  10 |      | Fred     |
+|  20 |      | Barney   |
+|  30 |      | Wilma    |
+```
+It seems that vectors started as the primary concept in Drill, and "bundles" were added in ad-hoc manner as developers found it convenient to combine vectors. As a result, Drill has multiple bundle implementations.
+
+# Single-Column Bundles
+
+Drill columns can be represented as a single value vector, or as a stack of value vectors (the so-called "hyper vectors"). This is a "vertical" bundle of vectors with one stacked on top of another:
+```
+|  10 |  \
+|  20 |   > First vector
+|  30 |  /
+- - - -
+|  40 |  \
+|  50 |   > Second vector
+|  60 |  /
+```
+
+A hyper vector occurs in operators such as the sort which accumulate a collection of record batches, then performs a single operation (sorting in this case) on all of them.
+
+When working with single columns, the record count (really just value count) is held on the vector itself.
+
+## `VectorWrapper`
+
+The `VectorWrapper` is the abstraction that handles one or more vertically-stacked vectors.
+
+* `SimpleVectorWrapper<T extends ValueVector>`: Holds a single value vector.
+* `HyperVectorWrapper<T extends ValueVector>`: Holds two or more vertically-stacked vectors.
+
+# Multiple-Column Bundles
+
+The other form of vector bundle are "horizontal" collections. In this case, the vectors are heterogenous and each represents a separate column in the query. There is an assumed correspondence between vector indices as explained above.
+
+Unlike, say, JDBC, columns in Drill are assumed to have no ordering. Each bundle is, essentially, an unordered collection of columns. Some bundles may provide an ordering, others do not. When no ordering exists, columns are still accessible by name, using a linear search across the unordered columns.
+
+Bundled vectors continue to maintain their own value counts. But, in order for the horizontal bundle to represent a group of rows, it is necessary for all vectors to agree on the same count. Some bundles provide this unified count as a "record count".
+
+## `Iterable<VectorWrapper<?>`
+
+The most basic representation of a vector bundle is as an iterator over the bundle. Or, specifically, an iterator over wrappers around vectors, since the columns themselves may be a hyper-vector (vertical stack of vectors.)
+
+## `[VectorAccessible](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/record/VectorAccessible.java)`
+
+At the next level of abstraction is the vector accessible: a bundle of vectors that allows iterated access, provides a schema, a record count and optionally provides a selection vector.
+
+Several dozen implementations of `VectorAccessible` exist, each with its own way to store a vector bundle.
+
+## `[VectorContainer](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/record/VectorContainer.java)`
+
+The `VectorContainer` class is the most common implementation of `VectorAccessible`. It provides an ordered collection of vectors, with the order defined by the order that vectors are created in the container. Careful code can ensure that the order of vectors and order of schema is the same...
+
+## `RecordBatch`
+
+## `VectorAccessibleSerializable`
+
+## `WritableRecordBatch`
+
+## `MapVector`
+ 
