@@ -71,21 +71,42 @@ Bundled vectors continue to maintain their own value counts. But, in order for t
 
 The most basic representation of a vector bundle is as an iterator over the bundle. Or, specifically, an iterator over wrappers around vectors, since the columns themselves may be a hyper-vector (vertical stack of vectors.)
 
-## `[VectorAccessible](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/record/VectorAccessible.java)`
+## `VectorAccessible`
 
-At the next level of abstraction is the vector accessible: a bundle of vectors that allows iterated access, provides a schema, a record count and optionally provides a selection vector.
+At the next level of abstraction is the [vector accessible](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/record/VectorAccessible.java): a bundle of vectors that allows iterated access, provides a schema, a record count and optionally provides a selection vector.
 
 Several dozen implementations of `VectorAccessible` exist, each with its own way to store a vector bundle.
 
-## `[VectorContainer](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/record/VectorContainer.java)`
+## `VectorContainer`
 
-The `VectorContainer` class is the most common implementation of `VectorAccessible`. It provides an ordered collection of vectors, with the order defined by the order that vectors are created in the container. Careful code can ensure that the order of vectors and order of schema is the same...
+The [`VectorContainer`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/record/VectorContainer.java) class is the most common implementation of `VectorAccessible`. It provides an ordered collection of vectors, defined by the order that vectors are created in the container.
+
+The container also provide a schema, which is an ordered collection of [`MaterializedField`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/record/MaterializedField.java).
+
+In general, the application first adds vectors, *then* builds the schema, to ensure that the fields listed in the schema match the order of the vectors.
 
 ## `RecordBatch`
 
+The term "record batch" in Drill is very confusing. Based on normal English, one would assume that a "record batch" is a collection of records. Given that records are shredded into vectors, a record batch would seem to be the same as what we are here calling a vector bundle. ("Vector bundle" takes a vertical view, "record batch" would take a horizontal view.)
+
+However, the [`RecordBatch`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/record/RecordBatch.java) class is not *just* a collection of records, it is also an operator on those records. Thus, concrete classes such as the `ProjectRecordBatch` not only hold the batch, it does the projection operator on that batch.
+
+As a result, there is no concept of a batch of rows in Drill separate from operations on that batch.
+
 ## `VectorAccessibleSerializable`
 
-## `WritableRecordBatch`
+A [specialized form](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/cache/VectorAccessibleSerializable.java) of the vector accessible used to serialize vectors to and from streams.
+
+## `WritableBatch`
+
+The [`WritableBatch`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/record/WritableBatch.java) class is a remapping of a vector bundle into a form that can be serialized.
 
 ## `MapVector`
- 
+
+The bundles described above all hold entire rows. Drill supports maps. For various reasons maps in Drill are actually more like nested rows. (Or, more accurately, both rows and maps are *tuples*: collections of columns with a shared schema.)
+
+The [`MapVector`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/vector/complex/MapVector.java) class holds the set of vectors that make up a map. Unlike a `VectorContainer` vectors within a map are unordered: they reside in a name map rather than an ordered list. As a result, columns in a row can be accessed by position; columns in a map must be accessed by name. While access by name is reasonable for a map; Drill maps are not true maps; they are tuples, and so access by position should be possible.
+
+# Other Classes
+
+A wide variety of other vector bundles exist. Each has its own purpose and semantics. Hopefully studying the above will provide insight into these other collections.
