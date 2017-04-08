@@ -77,3 +77,10 @@ If the request is of the chunk size or smaller:
 * The pool arena maintains a set of free chunks (AKA "slabs"). It will either return a full chunk, or slice a chunk into a binary fraction (1/2, 1/4, 1/8, etc.) to obtain the desired size.
 * Wrap the returned buffer in the Drill `UnsafeDirectLittleEndian` class.
 * Further up the call chain, the above is wrapped in a DrillBuf.
+
+The Drill `InnerAllocator` class extends the Netty `PooledByteBufAllocator` class. Drill does not use `PooledByteBufAllocator` directly; instead it uses introspection to extract the `PoolArena<ByteBuffer>[]` field. (Doing so presumably ties Drill to specific Netty versions since Drill depends on Netty implementation, not just API.)
+
+The Netty allocator is an implementation of "jemalloc". From the Netty documentation:
+
+* Modeled after [jemalloc](http://people.freebsd.org/~jasone/jemalloc/bsdcan2006/jemalloc.pdf).
+* Uses the techniques described in [Scalable memory allocation using jemalloc](https://www.facebook.com/notes/facebook-engineering/scalable-memory-allocation-using-jemalloc/480222803919).
