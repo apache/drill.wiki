@@ -68,7 +68,7 @@ The move from a group scan to a sub scan represents a move from a logical scan o
 * How many threads of execution (minor fragments) are available per node? `applyAssignments()`.
 * Given the above, which sub scan(s) should be done per minor fragment: `getSpecificScan()`.
 
-Some the work is done by the planner (determine the set of nodes, the maximum parallelization per nodes). Some is done by the group scan (reporting maximum possible parallelization, deciding how to schedule sub scans on the available nodes.)
+Some of the work is done by the planner (determine the set of nodes, the maximum parallelization per nodes). Some is done by the group scan (reporting maximum possible parallelization, deciding how to schedule sub scans on the available nodes.)
 
 Two key methods control this process.
 
