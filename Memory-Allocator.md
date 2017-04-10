@@ -1,3 +1,5 @@
+# Components
+
 The major components of Drill's memory allocator are:
 
 * The value vector, which is backed by
@@ -9,7 +11,7 @@ The major components of Drill's memory allocator are:
 
 The purpose of this discussion is to describe how these pieces fit together.
 
-# DrillBuf
+## DrillBuf
 
 The `Drillbuf` is Drill's extension to Netty's `ByteBuf` extension of the JDK NIO's `ByteBuffer` abstraction. To the rest of Drill, a DrillBuf presents a single buffer of data, of some length. The DrillBuf is the top of a stack of abstractions:
 
@@ -18,7 +20,7 @@ The `Drillbuf` is Drill's extension to Netty's `ByteBuf` extension of the JDK NI
 * `PooledUnsafeDirectByteBuf` is the Netty holder of the memory
 * `Unsafe` is the actual interface to the system malloc area
 
-# Drill Memory Allocator
+## Drill Memory Allocator
 
 Drill has a very elaborate memory manager that forms the "first line support" for managing memory. Major classes:
 
@@ -36,7 +38,7 @@ Allocators are given two parameters: the *initial* and *maximum* allocations. Ch
 
 Actual memory is allocated when needed. In general, the amount of memory actually allocated by an allocator is less than or equal to the amount assigned to the allocator. (Accounting amount may exceed physical amount.)
 
-# Memory Allocation
+## Memory Allocation
 
 Memory allocation is performed by the `AllocationManager` class. This class holds onto something called the "UDLE" (`UnsafeDirectLittleEndian`) which is a reference to a block of direct memory provided by Unsafe via Netty.
 
@@ -53,7 +55,7 @@ All of this provides the following structure:
 
 Extensive reference count keeps all the various pieces in sync as Drill creates and releases slices.
 
-# Drill Pooled Allocator
+## Drill Pooled Allocator
 
 The above is fine as far as it goes, but how does the `AllocationManager` obtain the UDLE? The `AllocationManager` class holds a static reference to the (global) Drill `PooledByteBufAllocatorL` class.
 
@@ -84,3 +86,21 @@ The Netty allocator is an implementation of "jemalloc". From the Netty documenta
 
 * Modeled after [jemalloc](http://people.freebsd.org/~jasone/jemalloc/bsdcan2006/jemalloc.pdf).
 * Uses the techniques described in [Scalable memory allocation using jemalloc](https://www.facebook.com/notes/facebook-engineering/scalable-memory-allocation-using-jemalloc/480222803919).
+
+# Layers
+
+The allocator is complex. A diagram helps us understand how the components fit together.
+
+| Drill Application |
+| ----------------- |
+| DrillBuf \| Memory Allocator |
+| Drill Allocator |
+| Netty Allocator |
+| Unsafe |
+| System malloc |
+
+* DrillBuf - Application API to a buffer and implementation of that API
+* Drill Allocator - Machinery for creating, releasing buffers
+* Netty Allocator - Java implementation of jemalloc
+* Unsafe - Java API to the system direct memory pool
+* Linux malloc - Services the allocations made via Unsafe
