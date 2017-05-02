@@ -37,4 +37,19 @@ The call stack to access a value now is:
 * Encoder
 * `PlatformIndependent`
 
-Notes:
+In practice, even the encoder can probably be skipped for most simple types; perhaps it is needed only to encode decimal and period types.
+
+The (column) accessor is defined as an interface which is all the application needs. See the recently-added `ColumnReader` and `ColumnWriter` classes for a prototype. Since the interface itself is vector-type neutral, the hierarchy can be used to represent implementations rather than data types. for example:
+
+* ColumnWriter
+** VectorColumnWriter -- "classic" writers
+*** IntVectorColumnWriter
+*** NullableIntVectorColumnWriter
+** DirectColumnWriter -- "streamlined" writers for direct memory
+*** DirectIntColumnWriter
+**** DirectNullableIntColumnWriter
+** HeapColumnWriter -- hypothetical implementation using heap buffers
+*** HeapIntColunWriter
+**** HeapNullableIntColumnWriter
+
+Here, we have three different storage formats (classic vectors, direct memory and buffer memory), each with implementations for each vector type. As with the original `ByteBuf(fer)` concepts, a single interface works for all implementations. (Methods that don't apply to a given vector type just throw exceptions.)
