@@ -7,6 +7,7 @@ General tips and tricks for working with Drill development.
 * [[Development Tips]]
 * [[Testing Tips]]
 * [[Test Data]]
+* [[Git Workflow for Large Drill Projects]]
 
 ## Development Findings
 
