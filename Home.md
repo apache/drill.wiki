@@ -19,6 +19,7 @@ Results of various informal forays into Drill performance and more.
 * [[Optimization of Filter Performance]]
 * [[Drill Date/Time Types]]
 * [[Drill Maps]]
+* [[Revisit Vector Accessors]]
 
 ## Internals Topics
 
