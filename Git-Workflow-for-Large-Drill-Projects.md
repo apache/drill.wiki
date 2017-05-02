@@ -9,7 +9,11 @@ This page attempts to work out a process to handle large contributions.
 
 # First Attempt: Drill-on-YARN All-in-One
 
-The middle of 2016 saw an attempt to contribute the Drill-on-YARN (DoY) project to Apache Drill. DoY is about 14K lines of new code. This turned out to be far too large for the Drill committers to review and so we elected to keep DoY as closed source until we determined an alternative solution.
+The middle of 2016 saw an attempt to contribute the Drill-on-YARN (DoY) project to Apache Drill. DoY is about 14K lines of new code. This turned out to be far too large for the Drill committers to review.
+
+We started to do a process of walking people through each file. But, with a firm understanding of YARN and DoY, the reviewers rapidly got lost and the process bogged down. Eventually, we elected to keep DoY as closed source until we determined an alternative solution.
+
+Moving forward, we will likely submit DoY as a "contrib" project: it still needs review, but is not considered part of the core Drill and so will not need the Drill committers to become experts on YARN.
 
 # Second Attempt: External Sort Refactoring
 
@@ -41,3 +45,24 @@ The key cost with the above approach is that, during the 6-8 weeks of review, co
 * Use the above techniques to pull changes (entire files or just changed lines) from Dev to the proper PR branch.
 
 Needless to say, doing the above turned out to be very tedious and error-prone. Many, many hours were spent jockeying code from one place to another -- time that should have been spend adding value to Drill itself.
+
+# Fourth Attempt: Fixing Memory Fragmentation
+
+The memory fragmentation fix project will submit a number of PRs as we work on various layers of the system. As usual, we anticipate 3-4 weeks duration for each PR. But, the project must move fast. We will divide the work into smallish PRs, but they will depend on one another as in the external sort unit test work. We will leverage the idea of layered branches as done at the end of the previous cycle.
+
+This project depends on PRs done previously that have been outstanding for 3-4 weeks, and will likely continue to be outstanding for up to another month.
+
+For development:
+
+* Create a "Dev3" branch to hold the work.
+* Create a "Dev3-Baseline" branch to hold work that Dev3 depends upon. This branch will be created by applying the prequsite PRs as patches.
+* Dev3 will be rebased onto Dev3-Baseline, and rebased again each time Dev3-Baseline changes.
+
+For PRs:
+
+* As before, files will be pulled from Dev3 to create PRs assigned to specific Drill JIRA tickets.
+* Ideally, each PR will be independent, based only on master.
+* Upper layers will have prerequisites. If branch B depends on A, it will be created as a branch from A to allow reviewers to build the code.
+* Work will be ongoing. Likely, during the 3-4 weeks of review, code will change. We will incur the overhead cost of merging changes from Dev3 into each PR branch, then retesting each PR branch.
+
+Problems may occur if we end up with a diamond: B and C depend on A, and D depends on B and C. A diamond may force a "hard sync": D cannot be created until either B or C are committed to reduce the perquisite branches to just one.
