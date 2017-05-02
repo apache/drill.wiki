@@ -66,3 +66,21 @@ For PRs:
 * Work will be ongoing. Likely, during the 3-4 weeks of review, code will change. We will incur the overhead cost of merging changes from Dev3 into each PR branch, then retesting each PR branch.
 
 Problems may occur if we end up with a diamond: B and C depend on A, and D depends on B and C. A diamond may force a "hard sync": D cannot be created until either B or C are committed to reduce the perquisite branches to just one.
+
+## Details
+
+To create Dev3-Baseline
+
+* Create the Dev3-Baseline branch from master.
+* Use [these instructions](https://www.devroom.io/2009/10/26/how-to-create-and-apply-a-patch-with-git/) to create a patch:
+```
+git checkout DRILL-5423
+git format-patch master --stdout > /tmp/5423.patch
+git checkout Dev3-Baseline
+git git am --signoff <  /tmp/5423.patch
+```
+* Push the new branch to origin.
+* [Rebase Dev3 onto Dev3-Baseline](https://git-scm.com/book/en/v2/Git-Branching-Rebasing):
+```
+git rebase --onto Dev3-Baseline master Dev3
+```
