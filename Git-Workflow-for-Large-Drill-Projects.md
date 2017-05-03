@@ -84,3 +84,7 @@ git git am --signoff <  /tmp/5423.patch
 ```
 git rebase --onto Dev3-Baseline master Dev3
 ```
+
+## Results
+
+The above did not work as intended. Instead of having Dev3 be based on Dev3-Baseline, the Dev3-Baseline commits showed up in the Dev3 history. Not sure if I did something wrong or if the concept is flawed...
