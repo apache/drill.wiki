@@ -59,7 +59,15 @@ The on-disk length of the SV2 is exactly that computed above. But, the in-memory
 
 Value vectors are written in the order defined by the header in the `field` property. Top-level vectors are written and read by the ``VectorAccessibleSerializable` class, but vectors inside of maps are written by the map vector. (This redundancy should be cleaned up.)
 
-For each buffer:
+For example, for a nullable vector:
+
+```
+[ bits vector | values vector ]
+```
+
+The vectors are written one after the other. Sizes are specified in the header.
+
+In particular, for each buffer:
 
 * Size is stored in the `buffer_length` field of the `SerializedField` object in the header.
 * The size includes the concatenated lengths of all buffers that make up the vector.
@@ -74,3 +82,16 @@ For each buffer:
 The ordering of vectors is specified by each vector implementation using the "hidden" fields listed in the `child` field of `SerializedField`.
 
 When writing, the buffers are written sequentially. When reading, the entire block of buffers is deserialized into a single, large buffer, then sliced to provide each composite buffer with its data. As a result, the memory size of the deserialized batch will differ from the memory size when written.
+
+## Memory Implications
+
+When written, the original record batch has one of two formats:
+
+* Buffer per vector (for batches created by readers or other operators)
+* Buffer for entire batch (with vectors as slices) (if deserialized from the network)
+
+Thus, the serialization format provides yet another memory format:
+
+* Buffer per top-level buffer (with composite vectors as slices)
+
+Memory-aware code must therefore understand the three formats. Each stores the same data, but each has internal fragmentation (due to power-of-two rounding) that differ. Thus, the same batch will have three distinct memory sizes depending on the format. This fact can be seen more as a "bug" than a "feature."
