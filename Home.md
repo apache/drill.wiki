@@ -38,3 +38,4 @@ Discussions of Drill internals and architecture.
 * [[Memory Management]]
 * [[The Many Types of Vector Bundles]]
 * [[Memory Allocator]]
+* [[Hash Agg Spilling]] (Thanks to Boaz!)
