@@ -62,7 +62,7 @@ While partitioning is very useful (and should be used whenever possible), it "in
 
 Of course, such a query is trivial with Drill, and this points out the proper way to think about Drill: it greatly reduces the _human effort_ needed to query data, not necessarily the execution cost (a full table scan is needed whether we use Drill, Spark, Hive or any other tool.)
 
-# Aggregation
+## Aggregation
 
 We humans have created Big Data, but we can't absorb it. None of us can make sense of billions of individual records about anything. We need summaries, trends, statistics -- preferably in the form of visualizations such as charts. In short, for human consumption, we often must aggregate the detailed data stored in our Data Lake.
 
