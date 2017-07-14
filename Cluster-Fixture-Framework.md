@@ -94,6 +94,152 @@ But, often you want to set up boot options in some special way. To do that, just
 
 The above uses the `configProperty()` method to set the config property as a name/value pair. The name can be a string. But, often it is a bit more maintainable to use the constant declaration for the property, here we use one defined in `ExecConstants`.
 
-The `configProperty()` method has another convenience: you can pass the value as a Java value, not just as a string. For example, above we passed the value as an integer. You can also use strings, doubles and other types.
+The `configProperty()` method has another convenience: you can pass the value as a Java value, not just as a string. For example, above we passed the value as an integer. You can also use strings, doubles, Booleans and other types.
 
 # Setting System Options
+
+Drill provides both boot and system options. System options can be set at the system or session level by running SQL statements. But, it is often cleaner to simply declare the desired session options as part of the test setup, using the same cluster fixture above:
+
+```
+  @Test
+  public void fourthTest() throws Exception {
+    FixtureBuilder builder = ClusterFixture.builder()
+        // Easy way to run single threaded for easy debugging
+        .maxParallelization(1)
+        // Set some session options
+        .systemOption(ExecConstants.MAX_QUERY_MEMORY_PER_NODE_KEY, 2L * 1024 * 1024 * 1024)
+        .systemOption(PlannerSettings.EXCHANGE.getOptionName(), true)
+        .systemOption(PlannerSettings.HASHAGG.getOptionName(), false)
+        ;
+```
+
+The above uses some session options defined in `PlannerSettings` as `OptionValidator`s. We need the name which we get using `getOptionName()`.
+
+In some cases, you may want to change an option in a test. Rather than writing out the `ALTER SESSION` statement, you can use a shortcut:
+
+```
+    client.alterSession(PlannerSettings.EXCHANGE.getOptionName(), false);
+```
+
+Again, you can pass a Java value which the test code will convert to a string, then will build the `ALTER SESSION` command.
+
+# The Mock Data Source
+
+The test framework provides a [mock data source](The Mock Record Reader) that is sometimes handy, especially when you need to generate a large amount of data for, say, testing a sort or aggregation. The test framework automatically defines the required storage plugin:
+
+```
+  public void thirdTest() throws Exception {
+    ...
+      String sql = "SELECT id_i, name_s10 FROM `mock`.`employees_5`";
+      client.queryBuilder().sql(sql).printCsv();
+```
+
+# Defining A Storage Plugin Configuration
+
+It is often very handy, during development, to accumulate a collection of test files in a directory somewhere. To use them, you can define an ad-hoc storage plugin configuration:
+
+```
+  @Test
+  public void fourthTest() throws Exception {
+    ...
+      cluster.defineWorkspace("dfs", "data", "/tmp/drill-test", "psv");
+      String sql = "select * from `dfs.data`.`example.tbl` order by columns[0]";
+      QuerySummary results = client.queryBuilder().sql(sql).run();
+```
+
+`defineWorkspace()` arguments are:
+
+* The (existing) storage plugin
+* The workspace name you want to use
+* The (local) file system location
+* The default format
+
+# Additional Query Tools
+
+As shown above, the query build provides a number of tools.
+
+* Run the query and produce a results summary (with row count, batch count and run time): `run()`
+* Run the query and produce a single integer (from the first column of the first row): `singletonInt()`. (Also avalable for longs and strings.)
+* Run a query from a logical or physical plan.
+* Run a query with an asynchronous listener (rather than waiting for completion as shown thus far.)
+* Explain the query (instead of running) with results in either JSON or text.
+
+The following is an example of getting a plan explanation:
+
+```
+      System.out.println(client.queryBuilder().sql(sql).explainJson());
+```
+
+See the `QueryBuilder` class for these options and more. This class has ample Javadoc to help. (But, let us know if anything is missing.)
+
+# Controlling Logging
+
+Often, during debugging, you want to view the log messages, at debug or trace level, but only for one class or module. You could edit your `logback.xml` file, run the query, and view the result log file. Or, you can just log the desired messages directly to your console.
+
+```
+  @Test
+  public void fourthTest() throws Exception {
+    LogFixtureBuilder logBuilder = LogFixture.builder()
+        // Log to the console for debugging convenience
+        .toConsole()
+        // All debug messages in the xsort package
+        .logger("org.apache.drill.exec.physical.impl.xsort", Level.DEBUG)
+        // And trace messages for one class.
+        .logger(ExternalSortBatch.class, Level.TRACE)
+        ;
+    ...
+    try (LogFixture logs = logBuilder.build();
+         ...
+
+```
+
+Here, you use the `LogFixtureBuilder` to set up ad-hoc logging options. The above logs to the console, but only for the `org.apache.drill.exec.physical.impl.xsort` package and `ExternalSortBatch` class. The try-with-resources block sets up logging for the duration of the test, then puts the settings back to the original state at completion.
+
+Note that this fixture only works if you create a `drill-java-exec/src/main/resources/logback-test.xml` file with the following contents:
+
+```
+<configuration>
+  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n
+      </pattern>
+    </encoder>
+  </appender>
+  <logger name="org.apache.drill" additivity="false">
+    <level value="error" />
+    <appender-ref ref="STDOUT" />
+  </logger>
+  <root>
+    <level value="error" />
+    <appender-ref ref="STDOUT" />
+  </root>
+</configuration>
+```
+
+This file turns off all but error logging by default. It does not include the `SOCKET` setup used by folks who like the "Lilith" system.
+
+The reason you must create this file is that Logback makes it very difficult to set one log level for the `SOCKET` appender, another for `STDOUT`. And, for the `LogFixture` to work, logging must start with minimum logging so that the fixture adds more detailed configuration; the fixture can't take away existing configuration. (This is something we hope to improve when time allows.)
+
+In practice, it just means you get the `logback-test.xml` file to work, and copy it into each new branch, but don't include it in your pull requests.
+
+# Using the Test Builder
+
+Most Drill tests use a class called `TestBuilder`. Previously, only tests derived from `BaseTestQuery` could use the test builder. You can also use the test builder with the cluster fixture:
+
+```
+    client.testBuilder(). ...
+```
+
+This particular feature makes it easy to convert existing `BaseTestQuery` cases to use the new framework.
+
+# Going Further
+
+The above will solve 80% of your needs to run a query to exercise some particular bit of code. The framework can be used for ad-hoc tests used in development, or for permanent unit tests. In particular, this author constantly uses ad-hoc tests with Eclipse to allow very fast edit/compile/debug cycles.
+
+But, there are times when you may have specialized needs. The test framework has many other features useful for more advanced cases:
+
+* Setting up a "mini cluster" with two or more Drillbits which can be coordinated using an in-process or external Zookeeper.
+* Gather the query profile, parse it, and print a summary. (Very useful when optimizing code.)
+* Return results as a `RowSet` that allows programmatic inspection of values, in-process validation of results, and so on.
+
+If you find you have a special need, poke around the test framework code to see if the feature is already available. If not, feel free to add the feature and post a pull request.
