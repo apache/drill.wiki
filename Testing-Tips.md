@@ -4,10 +4,17 @@ Caveat: information here about Drill is "reverse engineered" from the code; this
 
 # Topics
 
+"Classic" Drill testing techniques
+
 * [[Testing with JUnit]]
 * [[Testing with JMockit]]
 * [[Test Logging]]
 * [[Testing with Physical Plans and Mock Data]]
+
+"Updated" Drill testing techniques
+
+* [[Cluster Fixture Framework]]
+* [[Operator Fixture Framework]]
 * [[The Mock Record Reader]]
 
 # Mockito
