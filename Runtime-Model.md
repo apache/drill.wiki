@@ -69,7 +69,3 @@ The above is a greatly simplified overview. Let's see how Drill implements the e
 * [[Operator Code Generation]]
 * [[Filter Operator Case Study]]
 * [[Drill Executor Memory Management]]
-
-# References
-
-* [Runtime Overview](https://drive.google.com/open?id=0B5e9u-wpVL1wflBPbEloVGdkb096UW5DNnNoWEVQcXdpQk81STNpMzAwU2pkR0hhdThleWM) (MapR Internal)
