@@ -25,6 +25,7 @@ Results of various informal forays into Drill performance and more.
 * [[Drill Maps]]
 * [[Revisit Vector Accessors]]
 * [[Drill Spill File Format]]
+* [[Query Scheduling]]
 
 ## Internals Topics
 
