@@ -12,6 +12,7 @@ General tips and tricks for working with Drill development.
 * [[Testing Tips]]
 * [[Test Data]]
 * [[Git Workflow for Large Drill Projects]]
+* [[Launch a Drillbit From Eclipse]]
 
 ## Development Findings
 
