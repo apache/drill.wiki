@@ -279,3 +279,22 @@ Much better: we can now easily test all interesting cases.
 
 The next step is to test the function with Drill itself. Because our code is within Drill, and we are using a test framework that starts the server, we need only add a test:
 
+## Troubleshooting Notes
+
+The section above mentioned that Drill finds UDFs by their annotations and interface. This is only part of the picture. Drill performs a _class scan_ to locate the classes, but scans only selected packages. To identify which, look for this line in the Drill log file:
+
+```
+13:11:07.064 [main] INFO  o.a.d.common.scanner.BuildTimeScan - 
+Loaded prescanned packages [org.apache.drill.exec.store.mock, org.apache.drill.common.logical, 
+org.apache.drill.exec.expr, org.apache.drill.exec.physical, org.apache.drill.exec.store,
+ org.apache.drill.exec.rpc.user.security, org.apache.drill.exec.rpc.security, 
+org.apache.drill.exec.server.rest.auth, org.apache.drill.storage, org.apache.drill.storage,
+ org.apache.drill.exec.store.mock, org.apache.drill.common.logical, org.apache.drill.exec.store.mock,
+ org.apache.drill.common.logical] 
+from locations [file:/Users/paul/git/drill/exec/java-exec/target/classes/META-INF/drill-module-scan/registry.json,
+ file:/Users/paul/git/drill/logical/target/classes/META-INF/drill-module-scan/registry.json,
+ file:/Users/paul/git/drill/common/target/classes/META-INF/drill-module-scan/registry.json]
+```
+
+The above tells us that Drill looks in only selected packages. Thus, when we are experimenting with functions within Drill source code, we must use one of the above. We do not want to attempt to modify the `registry.json` files as they are very complex and appear to be generated. Drill provides no configuration options to extend the above programmatically. (As we will see, in a production system, we add our own packages to the list. But, we cannot use those mechanisms here.)
+
