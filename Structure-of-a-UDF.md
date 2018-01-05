@@ -69,7 +69,30 @@ Drill defines two additional aggregate types: `HOLISTIC_AGGREGATE` and `RANGE_AG
 
 ### Null Handling
 
+In the [[theory|UDF Theory]] section, we discussed the most common rule for handling nulls: "if any input value is null, then the output is also null." The rule is so common that Drill will do the work for you, as shown in the simplified examples on that page. The result is that, if your function follows that rule, your function is called only when all the inputs are non-null. To select this mode, we specify `nulls = NullHandling.NULL_IF_NULL`.
+
+On the other hand, there may be cases were that rule does not apply. For example, suppose we are implementing the Boolean `OR` operation. If the first argument is `TRUE`, then the result is also `TRUE` regardless of the value of the second argument. In this case, we specify `nulls = NullHandling.INTERNAL`.
+
 ## Declaring Parameters and Return Value
+
+As discussed in the [[code generation|UDF Theory]] section, Drill will automatically inline our code. Drill needs to know how to find our input parameters and output value. We do that using annotations:
+
+```
+import org.apache.drill.exec.expr.annotations.Output;
+import org.apache.drill.exec.expr.annotations.Param;
+import org.apache.drill.exec.expr.holders.Float8Holder;
+
+public class Log2Function implements DrillSimpleFunc {
+
+  @Param public Float8Holder x;
+  @Output public Float8Holder out;
+```
+
+The `@Param` argument declares the parameters in the order they are passed to a function. (We'll see a more advanced example later.) The @Output parameter declares the return value (the output.) (See also the For [Drill documentation](http://drill.apache.org/docs/developing-a-simple-function/).)
+
+The fields must be one of Drill's "holder" types. Drill will work backward from the type of holder to the data type (and cardinality) of the input and output. For example, the use of `Float8Holder` above tells Drill that our function accepts a non-nullable `FLOAT8` argument, and returns the same type. A list of the data type/holder pairs is ((need link)).
+
+The arguments in the example are declared as `public`, but those in the [Drill example](http://drill.apache.org/docs/developing-a-simple-function/) default to protected. Which is right? As it turns out, either is fine: Drill never actually uses your compiled code. We have marked them public so we can more easily [[create unit tests|Debugging UDFs]]. 
 
 ## Declaring "Workspace" Fields
 
@@ -106,18 +129,3 @@ Here we immediately see a benefit of working with the Drill project: we can trav
 
 For now, let's use the `scope` and `nulls` value above; we'll discuss them at length later.
 
-### Function Name
-
-The implementation class name must follow Java naming conventions and cannot be the same as an existing class. So, we can't name our class "sin". Instead, the name of the class is independent of the function name. We set the function name using the `name` argument of the `FunctionTemplate` annotation.
-
-Function names need follow very few rules:
-
-* Cannot be blank or null.
-* _Should_ be a valid SQL [identifier](http://drill.apache.org/docs/lexical-structure/#identifiers) that does not duplicate a SQL keyword, Drill built-in function or UDF you have imported.
-* Otherwise, you must [escape](http://drill.apache.org/docs/lexical-structure/#identifier-quotes) the name. (Quoting does not help, however, if your function name duplicates another.)
-
-The third rule above says we can name our function something like `++` as long as we quote it:
-
-```
-SELECT `++`(1) FROM VALUES(1);
-```
