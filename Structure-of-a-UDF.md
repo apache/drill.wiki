@@ -67,6 +67,26 @@ Drill supports two kinds of functions: simple row-by-row functions (`FunctionSco
 
 Drill defines two additional aggregate types: `HOLISTIC_AGGREGATE` and `RANGE_AGGREGATE`. But, a search of the code suggests that they are never used, and so we won't discuss them further.
 
+### The Function Interface
+
+Every Drill function must implement an interface that matches the `scope` setting. Here we use the `DrillSimpleFunc` interface defined as:
+
+```
+public interface DrillSimpleFunc extends DrillFunc {
+  public void setup();
+  public void eval();
+}
+```
+
+We will discuss the methods in the next section.
+
+The relationship between scope and interface is:
+
+| Scope | Interface |
+| ----- | --------- |
+| `SIMPLE` | `DrillSimpleFunc` |
+| `POINT_AGGREGATE` | `DrillAggFunc` |
+
 ### Null Handling
 
 In the [[theory|UDF Theory]] section, we discussed the most common rule for handling nulls: "if any input value is null, then the output is also null." The rule is so common that Drill will do the work for you, as shown in the simplified examples on that page. The result is that, if your function follows that rule, your function is called only when all the inputs are non-null. To select this mode, we specify `nulls = NullHandling.NULL_IF_NULL`.
@@ -95,6 +115,30 @@ The fields must be one of Drill's "holder" types. Drill will work backward from 
 The arguments in the example are declared as `public`, but those in the [Drill example](http://drill.apache.org/docs/developing-a-simple-function/) default to protected. Which is right? As it turns out, either is fine: Drill never actually uses your compiled code. We have marked them public so we can more easily [[create unit tests|Debugging UDFs]]. 
 
 ## Declaring "Workspace" Fields
+
+Functions sometimes need temporary internal state. Aggregates need a place to store the running totals. Drill provides the `@Workspace` annotation to indicate such fields. For example, in the `log2` function, we might want to pre-compute part of the expression:
+
+```
+public class Log2Function implements DrillSimpleFunc {
+  @Workspace private double LOG_2;
+```
+
+A very common, and mysterious, mistake is to omit the `@Workspace` annotation. If you do that, you will get a spectacular set of error messages in your log file, along with multiple copies of the generated source code. (See the [[troubleshooting|UDF Troubleshooting]] section.) If you see that, verify that every field has one of the three annotations: `@Param`, `@Output` or `@Workspace`.
+
+Note also that it is common to declare constants for cases such as that shown above.
+
+```
+public class FunctionImpl {
+  // DO NOT do this!
+  private static final double LOG_2 = Math.log(2.0D);
+  
+  public static final double log2(double x) {
+    return Math.log(x) / LOG_2;
+  }
+}
+```
+
+But, *constants do not work with UDFs*. You won't get an error, but your constant will never be initialized, resulting in mysterious errors.
 
 ## The Setup Method
 
@@ -128,4 +172,3 @@ public static class SinFunction implements DrillSimpleFunc {
 Here we immediately see a benefit of working with the Drill project: we can traverse to the source for these various items, including the annotation. Fortunately, the documentation for the `FunctionTemplate` has some very helpful explanations.
 
 For now, let's use the `scope` and `nulls` value above; we'll discuss them at length later.
-
