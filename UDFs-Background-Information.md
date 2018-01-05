@@ -414,3 +414,106 @@ public class Log2Function implements DrillSimpleFunc {
     LOG_2 = Math.log(2.0D);
   }
 ```
+
+## No Same-Package References
+
+You might decide that implementing code in a Drill function is too much of a hassle. Why not simply do the "real work" in a separate class?
+
+```
+public class FunctionImpl {
+  private static final double LOG_2 = Math.log(2.0D);
+  
+  public static final double log2(double x) {
+    return Math.log(x) / LOG_2;
+  }
+}
+```
+
+Then, the Drill function class need only be a thin wrapper:
+
+```
+@FunctionTemplate(
+    name = "log2w",
+    scope = FunctionScope.SIMPLE,
+    nulls = NullHandling.NULL_IF_NULL)
+
+public class Log2Wrapper implements DrillSimpleFunc {
+
+  @Param public Float8Holder x;
+  @Output public Float8Holder out;
+
+  @Override
+  public void setup() { }
+
+  @Override
+  public void eval() {
+    out.value = FunctionImpl.log2(x.value);
+  }
+}
+```
+
+The problem is that Drill does not execute your code. Instead, Drill rewrites your source code. In so doing, Drill moves your code from the package that it was in into Drill's own package for generated code:
+
+```
+package org.apache.drill.exec.test.generated;
+
+...
+
+public class ProjectorGen0 {
+
+    ...
+
+    public void doSetup(FragmentContext context, RecordBatch incoming, RecordBatch outgoing)
+        throws SchemaChangeException
+    {
+        ...
+                 
+Log2Wrapper_eval: {
+    out.value = FunctionImpl.log2(x.value);
+}
+ 
+       ...
+```
+
+There is our source code, plunked down inside Drill's generated code. Our reference to `FunctionImpl`, which was originally in the same class as our code, is not available in Drill's package. The result is a runtime failure:
+
+```
+01:17:39.680 [25b0bf82-1dfc-1c92-8460-3bcb6db74f7c:frag:0:0] ERROR o.a.d.e.r.AbstractSingleRecordBatch - Failure during query
+org.apache.drill.exec.exception.SchemaChangeException: Failure while attempting to load generated class
+...
+Caused by: org.apache.drill.exec.exception.ClassTransformationException: java.util.concurrent.ExecutionException: org.apache.drill.exec.exception.ClassTransformationException: Failure generating transformation classes for value: 
+```
+
+Along with several hundred lines of error messages, including multiple copies of the generated code.
+
+## No Imports
+
+We might think the workaround is to put our implementations and wrappers in separate packages:
+
+```
+package org.apache.drill.exec.expr.udfExample;
+...
+public class Log2Wrapper implements DrillSimpleFunc {
+```
+
+With the implementation one level down:
+
+```
+package org.apache.drill.exec.expr.udfExample.impl;
+
+public class FunctionImpl {
+...
+```
+
+We would hope that Drill would copy the imports. But, we'd be wrong; Drill won't do so and the same error as the above will appear.
+
+The only solution is to always use fully qualified class names for all classes except for those in the Java JDK or Drill:
+
+```
+  @Override
+  public void eval() {
+    out.value = org.apache.drill.exec.expr.udfExample.FunctionImpl.log2(x.value);
+  }
+```
+
+Presumably, all this extra work for the developer pays off in slightly faster runtime because, again presumably, Drill can generate better code than Java can (a highly dubious proposition, but there we have it.)
