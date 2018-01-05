@@ -295,6 +295,8 @@ from locations [file:/.../drill/exec/java-exec/target/classes/META-INF/drill-mod
 
 The above tells us that Drill looks in only selected packages. Thus, when we are experimenting with functions within Drill source code, we must use one of the above. We do not want to attempt to modify the `registry.json` files as they are very complex and appear to be generated. Drill provides no configuration options to extend the above programmatically. (As we will see, in a production system, we add our own packages to the list. But, we cannot use those mechanisms here.)
 
+The best solution is to use the package `org.apache.drill.exec.expr.contrib` as a temporary location.
+
 ## Debugging Class Path Scan Issues
 
 Unfortunately, Drill does not provide logging for the class path scan mechanism. However, if you are using source code, you can insert your own debug code. The place to start is in `ClassPathScanner`:
@@ -307,3 +309,70 @@ Unfortunately, Drill does not provide logging for the class path scan mechanism.
 ```
 
 The result will be a long list of all the classes that Drill will scan for function definitions. Check that your class appears. If not, check the package name of the class against the list of scanned packages shown above.
+
+## Forcing a Class Scan
+
+Drill has a very clever mechanism to register functions that builds up a list of functions at build time. Unfortunately, that step is done only by Maven, nor your IDE. So, for your function to be seen by Drill, you must disable class path caching in your tests:
+
+((Need example)).
+
+## Add Source to Class Path
+
+Drill uses your function *source*, not the compiled class file, to run your function. You must ensure that your *source code* is on the class path, along with the class files. This is a particular problem in Eclipse. You will see an error such as:
+
+((Need example))
+
+To solve it:
+
+* Run &rarr; Debug configurations...
+* Pick your test configuration
+* Classpath tab
+* Select the User Entries node
+* Click Advanced...
+* Select Add Folders and click OK
+* Find the drill-java-exec project in the list
+* Expand this node and select src/main/java
+* Repeat and select target/generated-sources
+
+## Non-Annotated Fields Not Allowed
+
+Suppose you were to create a field in your class:
+
+```
+public class Log2Function implements DrillSimpleFunc {
+  public static final double LOG_2 = Math.log(2.0D);
+```
+
+Or:
+
+```
+public class Log2Function implements DrillSimpleFunc {
+  private double LOG_2;
+
+  public void setup() {
+    LOG_2 = Math.log(2.0D);
+  }
+```
+
+Both of the above will fail to read your function and will report the following error in the log:
+
+```
+org.apache.drill.exec.expr.udfExample.Log2Function
+00:27:16.706 [main] WARN  org.reflections.Reflections - could not scan file /Users/paulrogers/git/drill/exec/java-exec/target/classes/org/apache/drill/exec/expr/udfExample/Log2Function.class with scanner AnnotationScanner
+org.reflections.ReflectionsException: could not create class file from Log2Function.class
+	at org.reflections.scanners.AbstractScanner.scan(AbstractScanner.java:30) ~[reflections-0.9.8.jar:na]
+	at org.reflections.Reflections.scan(Reflections.java:217) [reflections-0.9.8.jar:na]
+...
+Caused by: java.lang.NullPointerException: null
+	at org.apache.drill.common.scanner.ClassPathScanner$AnnotationScanner.getAnnotationDescriptors(ClassPathScanner.java:286) ~[classes/:na]
+	at org.apache.drill.common.scanner.ClassPathScanner$AnnotationScanner.scan(ClassPathScanner.java:278) ~[classes/:na]
+	at org.reflections.scanners.AbstractScanner.scan(AbstractScanner.java:28) ~[reflections-0.9.8.jar:na]
+```
+
+The cause is DRILL-xxxx which causes a null-pointer exception (NPE) if your class a member variable that does not have an annotation. The cause is an NPE inside the `reflections` library on access to the unannotated field.
+
+If you see is error, the reason is that you omitted the required `@Workspace` annotation.
+
+## Displaying Log Output when Debugging
+
+((Show example used to capture logging.))
