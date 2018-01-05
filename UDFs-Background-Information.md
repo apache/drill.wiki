@@ -44,9 +44,9 @@ Then, we need a magic bit of code that will start an embedded Drillbit for us. (
 ```
 public class ExampleUdfTest extends ClusterTest {
   
-  @Rule
+  @ClassRule
   public static final BaseDirTestWatcher dirTestWatcher = new BaseDirTestWatcher();
-  
+
   @BeforeClass
   public static void setup() throws Exception {
     startCluster(ClusterFixture.builder(dirTestWatcher));
@@ -61,25 +61,83 @@ Next, let's create a demo test:
 ```
   @Test
   public void demoTest() {
-    String sql = "SELECT * from `cp`.`customer` LIMIT 3";
+    String sql = "SELECT * FROM `cp`.`employee.json` LIMIT 3";
     client.queryBuilder().sql(sql).printCsv();
   }
 ```
 
-Run this test as a JUnit test and verify that it does, in fact, print three lines of output. If so, we now have a handy fixture to use to exercise our UDF as we build it.
+Run this test as a JUnit test and verify that it does, in fact, print three lines of output. If so, you have verified that that you have a working Drill environment. Also, we now have a handy fixture to use to exercise our UDF as we build it.
+
+## Declaring a Class as a UDF
+
+Drill implements each UDF as a class. How does Drill know which classes are UDFs? By using a Drill-defined annotation *and* implementing a Drill-defined interface. Following the [documentation](http://drill.apache.org/docs/developing-a-simple-function/), let's explain this in the context of an example function that that fills a gap in Drill's [math and trig](http://drill.apache.org/docs/math-and-trig/) functions: the `sin` function:
+
+```
+import org.apache.drill.exec.expr.DrillSimpleFunc;
+import org.apache.drill.exec.expr.annotations.FunctionTemplate;
+import org.apache.drill.exec.expr.annotations.FunctionTemplate.FunctionScope;
+import org.apache.drill.exec.expr.annotations.FunctionTemplate.NullHandling;
+
+@FunctionTemplate(
+    name = "sin",
+    scope = FunctionScope.SIMPLE,
+    nulls = NullHandling.NULL_IF_NULL)
+
+public static class SinFunction implements DrillSimpleFunc {
+```
+
+Here we immediately see a benefit of working with the Drill project: we can traverse to the source for these various items, including the annotation. Fortunately, the documentation for the `FunctionTemplate` has some very helpful explanations.
+
+For now, let's use the `scope` and `nulls` value above; we'll discuss them at length later.
+
+### Function Name
+
+The implementation class name must follow Java naming conventions and cannot be the same as an existing class. So, we can't name our class "sin". Instead, the name of the class is independent of the function name. We set the function name using the `name` argument of the `FunctionTemplate` annotation.
+
+Function names need follow very few rules:
+
+* Cannot be blank or null.
+* _Should_ be a valid SQL [identifier](http://drill.apache.org/docs/lexical-structure/#identifiers) that does not duplicate a SQL keyword, Drill built-in function or UDF you have imported.
+* Otherwise, you must [escape](http://drill.apache.org/docs/lexical-structure/#identifier-quotes) the name. (Quoting does not help, however, if your function name duplicates another.)
+
+The third rule above says we can name our function something like `++` as long as we quote it:
+
+```
+SELECT `++`(1) FROM VALUES(1);
+```
+
+### Testing the Declaration
+
+Debugging UDFs can often be a black box. Sometimes things work and sometimes they don't It can be hard to know where to look for the problem. One way to reduce the frustration is to test early and often. It both verifies our code and builds our confidence that we are, in fact, on the right path.
+
+Here we will test the annotation just created. This lets us look at the function the way Drill does.
+
+```
+  @Test
+  public void testAnnotation() {
+    Class<? extends DrillSimpleFunc> fnClass = SinFunction.class;
+    FunctionTemplate fnDefn = fnClass.getAnnotation(FunctionTemplate.class);
+    assertNotNull(fnDefn);
+    assertEquals("sin", fnDefn.name());
+    assertEquals(FunctionScope.SIMPLE, fnDefn.scope());
+    assertEquals(NullHandling.NULL_IF_NULL, fnDefn.nulls());
+  }
+```
+
+The code grabs the class we just created, fetches the annotation, and verifies the three values we set. You can use a variation on this theme to use your debugger (or print statements) to look at the annotation fields.
 
 ## Parameter and Return Value Types
 
 In general, a UDF is a function of zero or more arguments that returns a single value:
 
 ```
-x = my_udf(a, b, c)
+y = sin(x)
 ```
 
 Although Drill is schema-free at the level of input files, it turns out Drill is strongly typed internally. As a result, the arguments and return value above must have a declared type. (We'll see later how Drill matches types between your function and the Drill columns stored in [value vectors](http://drill.apache.org/docs/value-vectors/.) So, we really need something more like:
 
 ```
-String my_udf(String a, int b, int c)
+double y = sin(double x)
 ```
 
 Systems such as [Javascript](http://www.oracle.com/technetwork/articles/java/jf14-nashorn-2126515.html) or [Groovy](http://groovy-lang.org) use introspection to get the information directly from Java. 
@@ -87,7 +145,50 @@ Systems such as [Javascript](http://www.oracle.com/technetwork/articles/java/jf1
 Drill uses introspection, but with hints based on a set of Drill-defined annotations. For [example](http://drill.apache.org/docs/developing-a-simple-function/):
 
 ```
-@Param IntHolder in1;
-@Param IntHolder in2;
-@Output IntHolder out;
+import org.apache.drill.exec.expr.annotations.Output;
+import org.apache.drill.exec.expr.annotations.Param;
+import org.apache.drill.exec.expr.holders.Float8Holder;
+
+public class SinFunction implements DrillSimpleFunc {
+
+  @Param public Float8Holder x;
+  @Output public Float8Holder out;
 ```
+
+The `@Param` argument declares the parameters in the order they are passed to a function. (We'll see a more advanced example later.) The @Output parameter declares the return value (the output.)
+
+### Argument and Return Semantics
+
+The above may seem a bit odd: why are we declaring fields in the class to pass in values to a function? Two reasons.
+
+First, the above structure is overkill for a true function such as this one, but is necessary when we look at aggregate functions.
+
+Second, Drill generates Java code to call each function. Presumably this structure is simpler than a true function call because of the way that Drill optimizes function calls. (More on this topic later also.)
+
+For now, let's just remember to use the argument structure.
+
+The arguments in the example are declared as `public`, but those in the [Drill example](http://drill.apache.org/docs/developing-a-simple-function/) default to protected. Which is right? As it turns out, either is fine: Drill never actually uses your compiled code. (Again, more on this later.) We have marked them public so we can more easily create unit tests.
+
+### Holders
+
+Next we note that the arguments are something called a `Float8Holder` rather than a Java `double`. The reason for this is three-fold (which we will explore deeper later):
+
+* The holder structure is convenient for code generation.
+* The holders can store not just the `value` but also whether the value is null.
+* Some types (such as `VARCHAR`) require more than just a simple value.
+
+Different holder types exist for each Drill data type and cardinality (nullable, non-nullable or repeated.) Here is the (abbreviate) definition of the `Float8Holder`:
+
+```
+public final class Float8Holder implements ValueHolder {
+
+  public static final MajorType TYPE = Types.required(MinorType.FLOAT8);
+  public static final int WIDTH = 8;
+
+  public double value;
+```
+
+The class tells us Drill's internal notation for a required (that is, "non-nullable") `FLOAT8`. Tells us that the data values are 8-bytes wide. And, most importantly, it gives us the value as a Java double. (There are no getters or setters for the value; code generation does not use them.)
+
+So, this looks pretty simple: we get our input value from `x.value` and we put our return value into `out.value`. Not quite as easy as using Java semantics, but not hard.
+
