@@ -211,6 +211,21 @@ We need a way to extract the source code from the `eval()` method. Drill uses a 
     }
 ```
 
+## Declaring Functions
+
+The above is nearly a complete picture, but one loose end remains: how did Drill know to use the `BigIntBigIntAdd` class for our expression? The name provides a hint, but surely that is too subtle for Drill? Indeed, Drill uses another annotation for the class itself, let's show that:
+
+```
+  @FunctionTemplate(name = "add",
+        scope = FunctionScope.SIMPLE,
+        nulls = NullHandling.NULL_IF_NULL)
+  public static class BigIntBigIntAdd implements DrillSimpleFunc {
+```
+
+The key thing to note is that the method name is `add`. As we'll discuss elsewhere ((need link)), Drill uses type matching to figure out which `add` to use: the one that takes two `BIGINT` holders. Similarly, we'll discuss the other annotation properties later as well.
+
+## Conclusion
+
 Voila! There we have it: the full structure needed to get values from vectors, inline the target function, and write the result to the output vector.
 
-If you are familiar with Drill's UDFs, the above should go a long way to explain the magic incantations you've been using.
+If you are familiar with Drill's UDFs, the above should go a long way to explain the magic incantations you've been using. In fact, the above shows that when you write UDFs, you use exactly the same mechanism that Drill uses internally. So, our job is to figure out how to work with that mechanism, rather than fight against it.
