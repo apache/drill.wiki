@@ -295,3 +295,15 @@ from locations [file:/.../drill/exec/java-exec/target/classes/META-INF/drill-mod
 
 The above tells us that Drill looks in only selected packages. Thus, when we are experimenting with functions within Drill source code, we must use one of the above. We do not want to attempt to modify the `registry.json` files as they are very complex and appear to be generated. Drill provides no configuration options to extend the above programmatically. (As we will see, in a production system, we add our own packages to the list. But, we cannot use those mechanisms here.)
 
+## Debugging Class Path Scan Issues
+
+Unfortunately, Drill does not provide logging for the class path scan mechanism. However, if you are using source code, you can insert your own debug code. The place to start is in `ClassPathScanner`:
+
+```
+    @Override
+    public void scan(final Object cls) {
+      final ClassFile classFile = (ClassFile)cls;
+      System.out.println(classFile.getName()); // Add me
+```
+
+The result will be a long list of all the classes that Drill will scan for function definitions. Check that your class appears. If not, check the package name of the class against the list of scanned packages shown above.
