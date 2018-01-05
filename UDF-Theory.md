@@ -36,6 +36,7 @@ If only it were that simple! Drill must deal with a large amount of complexity a
 
 * Values may be nullable, so we have to consider how to handle nulls.
 * The proposed code works for simple Java primitives, but not so well for things like strings.
+* Drill has 30+ data types (not all of which are used or even supported).
 * Calculations can be much more involved than the simple example above.
 
 Let's tackle these one-by-one.
@@ -54,7 +55,162 @@ if (b.isNull(rowIndex) || c.isNull(rowIndex)) {
 }
 ```
 
+## Data Types
 
+Drill data types divide into two broad categories: fixed-width types (which often correspond to Java primitive types) and variable-width types (which are just a run of bytes of some offset and length.) The code above assumed that columns can be represented as simple Java primitives, such as an `int`. (The mapping is presented in detail in the [[UDF Semantics]] section.)
 
+Some data types do not have an equivalent Java primitive. Drill's (mostly unsupported) decimal types are a good example: either the code must work with Drill's low-level representation, or must convert the data to the Java `BigDecimal` type. While `BigDecimal` is convenient, the cost of conversion goes against the "speed at any price" design philosophy, so functions often want to work with the internal representation.
 
+Similarly, variable-width types, such as `VARCHAR`, are represented as a byte range stored in direct memory; so there is no Java (heap-based) representation available.
 
+## Drill Holders
+
+Given all of this, we can't simply assume that every value vector can return or accept its value as a Java primitive. Instead, we need a place to store the (possibly complex) value. Drill calls this place a "holder." So, our code now must:
+
+* Copy data from a vector to a holder in a type-specific manner.
+* Perform calculations using holders.
+* Copy data from the result holder into the destination value vector.
+
+Some key things to know about holders:
+
+* There is one holder type for each combination of Drill type and cardinality.
+* Each holder has a `value` field (for primitives) or individual fields (for structured types).
+* Nullable holders have an `isSet` field that is set to 0 (`NULL`) or ` (`NOT NULL`).
+
+Since we are querying JSON, our generated code will use Drill's `NullableBigIntHolder`. Here is a simplified view of that class:
+
+```
+public final class NullableBigIntHolder implements ValueHolder{
+    public int isSet;
+    public long value;
+```
+
+Given this, we can now write a simplified version of the code we must generate:
+
+```
+NullableBitIntVector bVector = ...;
+NullableBitIntVector cVector = ...;
+NullableBitIntVector dVector = ...;
+
+NullableBigIntHolder bHolder = new NullableBigIntHolder();
+NullableBigIntHolder cHolder = new NullableBigIntHolder();
+NullableBigIntHolder dHolder = new NullableBigIntHolder();
+
+bVector.get(rowIndex, bHolder);
+cVector.get(rowIndex, cHolder);
+
+if (bHolder.isSet == 0 || cHolder.isSet == 0) {
+  dHolder.isSet = 0;
+else {
+  dHolder.isSet = 1;
+  dHolder.value = bHolder.value + cHolder.value;
+}
+dVector.set(rowIndex, dHolder);
+```
+
+## Filling in the Details
+
+The above is beginning to look like the actual generated code. We just need to understand a few more details of how Drill works.
+
+* Vectors don't actually provide `get()` methods as shown above, instead they provide an `Accessor` class that provides the methods.
+* Similarly, vectors don't provide a `set()` method. Instead they provide a `Mutator` that provides the method.
+* The setup of the vectors is a one-time event. So, we can divide the work into a one-time `setup()` method and a per-row `eval()` method.
+* We've shown the addition as using the Java `+` operator. But, in general, Drill uses its own functions so that it can handle not just Java primitives, but also decimal types, date/time types and so on.
+
+So, let's take yet another pass, including these details.
+
+```
+public class ProjectorGen {
+  NullableBitIntVector bVector;
+  NullableBitIntVector cVector;
+  NullableBitIntVector dVector;
+
+  NullableBitIntVector.Accessor bAccessor;
+  NullableBitIntVector.Accessor cAccessor;
+  NullableBitIntVector.Mutator dMutator;
+
+  public void setup() {
+    bVector = ...;
+    cVector = ...;
+    dVector = ...;
+    bAccessor = bVector.getAccessor();
+    cAccessor = cVector.getAccessor();
+    dMutator = dVector.getMutator();
+  }
+
+public void eval(int rowIndex) {
+
+  NullableBigIntHolder bHolder = new NullableBigIntHolder();
+  NullableBigIntHolder cHolder = new NullableBigIntHolder();
+  NullableBigIntHolder dHolder = new NullableBigIntHolder();
+
+  bAccessor.get(rowIndex, bHolder);
+  cAccessor.get(rowIndex, cHolder);
+
+  if (bHolder.isSet == 0 || cHolder.isSet == 0) {
+    dHolder.isSet = 0;
+  else {
+    dHolder.isSet = 1;
+    dHolder.value = bigIntBigIntAdd(bHolder.value, cHolder.value);
+  }
+  dMutator.set(rowIndex, dHolder);
+}
+```
+
+## Interlude: Examining the Generated Code
+
+Drill provides a number of ways for you to capture and examine the generated code so you can compare the actual code to our simplified version. The easiest is simply to turn on `DEBUG` level logging. The code will be written to the Drill log file. For the project operator, look for `class ProjectorGen`.
+
+As discussed in the [[Debugging UDFs]] section, you can also write the code to a file, or even generate the code in a way that you can step through it for debugging.
+
+## Inlining Functions
+
+Recall that Drill's primary goal is performance. In our latest example, we introduce a function that does the addition: `bigIntBigIntAdd`. The function, basically, looks like this:
+
+```
+public long BigIntBigIntAdd(long x, long y) {
+  return x + y;
+}
+```
+
+The Drill architects were concerned about the cost of an additional Java function call in the per-row execution path. (This concern is likely ill-founded; modern JVM's are quite good at simple method calls and inlining. But, the point is, the architects believed they could generate code faster than what the JVM could produce.)
+
+To avoid the cost of the function call, we have to inline the function. But, how can we do that without writing our own version of the JVM optimizer? The answer turned out to be: by writing our own version of the JVM optimizer, but one that works at a level above byte codes.
+
+First, to avoid the need to parse the function signiture, we need a way to identify the input parameters and the output return value. Drill turns the function into a class, represents the arguments and return values as fields, and uses annotations to identify the purpose of each:
+
+```
+  public static class BigIntBigIntAdd implements DrillSimpleFunc {
+
+    @Param BigIntHolder in1;
+    @Param BigIntHolder in2;
+    @Output BigIntHolder out;
+
+    public void eval() {
+      out.value = (long) (in1.value + in2.value);
+    }
+  }
+```
+
+(The above is a simplified version of the actual Drill function class to add two `BIGINT` types.)
+
+We currently have this:
+
+```
+    dHolder.value = bigIntBigIntAdd(bHolder.value, cHolder.value);
+```
+
+We need a way to extract the source code from the `eval()` method. Drill uses a third-party package for that. Now we have the parameters, the return value, and the body of the `eval()` method. We just need to plug them into our generated code:
+
+```
+    { // Inlined BigIntBigIntAdd
+      in1 = bHolder;
+      in2 = cHolder;
+      out = dHolder;
+      out.value = (long) (in1.value + in2.value);
+    }
+```
+
+Voila! There we have it: the full structure needed to get values from vectors, inline the target function, and write the result to the output vector.
+
+If you are familiar with Drill's UDFs, the above should go a long way to explain the magic incantations you've been using.
