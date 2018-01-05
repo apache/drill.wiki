@@ -90,44 +90,6 @@ Next, let's create a demo test:
 
 Run this test as a JUnit test and verify that it does, in fact, print three lines of output. If so, you have verified that that you have a working Drill environment. Also, we now have a handy fixture to use to exercise our UDF as we build it.
 
-## Declaring a Class as a UDF
-
-Drill implements each UDF as a class. How does Drill know which classes are UDFs? By using a Drill-defined annotation *and* implementing a Drill-defined interface. Following the [documentation](http://drill.apache.org/docs/developing-a-simple-function/), let's explain this in the context of an example function that that fills a gap in Drill's [math and trig](http://drill.apache.org/docs/math-and-trig/) functions: the `sin` function:
-
-```
-import org.apache.drill.exec.expr.DrillSimpleFunc;
-import org.apache.drill.exec.expr.annotations.FunctionTemplate;
-import org.apache.drill.exec.expr.annotations.FunctionTemplate.FunctionScope;
-import org.apache.drill.exec.expr.annotations.FunctionTemplate.NullHandling;
-
-@FunctionTemplate(
-    name = "sin",
-    scope = FunctionScope.SIMPLE,
-    nulls = NullHandling.NULL_IF_NULL)
-
-public static class SinFunction implements DrillSimpleFunc {
-```
-
-Here we immediately see a benefit of working with the Drill project: we can traverse to the source for these various items, including the annotation. Fortunately, the documentation for the `FunctionTemplate` has some very helpful explanations.
-
-For now, let's use the `scope` and `nulls` value above; we'll discuss them at length later.
-
-### Function Name
-
-The implementation class name must follow Java naming conventions and cannot be the same as an existing class. So, we can't name our class "sin". Instead, the name of the class is independent of the function name. We set the function name using the `name` argument of the `FunctionTemplate` annotation.
-
-Function names need follow very few rules:
-
-* Cannot be blank or null.
-* _Should_ be a valid SQL [identifier](http://drill.apache.org/docs/lexical-structure/#identifiers) that does not duplicate a SQL keyword, Drill built-in function or UDF you have imported.
-* Otherwise, you must [escape](http://drill.apache.org/docs/lexical-structure/#identifier-quotes) the name. (Quoting does not help, however, if your function name duplicates another.)
-
-The third rule above says we can name our function something like `++` as long as we quote it:
-
-```
-SELECT `++`(1) FROM VALUES(1);
-```
-
 ### Testing the Declaration
 
 Debugging UDFs can often be a black box. Sometimes things work and sometimes they don't It can be hard to know where to look for the problem. One way to reduce the frustration is to test early and often. It both verifies our code and builds our confidence that we are, in fact, on the right path.
@@ -164,20 +126,9 @@ double y = sin(double x)
 
 Systems such as [Javascript](http://www.oracle.com/technetwork/articles/java/jf14-nashorn-2126515.html) or [Groovy](http://groovy-lang.org) use introspection to get the information directly from Java. 
 
-Drill uses introspection, but with hints based on a set of Drill-defined annotations. For [example](http://drill.apache.org/docs/developing-a-simple-function/):
+Drill uses introspection, but with hints based on a set of Drill-defined annotations. 
 
-```
-import org.apache.drill.exec.expr.annotations.Output;
-import org.apache.drill.exec.expr.annotations.Param;
-import org.apache.drill.exec.expr.holders.Float8Holder;
 
-public class SinFunction implements DrillSimpleFunc {
-
-  @Param public Float8Holder x;
-  @Output public Float8Holder out;
-```
-
-The `@Param` argument declares the parameters in the order they are passed to a function. (We'll see a more advanced example later.) The @Output parameter declares the return value (the output.)
 
 ### Argument and Return Semantics
 
@@ -189,7 +140,7 @@ Second, Drill generates Java code to call each function. Presumably this structu
 
 For now, let's just remember to use the argument structure.
 
-The arguments in the example are declared as `public`, but those in the [Drill example](http://drill.apache.org/docs/developing-a-simple-function/) default to protected. Which is right? As it turns out, either is fine: Drill never actually uses your compiled code. (Again, more on this later.) We have marked them public so we can more easily create unit tests.
+
 
 ### Holders
 
