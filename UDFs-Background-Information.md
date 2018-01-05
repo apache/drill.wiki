@@ -354,13 +354,6 @@ Suppose you were to create a field in your class:
 
 ```
 public class Log2Function implements DrillSimpleFunc {
-  public static final double LOG_2 = Math.log(2.0D);
-```
-
-Or:
-
-```
-public class Log2Function implements DrillSimpleFunc {
   private double LOG_2;
 
   public void setup() {
@@ -385,8 +378,39 @@ Caused by: java.lang.NullPointerException: null
 
 The cause is DRILL-xxxx which causes a null-pointer exception (NPE) if your class a member variable that does not have an annotation. The cause is an NPE inside the `reflections` library on access to the unannotated field.
 
-If you see is error, the reason is that you omitted the required `@Workspace` annotation.
+If you see is error, the reason is that you omitted the required `@Workspace` annotation. The correct form of the above code is:
+
+```
+public class Log2Function implements DrillSimpleFunc {
+  @Workspace private double LOG_2;
+```
 
 ## Displaying Log Output when Debugging
 
 ((Show example used to capture logging.))
+
+## Static fields (Constants) Not Supported
+
+The the following compiles, but does not work:
+
+```
+public class Log2Function implements DrillSimpleFunc {
+  @Workspace public static final double LOG_2 = Math.log(2.0D);
+```
+
+This classic good programming: declare a constant to hold your special numbers. The above works just fine if you test the function outside of Drill. But, when run within Drill, the `LOG_2` constant is not set; it defaults to 0, causing the function to return the wrong results.
+
+Alternatives:
+
+* Place constants in a separate non-function class.
+* Put the values in-line in your code.
+* Use temporary variables in place of constants:
+
+```
+public class Log2Function implements DrillSimpleFunc {
+  @Workspace private double LOG_2;
+
+  public void setup() {
+    LOG_2 = Math.log(2.0D);
+  }
+```
