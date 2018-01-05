@@ -20,6 +20,7 @@ To avoid excessive duplication, this page assumes you are familiar with the exis
 
 * [[UDF Theory]]
 * [[Structure of a UDF]]
+* [[UDF Semantics]]
 * [[Simplified UDF Framework]]
 * [[UDF Troubleshooting]]
 
