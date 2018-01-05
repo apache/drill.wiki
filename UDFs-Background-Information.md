@@ -2,6 +2,16 @@
 
 Drill provides [documentation](http://drill.apache.org/docs/develop-custom-functions/) about how to create a User Defined Function (UDF). The information is procedural and walks you through the steps. While this is a great start, some people would like to know what is happening "behind the scenes." That is the topic of this page.
 
+If there is only one message you take away from this page, let it be:
+
+---
+
+**Drill UDFs are NOT Java**
+
+---
+
+Instead, they are use Drill-specific Domain-specific language (DSL) that happens to be expressed in a subset of Java. Use only those Java constructs that Drill specifically allows.
+
 To avoid excessive duplication, this page assumes you are familiar with the existing [documentation](http://drill.apache.org/docs/develop-custom-functions/). We'll touch on some sections to offer simpler alternates, but mostly count on the Drill documentation for the basics of setting up a Maven project, etc.
 
 At first glance, Drill UDFs appear to have an odd structure. After all, Java supports functions and that is all a UDF is, really. But, it seems that Drill UDFs evolved from [Hive UDFs](https://blog.matthewrathbone.com/2013/08/10/guide-to-writing-hive-udfs.html), then the design was adjusted to fit the code generation model used within Drill's own operators. The result is a complex interface unique to Drill.
