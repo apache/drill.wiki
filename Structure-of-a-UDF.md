@@ -142,14 +142,103 @@ But, *constants do not work with UDFs*. You won't get an error, but your constan
 
 ## The Setup Method
 
+A function must provide a `setup()` method, but it can be empty. For simple functions, `setup()` is handy to do one-time initialization. For example, to define the "constant" discussed above:
+
+```
+public class Log2Function implements DrillSimpleFunc {
+  @Workspace private double LOG_2;
+
+  public void setup() {
+    LOG_2 = Math.log(2.0D);
+  }
+```
+
+For simple functions, `setup()` is called once per batch. Actually, the method is not "called." Instead, just like the `eval()` method, is is inlined into the generated code. Recall we [[showed|UDF Theory]] that code generation creates two methods, also called `setup()` and `eval()`. Your function's `setup()` method is inlined into the generated `setup()` method. (For this to work, the workspace fields are also inlined.)
+
+The `setup()` method plays a large role in aggregate functions.
+
 ## The Eval Method
+
+The core of a UDF is the `eval()` method, called once per row. For example:
+
+```
+  @Override
+  public void eval() {
+    out.value = Math.log(x.value) / LOG_2;
+  }
+```
+
+As noted, the `eval()` method is not actually "called", it is instead copied inline into the generated code. This is why Drill must have visibility to both you object code (in order to get the annotations) and your source code (to inline the methods.)
+
+Although your `eval()` method is inlined, it cannot access any information other than that passed in via the `@Param` arguments. Since the `@Param` arguments are holders, your function has no visibility to Drill value vectors or other internals.
 
 ## External Dependencies
 
+We write UDFs using Java, but are restricted to a small subset. One restriction is that Drill will not honor Java `import` statements. Suppose we had an existing `MathUtils.log2()` function we wanted to use. We cannot do this:
+
+```
+// DO NOT do this!
+import org.yoyodyne.utils.MathUtils;
+...
+  @Override
+  public void eval() {
+    out.value = MathUtils.log2(x.value);
+  }
+```
+
+Doing the above will also result in a spectacular set of error messages in your Drill log file. Instead, you must put an fully-qualfied reference inline so that Drill properly copies it to the generated code:
+
+```
+  @Override
+  public void eval() {
+    // Use fully-qualified references
+    out.value = org.yoyodyne.utils.MathUtils.log2(x.value);
+  }
+```
+
+## No Implicit References
+
+Suppose that, like the above case, we want to define our function in another class. Suppose this time the class is in the same package as our UDF. Normally in Java we can just say:
+
+```
+  @Override
+  public void eval() {
+    // DON'T DO THIS!
+    // Implicit references to same-package classes not supported.
+    out.value = MathUtils.log2(x.value);
+  }
+```
+
+The same error will result as if we used `import`. Why? Drill simply copies the code, but puts it into Drill's own `org.apache.drill.exec.test.generated` package. Since the code is now in a different package, Java can no longer locate our `MathUtils` class and a Java compile error results when Drill compiles the generated code.
+
+The solution is to always use fully-qualified references to all classes except for those defined in the JDK, or the subset of Java classes that Drill will import for you. (The set of imported classes are the holders and a few others.)
+
+So, the proper form is:
+
+```
+package org.apache.drill.contrib.mathUtils;
+...
+  @Override
+  public void eval() {
+    // Use fully-qualified references
+    out.value = org.apache.drill.contrib.mathUtils.MathUtils.log2(x.value);
+  }
+```
+
 ## Allowable Code
 
-## Restrictions
+Drill uses a fantastically complex process to reverse engineer your source code, forward engineer (e.g. generate) the Java code, compile Java, then merge byte codes. This process is (supposed to be) fast, but it is very fragile. In general, the process cannot handle complex Java and is design for very simple declarative statements with shallow nesting. Said another way, don't try to implement K-means directly in a UDF.
 
+As well show later ((need link)), once we are aware of the limitations, an easy workaround exists. Simply put all the complex code into another function, and leave the UDF as a wrapper that calls our function. That way, Drill will muck about only with the wrapper, not with the actual function implementation.
+
+## Summary of Restrictions
+
+A quick summary of (some of the) restrictions on a UDF includes:
+
+* All fields must have annotations.
+* No static or final fields.
+* No imports or implicit same-package class references.
+* No complex code.
 
 ## Declaring a Class as a UDF
 
