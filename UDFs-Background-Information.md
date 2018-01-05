@@ -310,6 +310,20 @@ Unfortunately, Drill does not provide logging for the class path scan mechanism.
 
 The result will be a long list of all the classes that Drill will scan for function definitions. Check that your class appears. If not, check the package name of the class against the list of scanned packages shown above.
 
+It is also helpful to see which classes and functions are actually being loaded. Again, there is no logging, but you can insert debug statements in `LocalFunctionRegistry`:
+
+```
+  public List<String> validate(String jarName, ScanResult scanResult) {
+    ...
+    System.out.println("\n\n-- Function Classes\n\n"); // Add me
+    for (AnnotatedClassDescriptor func : providerClasses) {
+      System.out.println(func.getClassName()); // Add me
+      ...
+        for (String name : names) {
+          String functionName = name.toLowerCase();
+          System.out.println(functionName); // Add me
+```
+
 ## Forcing a Class Scan
 
 Drill has a very clever mechanism to register functions that builds up a list of functions at build time. Unfortunately, that step is done only by Maven, nor your IDE. So, for your function to be seen by Drill, you must disable class path caching in your tests:
