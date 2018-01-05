@@ -22,6 +22,7 @@ To avoid excessive duplication, this page assumes you are familiar with the exis
 * [[Structure of a UDF]]
 * [[UDF Semantics]]
 * [[Simplified UDF Framework]]
+* [[Debugging UDFs]]
 * [[UDF Troubleshooting]]
 
 
