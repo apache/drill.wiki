@@ -192,3 +192,90 @@ The class tells us Drill's internal notation for a required (that is, "non-nulla
 
 So, this looks pretty simple: we get our input value from `x.value` and we put our return value into `out.value`. Not quite as easy as using Java semantics, but not hard.
 
+## Function Class Methods
+
+Back when we asked the IDE to create our function class, it created two empty methods:
+
+```
+  @Override
+  public void setup() { }
+
+  @Override
+  public void eval() { }
+```
+
+Because we are writing a simple function (one value in, one value out), we can ignore the `setup()` method for now. We will instead focus on the one that does the real work: `eval()`. Let's implement our `sin` function:
+
+```
+  @Override
+  public void eval() {
+    out.value = Math.sin(x.value);
+  }
+```
+
+We cheated: we just let Java do the real work.
+
+### Test the Function
+
+Next we go back to our test class and add a test for the function itself, calling it as Drill does (again, this is not really what Drill does, but hold onto that thought):
+
+```
+  @Test
+  public void testFn() {
+    SinFunction sinFn = new SinFunction();
+    sinFn.setup();
+    sinFn.x = new Float8Holder();
+    sinFn.out = new Float8Holder();
+
+    sinFn.x.value = Math.PI/2;
+    sinFn.eval();
+    assertEquals(1.0D, sinFn.out.value, 0.001D);
+  }
+```
+
+### Simplified Testing
+
+The above is perfectly fine, but tedious. What if we want to test ten different values? To make life easier, we can add test-only methods:
+
+```
+import com.google.common.annotations.VisibleForTesting;
+...
+  @VisibleForTesting
+  public static SinFunction instance() {
+    SinFunction fn = new SinFunction();
+    fn.x = new Float8Holder();
+    fn.out = new Float8Holder();
+    fn.setup();
+    return fn;
+  }
+  
+  @VisibleForTesting
+  public double call(double x) {
+    this.x.value = x;
+    eval();
+    return out.value;
+  }
+```
+
+Our test now becomes much simpler:
+
+```
+  @Test
+  public void testFn() {
+    SinFunction sinFn = SinFunction.instance();
+
+    assertEquals(0D, sinFn.call(0), 0.001D);
+    assertEquals(1.0D, sinFn.call(Math.PI/2), 0.001D);
+    assertEquals(0, sinFn.call(Math.PI), 0.001D);
+    assertEquals(-1.0D, sinFn.call(3 * Math.PI/2), 0.001D);
+  }
+```
+
+Much better: we can now easily test all interesting cases.
+
+(If you are following along, you should now experience the beauty of this form of testing: we are always just seconds away from running our next test.)
+
+## Testing With Drill
+
+The next step is to test the function with Drill itself. Because our code is within Drill, and we are using a test framework that starts the server, we need only add a test:
+
