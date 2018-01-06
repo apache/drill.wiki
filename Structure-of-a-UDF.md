@@ -143,6 +143,8 @@ public class FunctionImpl {
 
 But, *constants do not work with UDFs*. You won't get an error, but your constant will never be initialized, resulting in mysterious errors.
 
+While the `@Param` and `@Output` field must be declared as holders, the `@Workspace` fields can be of any (supported) type. (But, as shown above, must be instance fields, not `static`.)
+
 ## The Setup Method
 
 A function must provide a `setup()` method, but it can be empty. For simple functions, `setup()` is handy to do one-time initialization. For example, to define the "constant" discussed above:
