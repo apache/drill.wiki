@@ -242,3 +242,30 @@ If so, then Hawt Dog!, it worked!
 
 ## Alternative with the Simplified Framework
 
+Basically the same process is used to test a UDF that follows the [[simplified framework|Simplified UDF Framework]]. See that section for how the framework simplifies testing of the function itself.
+
+## Result Validation
+
+The integration test shown above was not much of a test; it just dumped the query results to the console. In general, we want to verify the results. There are many ways to do so. If we are debugging within Drill itself, we can use a handy mechanism called the `RowSet` as shown in the `ExampleTest` in the Drill source code:
+
+```
+  @Test
+  public void test() throws Exception {
+    String sql = "SELECT log2w(4) FROM (VALUES (1))";
+    RowSet actual = client.queryBuilder().sql(sql).rowSet();
+
+    BatchSchema expectedSchema = new SchemaBuilder()
+        .addNullable("EXPR$0", MinorType.FLOAT8)
+        .build();
+
+    RowSet expected = client.rowSetBuilder(expectedSchema)
+        .addRow(2.0D)
+        .build();
+
+    new RowSetComparison(expected).verifyAndClearAll(actual);
+  }
+```
+
+The above runs the query as before, but this time captures the output as a `RowSet`. (A `RowSet` is just a convenient wrapper around Drill's internal value vectors.) Next we define the schema we expect. Since we didn't give the column an alias, Drill named it for us: `EXPR$0`. Then comes the fancy bit: we create a second row set that identifies the results we expect. Finally, we compare the two and release their memory.
+
+The above is clearly much more tedious than the pure-JUnit tests we can write using the simplified framework. Reserve the above just to verify that your UDF works with Drill.
