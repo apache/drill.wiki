@@ -131,7 +131,7 @@ Drill's decimal types are experimental and somewhat awkward and broken. Drill pr
 Decimals are defined by two additional properties: precision and scale. In this case, the `TYPE` provided by the holder is incorrect, it does not have the precision and scale set. Instead, the values are provided in each holder:
 
 ```
-public final class Decimal18Holder implements ValueHolder{
+public final class Decimal18Holder implements ValueHolder {
   
     public int scale;
     public int precision;
@@ -139,24 +139,24 @@ public final class Decimal18Holder implements ValueHolder{
 
 The values are essentially fixed for each use of your UDF. Precision is the total number of digits in the decimal number and will be less than the length given in the name (such as `Decimal9` or `Decimal18`.) The scale indicates the number of those digits that are past the decimal point.
 
-### Decimal 9
+### DECIMAL9
 
 The `DECIMAL9` holder provides the value as an `int`. You can convert the value to a Java `BigDecimal` as follows:
 
 ```
-    public BigDecimal decimal9ToBigDecimal(int value, int scale) {
+    public static BigDecimal decimal9ToBigDecimal(int value, int scale) {
       return new BigDecimal(BigInteger.valueOf(value), scale);
     }
 ```
 
 (The above is adapted from the `getObject()` method in the `Decimal9Vector` class.)
 
-### Decimal 18
+### DECIMAL18
 
 The `DECIMAL18` holder provides the value as a `long`. You can convert the value to a Java `BigDecimal` as follows:
 
 ```
-    public BigDecimal decimal18ToBigDecimal(long value, int scale) {
+    public static BigDecimal decimal18ToBigDecimal(long value, int scale) {
       return new BigDecimal(BigInteger.valueOf(value), scale);
     }
 ```
@@ -166,3 +166,70 @@ The `DECIMAL18` holder provides the value as a `long`. You can convert the value
 ### Other Decimal Types
 
 The other decimal types have complex encodings that are not documented here because the Drill decimal support is incomplete, buggy and subject to revision. If you must use these types, consult the `getObject()` methods in the corresponding vector class to learn how to convert the encoded value to a Java `BigDecimal` object.
+
+## Interval Types
+
+The interval types express a duration in time represented as a set of fields. To perform operations on the interval, it is convenient to convert them to a Joda `Period` object as shown for each type. Unfortunately, the code that does these conversions is deep inside the interval vectors and is not available as an API, so you'll have to roll your own.
+
+### INTERVALDAY
+
+The `INTERVALDAY` type provides a holder with the following fields:
+
+```
+    public int days;
+    public int milliseconds;
+```
+
+Convert these to a `Period` type as follows:
+
+```
+    public static Period intervalDayToPeriod(int days, int millis) {
+      final Period p = new Period();
+      return p.plusDays(days).plusMillis(millis);
+    }
+```
+
+(The above is adapted from the `getObject()` method in the `IntervalDayVector` class.)
+
+### INTERVALYEAR
+
+The `INTERVALYEAR` type provides a holder with a single field that gives the duration as number of months:
+
+```
+    public int value;
+```
+
+Convert these to a `Period` type as follows:
+
+```
+    public static Period intervalYearToPeriod(int value) {
+      final int years  = (value / org.apache.drill.exec.expr.fn.impl.DateUtility.yearsToMonths);
+      final int months = (value % org.apache.drill.exec.expr.fn.impl.DateUtility.yearsToMonths);
+      final Period p = new Period();
+      return p.plusYears(years).plusMonths(months);
+    }
+```
+
+(The above is adapted from the `getObject()` method in the `IntervalYearVector` class.)
+
+### INTERVAL
+
+The `INTERVAL` type provides a holder with the following fields:
+
+```
+    public int months;
+    public int days;
+    public int milliseconds;
+```
+
+Convert these to a `Period` type as follows:
+
+```
+    public static Period intervalToPeriod(int months, int days, int millis) {
+      final Period p = new Period();
+      return p.plusMonths(months).plusDays(days).plusMillis(millis);
+    }
+```
+
+(The above is adapted from the `getObject()` method in the `IntervalVector` class.)
+
