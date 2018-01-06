@@ -127,17 +127,10 @@ public class ProjectorGen {
   NullableBitIntVector cVector;
   NullableBitIntVector dVector;
 
-  NullableBitIntVector.Accessor bAccessor;
-  NullableBitIntVector.Accessor cAccessor;
-  NullableBitIntVector.Mutator dMutator;
-
   public void setup() {
     bVector = ...;
     cVector = ...;
     dVector = ...;
-    bAccessor = bVector.getAccessor();
-    cAccessor = cVector.getAccessor();
-    dMutator = dVector.getMutator();
   }
 
 public void eval(int rowIndex) {
@@ -146,8 +139,8 @@ public void eval(int rowIndex) {
   NullableBigIntHolder cHolder = new NullableBigIntHolder();
   NullableBigIntHolder dHolder = new NullableBigIntHolder();
 
-  bAccessor.get(rowIndex, bHolder);
-  cAccessor.get(rowIndex, cHolder);
+  bVector.getAccessor().get(rowIndex, bHolder);
+  cVector.getAccessor().get(rowIndex, cHolder);
 
   if (bHolder.isSet == 0 || cHolder.isSet == 0) {
     dHolder.isSet = 0;
@@ -155,7 +148,7 @@ public void eval(int rowIndex) {
     dHolder.isSet = 1;
     dHolder.value = bigIntBigIntAdd(bHolder.value, cHolder.value);
   }
-  dMutator.set(rowIndex, dHolder);
+  dVector.getMutator().set(rowIndex, dHolder);
 }
 ```
 
@@ -226,6 +219,6 @@ The key thing to note is that the method name is `add`. As we'll discuss elsewhe
 
 ## Conclusion
 
-Voila! There we have it: the full structure needed to get values from vectors, inline the target function, and write the result to the output vector.
+Voila! There we have it: the full structure needed to get values from vectors, inline the target function, and write the result to the output vector. It should now be clear why we say that Drill UDFs are not Java, but instead is a Java-based DSL.
 
 If you are familiar with Drill's UDFs, the above should go a long way to explain the magic incantations you've been using. In fact, the above shows that when you write UDFs, you use exactly the same mechanism that Drill uses internally. So, our job is to figure out how to work with that mechanism, rather than fight against it.
