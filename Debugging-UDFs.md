@@ -22,6 +22,8 @@ Drill provides no API in the normal sense. Instead, Drill provides all sources (
 
 Drill also provides [[testing tools|Cluster Fixture Framework]] that we will want to use. But, because of the way has been set up to work with Maven, those tools are available only if your code lives within Drill's `java-exec` package. (Yes, Drill could use some work to improve it's API. Volunteers?)
 
+### Define the UDF Within Drill's Source Tree
+
 So, for our function, we will create the following new Java package within `java-exec`: `org.apache.drill.exec.expr.contrib.udfExample`.
 
 When using this debugging technique, it is vital that you use a package within `org.apache.drill.exec.expr` or Drill will not find your function and you'll get lots of very cryptic errors. ((Need link to troubleshooting.)). Use of the `org.apache.drill.exec.expr.contrib` package ensures that your code will not collide with Drill's own code. You can move the code to a different package later for deployment. ((Need link.))
@@ -30,6 +32,8 @@ The technique shown here works with the open source Apache Drill for which sourc
 
 * Skip this step, and simply code your function and deploy it to a working cluster.
 * Do your development with Apache Drill, then deploy to your commercial cluster.
+
+### Create the Drill Development Environment
 
 Steps to set up the environment:
 
@@ -58,6 +62,8 @@ First, we must put the Apache copyright at the top of the file. Just pick any ot
 
 Then, we need a magic bit of code that will start an embedded Drillbit for us.
 
+### Configuring the Cluster Test
+
 Drill has a very clever mechanism to register functions that builds up a list of functions at build time. Unfortunately, that step is done only by Maven, nor your IDE. So, for your function to be seen by Drill, you must disable class path caching in your tests using the config setting shown in the test:
 
 ```
@@ -76,6 +82,8 @@ ppublic class ExampleUdfTest extends ClusterTest {
 ```
 
 (The need for the `dirTestWatcher` may be removed in an upcoming commit. Once it is, you can use the one in a super class.)
+
+### Create a Demo Test
 
 Next, let's create a demo test:
 
@@ -150,7 +158,7 @@ Here we will test the annotation just created. This lets us look at the function
 
 The code grabs the class we just created, fetches the annotation, and verifies the three values we set. You can use a variation on this theme to use your debugger (or print statements) to look at the annotation fields.
 
-### Test the Function
+## Test the Function
 
 Next we add a test for the function itself, calling it as Drill does (again, this is not really what Drill does, since Drill inlines the function, but it is close):
 
@@ -201,8 +209,7 @@ Much better: we can now easily test all interesting cases.
 
 (If you are following along, you should now experience the beauty of this form of testing: we are always just seconds away from running our next test, and we can easily step through the code.)
 
-
-## Testing With Drill
+## Integration Testing With Drill
 
 The next step is to test the function with Drill itself. Because our code is within Drill, and we are using a test framework that starts the server, we need only add a test:
 
@@ -213,6 +220,8 @@ The next step is to test the function with Drill itself. Because our code is wit
     client.queryBuilder().sql(sql).printCsv();
   }
 ```
+
+### Configure the Class Path
 
 Before we run the test, we have to take one additional (if rather cryptic) step. Recall that we said that Drill does not call our code, but rather copies bits of our code inline into the generated code. In order to do that, Drill needs visibility to the class source code. (Drill still uses the compiled code, but only to find the class and extract information from the annotations.) So, in order to prevent mysterious failures, we have to add our source code to the runtime class path.
 
@@ -227,6 +236,8 @@ In Eclipse:
 * Find the drill-java-exec project in the list
 * Expand this node and select src/main/java
 * Repeat and select target/generated-sources
+
+### Run the Test
 
 Once this is done, we can now run our test. We should see the following output:
 
