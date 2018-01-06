@@ -240,24 +240,4 @@ A quick summary of (some of the) restrictions on a UDF includes:
 * No imports or implicit same-package class references.
 * No complex code.
 
-## Declaring a Class as a UDF
-
-Drill implements each UDF as a class. How does Drill know which classes are UDFs? By using a Drill-defined annotation *and* implementing a Drill-defined interface. Following the [documentation](http://drill.apache.org/docs/developing-a-simple-function/), let's explain this in the context of an example function that that fills a gap in Drill's [math and trig](http://drill.apache.org/docs/math-and-trig/) functions: the `sin` function:
-
-```
-import org.apache.drill.exec.expr.DrillSimpleFunc;
-import org.apache.drill.exec.expr.annotations.FunctionTemplate;
-import org.apache.drill.exec.expr.annotations.FunctionTemplate.FunctionScope;
-import org.apache.drill.exec.expr.annotations.FunctionTemplate.NullHandling;
-
-@FunctionTemplate(
-    name = "sin",
-    scope = FunctionScope.SIMPLE,
-    nulls = NullHandling.NULL_IF_NULL)
-
-public static class SinFunction implements DrillSimpleFunc {
-```
-
-Here we immediately see a benefit of working with the Drill project: we can traverse to the source for these various items, including the annotation. Fortunately, the documentation for the `FunctionTemplate` has some very helpful explanations.
-
-For now, let's use the `scope` and `nulls` value above; we'll discuss them at length later.
+Presumably, all this extra work for the developer pays off in slightly faster runtime because, again presumably, Drill can generate better code than Java can (a highly dubious proposition, but there we have it.)
