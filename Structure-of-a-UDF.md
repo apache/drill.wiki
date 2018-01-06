@@ -229,7 +229,17 @@ package org.apache.drill.contrib.mathUtils;
 
 Drill uses a fantastically complex process to reverse engineer your source code, forward engineer (e.g. generate) the Java code, compile Java, then merge byte codes. This process is (supposed to be) fast, but it is very fragile. In general, the process cannot handle complex Java and is design for very simple declarative statements with shallow nesting. Said another way, don't try to implement K-means directly in a UDF.
 
-As well show later ((need link)), once we are aware of the limitations, an easy workaround exists. Simply put all the complex code into another function, and leave the UDF as a wrapper that calls our function. That way, Drill will muck about only with the wrapper, not with the actual function implementation.
+It turns out, however, that once we are aware of the limitations, an [[easy workaround|Simplified UDF Framework]] exists. Simply put all the complex code into another function, and leave the UDF as a wrapper that calls our function. That way, Drill will muck about only with the wrapper, not with the actual function implementation.
+
+## Access to Drill Internals
+
+Because of the way that UDFs are copied into generated code, they have access to nothing inside Drill except the holders. In particular, they cannot access:
+
+* The operator that runs the code.
+* The value vectors that hold other rows within the current batch.
+* Values other than those passed as parameters.
+
+On the one hand, the above restrictions make UDFs quite simple and robust (once we get them running.) On the other, the restrictions limit what you can accomplish with a UDF.
 
 ## Summary of Restrictions
 
@@ -239,5 +249,6 @@ A quick summary of (some of the) restrictions on a UDF includes:
 * No static or final fields.
 * No imports or implicit same-package class references.
 * No complex code.
+* No access to any Drill internals other than the arguments to the function.
 
 Presumably, all this extra work for the developer pays off in slightly faster runtime because, again presumably, Drill can generate better code than Java can (a highly dubious proposition, but there we have it.)
