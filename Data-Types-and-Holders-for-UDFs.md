@@ -91,7 +91,7 @@ SELECT log2(`map`.`member`) FROM ...
 
 As shown in the table above, a number of Drill types map directly into the Java primitive types: `TINYINT`, `SMALLINT`, `INT`, `BIGINT`, `FLOAT4` and `FLOAT8`. In this case, just directly get or set the `value` member using the proper Java type. These types are, by far, the easiest to use in UDFs.
 
-## Date Type
+## DATE Type
 
 The date holder provides a `long` value which provides the number of milliseconds since the Epoch. Drill dates are not associated with a time zone, so the epoch is relative to whatever timezone the date is defined in. A common mistake is to convert the value to a Drill `Date` object. Doing so is an error, however, because `Date` objects are defined as absolute time in UTC, but a Drill date has no associated time zone. (In fact, Drill's own code makes this mistake, which produces amusing results when the client and server are in different time zones.)
 
@@ -108,7 +108,7 @@ Although Drill's logic is technically incorrect, you can use the following code 
 
 (The above is adapted from the `getObject()` method in the `DateVector` class.)
 
-## Time Type
+## TIME Type
 
 The time holder provides the time as an `int` `value` field with the time expressed as the number of milliseconds since midnight. Again, Drill times are not associated with a time zone (though Drill code occasionally has a bug that assumes UTC.)
 
@@ -123,7 +123,7 @@ Although Drill's logic is technically incorrect, you can use the following code 
 
 (The above is adapted from the `getObject()` method in the `TimeVector` class.)
 
-## Decimal Holders
+## Decimal Types
 
 Drill's decimal types are experimental and somewhat awkward and broken. Drill provides an encoding of decimal values, but provides no public API to decode the values.
 
