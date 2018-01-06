@@ -37,7 +37,7 @@ Function names need follow very few rules:
 * Cannot be blank or null.
 * _Should_ be a valid SQL [identifier](http://drill.apache.org/docs/lexical-structure/#identifiers).
 * _Should_ not duplicate a SQL keyword.
-* Must not duplicate Drill built-in function or UDF you have imported (except that you can declare multiple functions of the same name, but with different argument types.) ((Need link.))
+* Must not duplicate Drill built-in function or UDF you have imported (except that you can declare multiple functions of the same name, but with different argument types.)
 
 You can us an invalid or duplicate identifier, but you must [escape](http://drill.apache.org/docs/lexical-structure/#identifier-quotes) the name. (Quoting does not help, however, if your function name duplicates another.) For example, we can name our function something like `++` as long as we quote it:
 
@@ -116,6 +116,25 @@ The arguments in the example are declared as `public`, but those in the [Drill e
 
 The fields must be one of Drill's "holder" types. Drill will work backward from the type of holder to the data type (and cardinality) of the input and output. For example, the use of `Float8Holder` above tells Drill that our function accepts a non-nullable `FLOAT8` argument, and returns the same type. Holders are explained in depth in [[Data Types and Holders for UDFs]].
 
+## Overloaded Functions
+
+Drill (and SQL) support overloaded functions which occurs when two or more functions have the same name, but distinct parameter types. Thus, the name does not uniquely identify a function, instead, think of the function identity as:
+
+```
+name(arg1_type, arg2_type, ...)
+```
+
+Thus, the identify of our example `log2` function is: `log2(FLOAT8)`.
+
+We could also define other versions, using the same name, if we wanted:
+
+```
+log2(INT)
+log2(BIGINT)
+log2(DECIMAL9)
+```
+
+Drill does a search ((need link)) to find the best match. If no exact match is found, Drill will attempt to convert parameters from their actual types to the type needed by the method. For example, if we call our `log2()` function on an `INT` column, Drill will convert the `INT` value to a `FLOAT8`. Providing multiple versions (in this case, one that takes an `INT` argument) can potentially save the (negligible) cost of the conversion. Of course, in some cases (such as the `DECIMAL9` version) we may not want Drill to convert a decimal to a float. Good testing will help you determine when you need to provide multiple versions of your function.
 
 ## Declaring "Workspace" Fields
 
