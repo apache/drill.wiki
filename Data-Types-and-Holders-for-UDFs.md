@@ -61,16 +61,16 @@ The following is a table of the holder classes for each Drill type.
 | FIXEDCHAR | N/A | N/A | (4) |
 | FIXED16CHAR | N/A | N/A | (4) |
 | FIXEDBINARY | N/A | N/A | (4) |
-| UINT1 | UInt1 | ?? | (7) |
-| UINT2 | UInt2 | ?? | (7) |
-| UINT4 | UInt4 | ?? | (7) |
-| UINT8 | UInt8 | ?? | (4) |
+| UINT1 | UInt1 | byte | (7, 9) |
+| UINT2 | UInt2 | char | (7, 9) |
+| UINT4 | UInt4 | int | (7, 9) |
+| UINT8 | UInt8 | long | (4, 9) |
 | NULL | N/A | N/A | (4) |
 | LATE | N/A | N/A | (4) |
 | LIST | N/A | N/A | (4) |
 | UNION | N/A | N/A | (4) |
 | MAP | N/A | N/A | (1) |
-| GENERIC_OBJECT | ?? | ?? | (8) |
+| GENERIC_OBJECT | Object | Object | (8, 9) |
 
 Notes:
 
@@ -87,13 +87,13 @@ SELECT log2(`map`.`member`) FROM ...
 8. Generic objects are Java objects used only for system table queries.
 9. See below for how to interpret the value.
 
-## Java Primitive Holders
+## Java Primitive Types
 
-As shown in the table above, a number of Drill types map directly into the Java primitive types. In this case, just directly get or set the `value` member using the proper Java type. These types are, by far, the easiest to use in UDFs.
+As shown in the table above, a number of Drill types map directly into the Java primitive types: `TINYINT`, `SMALLINT`, `INT`, `BIGINT`, `FLOAT4` and `FLOAT8`. In this case, just directly get or set the `value` member using the proper Java type. These types are, by far, the easiest to use in UDFs.
 
-## Date Holder
+## Date Type
 
-The date holder provides a `long` value which provides the number of milliseconds since the Epoch. Drill dates are not associated with a time zone, so the epoch is relative to whatever timezone the date is defined in. A common mistake is to convert the value to a Drill `Date` object. Doing so is an error, however, because `Date` objects are defined as absolute time in UTC, but a Drill date has no associated time zone.
+The date holder provides a `long` value which provides the number of milliseconds since the Epoch. Drill dates are not associated with a time zone, so the epoch is relative to whatever timezone the date is defined in. A common mistake is to convert the value to a Drill `Date` object. Doing so is an error, however, because `Date` objects are defined as absolute time in UTC, but a Drill date has no associated time zone. (In fact, Drill's own code makes this mistake, which produces amusing results when the client and server are in different time zones.)
 
 When sending a date to the client, the time zone is assumed to be the server's time zone, but is sent as UTC, causing the client to receive a date that is incorrect by the skew between the server time zone and UTC. Your UDF can't fix this, but knowing of this flaw can save you hours of debugging.
 
@@ -108,9 +108,9 @@ Although Drill's logic is technically incorrect, you can use the following code 
 
 (The above is adapted from the `getObject()` method in the `DateVector` class.)
 
-## Time Holder
+## Time Type
 
-The time holder provides the time as a `int` `value` field with the time expressed as the number of milliseconds since midnight. Again, Drill times are not associated with a time zone.
+The time holder provides the time as an `int` `value` field with the time expressed as the number of milliseconds since midnight. Again, Drill times are not associated with a time zone (though Drill code occasionally has a bug that assumes UTC.)
 
 Although Drill's logic is technically incorrect, you can use the following code to convert a Drill date value from a `long` to a Joda `DateTime` object:
 
@@ -231,3 +231,21 @@ Convert these to a `Period` type as follows:
 ```
 
 (The above is adapted from the `getObject()` method in the `IntervalVector` class.)
+
+## Unsigned Types
+
+Drill provides four unsigned types: `UINT1`, `UINT2`, `UINT4` and `UINT8`. As noted in the table, no readers use these vectors, though they are used internally within Drill. (The `UINT1` type sorts the `isSet` flags for a nullable vector, the `UINT4` vector stores the offsets for a repeated or variable-width vector.)
+
+Drill maps the values of the field into a Java primitive type of the same width as shown in the table. But, Java provides only signed integers. So, for example, an unsigned `UINT` value of 255 becomes a `byte` value of -1. The exception is that Drill somewhat abuses the `char` type (unsigned 16 bit value) to store a `UINT2`.
+
+Fortunately, since no readers use these types, you will probably never have to use them in your UDFs.
+
+## Generic Object Type
+
+The `GENERIC_OBJECT` type is used for system tables. The holder for type is marked as deprecated, so it is not clear if one can write a UDF that works with objects. (Perhaps someone can experiment and report back so we can add details here.)
+
+## Variable Width Types
+
+Drill supports three variable-width types: `VARCHAR`, `VAR16CHAR` and `VARBINARY`. The `VAR16CHAR` is unused, so you really only need work with the other two. `VARCHAR` represents text and so is very common. `VARBINARY` represents raw values from HBase and MapR-DB binary, which is handy if you want to write your own function to convert a binary value to some other type.
+
+Because of the complexity of working with these types, they are discussed on a [[separate page|Working with VARCHAR Data in UDFs]].
