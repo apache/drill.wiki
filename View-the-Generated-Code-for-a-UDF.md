@@ -55,7 +55,7 @@ On this input file:
 {a: 1, b: 2, c: 3}
 ```
 
-The generated source (somewhat simplified):
+The generated source (somewhat simplified) is below. Notice the inlined add function on line 45. That's where the body of our UDF would go.
 
 ```
 1:      
