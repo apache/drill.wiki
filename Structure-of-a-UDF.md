@@ -110,9 +110,12 @@ public class Log2Function implements DrillSimpleFunc {
 
 The `@Param` argument declares the parameters in the order they are passed to a function. (We'll see a more advanced example later.) The @Output parameter declares the return value (the output.) (See also the For [Drill documentation](http://drill.apache.org/docs/developing-a-simple-function/).)
 
-The fields must be one of Drill's "holder" types. Drill will work backward from the type of holder to the data type (and cardinality) of the input and output. For example, the use of `Float8Holder` above tells Drill that our function accepts a non-nullable `FLOAT8` argument, and returns the same type. A list of the data type/holder pairs is ((need link)).
+The arguments in the example are declared as `public`, but those in the [Drill example](http://drill.apache.org/docs/developing-a-simple-function/) default to protected. Which is right? As it turns out, either is fine: Drill never actually uses your compiled code. We have marked them public so we can more easily [[create unit tests|Debugging UDFs]].
 
-The arguments in the example are declared as `public`, but those in the [Drill example](http://drill.apache.org/docs/developing-a-simple-function/) default to protected. Which is right? As it turns out, either is fine: Drill never actually uses your compiled code. We have marked them public so we can more easily [[create unit tests|Debugging UDFs]]. 
+## Holders
+
+The fields must be one of Drill's "holder" types. Drill will work backward from the type of holder to the data type (and cardinality) of the input and output. For example, the use of `Float8Holder` above tells Drill that our function accepts a non-nullable `FLOAT8` argument, and returns the same type. Holders are explained in depth in [[Data Types and Holders for UDFs]].
+
 
 ## Declaring "Workspace" Fields
 
@@ -250,5 +253,6 @@ A quick summary of (some of the) restrictions on a UDF includes:
 * No imports or implicit same-package class references.
 * No complex code.
 * No access to any Drill internals other than the arguments to the function.
+* UDFs can access nullable or non-nullable columns, but not repeated (array) columns.
 
 Presumably, all this extra work for the developer pays off in slightly faster runtime because, again presumably, Drill can generate better code than Java can (a highly dubious proposition, but there we have it.)
