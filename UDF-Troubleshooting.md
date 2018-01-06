@@ -49,7 +49,7 @@ It is also helpful to see which classes and functions are actually being loaded.
 
 ## Forcing a Class Scan
 
-Drill has a very clever mechanism to register functions that builds up a list of functions at build time. So, even if you find the right package for your code, Drill will still ignore it unless you run a full build. Unfortunately, that step is done only by Maven, nor your IDE. So, for your function to be seen by Drill, you must disable class path caching in your tests:
+Drill has a very clever mechanism to register functions that builds up a list of functions at build time. So, even if you find the right package for your code, Drill will still ignore it unless you run a full build. Unfortunately, that step is done only by Maven, nor your IDE. So, for your function to be seen by Drill when testing from the IDE, you must disable class path caching in your tests:
 
 ```
   @BeforeClass
@@ -62,7 +62,7 @@ Drill has a very clever mechanism to register functions that builds up a list of
 
 ## Add Source to Class Path
 
-Drill uses your function *source*, not the compiled class file, to run your function. You must ensure that your *source code* is on the class path, along with the class files. This is a particular problem in Eclipse. You will see an error such as:
+As we have explained, Drill uses your function *source*, not the compiled class file, to run your function. You must ensure that your *source code* is on the class path, along with the class files. This is a particular problem in Eclipse. You will see an error such as:
 
 ```
 org.apache.drill.common.exceptions.UserRemoteException: FUNCTION ERROR: Failure reading Function class.
@@ -111,7 +111,22 @@ public class Log2Function implements DrillSimpleFunc {
 
 ## Displaying Log Output when Debugging
 
-((Show example used to capture logging.))
+Drill logging is not readily available when running unit tests from the IDE. However, you can use an alternative mechanism to redirect the log to the console (which is displayed in the IDE.) Use the `LoggingFixture` within the test harness as follows:
+
+```
+  @Test
+  public void testIntegration2() {
+    LogFixtureBuilder logBuilder = new LogFixtureBuilder()
+        .rootLogger(Level.INFO)
+        ;
+    try (LogFixture logFixture = logBuilder.build()) {
+      String sql = "SELECT log2(4) FROM (VALUES (1))";
+      client.queryBuilder().sql(sql).printCsv();
+    }
+  }
+```
+
+The above sets the root log level to `INFO` for the duration of the one test. You can also request logging of a specific subsystem or change the log level. 
 
 ## Static fields (Constants) Not Supported
 
