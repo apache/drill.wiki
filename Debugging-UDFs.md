@@ -16,7 +16,7 @@ SELECT log2(x) as myLog FROM ...
 
 The code here is available on GitHub ((need link.))
 
-## Create the Debug Environment
+## Debugging Using the Drill Source Code
 
 While Drill's UDF mechanism is optimized for execution speed, it is, shall we say, sub-optimal for development speed. Frankly, a drawback of Drill's interface is that UDFs are very hard to unit test. (We all unit test our code before bolting it onto Drill, don't we? Good, I thought so.)
 
@@ -25,6 +25,10 @@ The [documentation](http://drill.apache.org/docs/developing-a-simple-function/) 
 Drill provides no API in the normal sense. Instead, Drill provides all sources (it is open source.) Drill assumes that each developer (of a UDF, or storage plugin, etc.) will use the sources needed for that project.
 
 Drill also provides [[testing tools|Cluster Fixture Framework]] that we will want to use. But, because of the way has been set up to work with Maven, those tools are available only if your code lives within Drill's `java-exec` package. (Yes, Drill could use some work to improve it's API. Volunteers?)
+
+So, the easiest path when learning UDFs, or working on complex cases, is to debug the UDF in the context of a full Drill build.
+
+One key benefit of working with the Drill project: we can traverse to the source for the classes, interfaces and enums mentioned in these notes.
 
 ### Define the UDF Within Drill's Source Tree
 
