@@ -28,21 +28,7 @@ To avoid excessive duplication, this page assumes you are familiar with the exis
 * [[Working with VARCHAR Data in UDFs]]
 * [[Debugging UDFs]]
 * [[View the Generated Code for a UDF]]
+* [[Function Matching Rules for UDFs]]
 * [[UDF Troubleshooting]]
 * [[Aggregate UDFs]]
 * [[Packaging and Deploying UDFs]]
-
-
-### Holders
-
-Next we note that the arguments are something called a `Float8Holder` rather than a Java `double`. The reason for this is three-fold (which we will explore deeper later):
-
-* The holder structure is convenient for code generation.
-* The holders can store not just the `value` but also whether the value is null.
-* Some types (such as `VARCHAR`) require more than just a simple value.
-
-Different holder types exist for each Drill data type and cardinality (nullable, non-nullable or repeated.) Here is the (abbreviate) definition of the `Float8Holder`:
-
-
-
-So, this looks pretty simple: we get our input value from `x.value` and we put our return value into `out.value`. Not quite as easy as using Java semantics, but not hard.
