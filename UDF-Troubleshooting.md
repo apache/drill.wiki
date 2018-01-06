@@ -128,7 +128,7 @@ Drill logging is not readily available when running unit tests from the IDE. How
 
 The above sets the root log level to `INFO` for the duration of the one test. You can also request logging of a specific subsystem or change the log level. 
 
-## Static fields (Constants) Not Supported
+## Static Fields (Constants) Not Supported
 
 The the following compiles, but does not work:
 
@@ -139,82 +139,11 @@ public class Log2Function implements DrillSimpleFunc {
 
 This classic good programming: declare a constant to hold your special numbers. The above works just fine if you test the function outside of Drill. But, when run within Drill, the `LOG_2` constant is not set; it defaults to 0, causing the function to return the wrong results.
 
-Alternatives:
-
-* Place constants in a separate non-function class.
-* Put the values in-line in your code.
-* Use temporary variables in place of constants:
-
-```
-public class Log2Function implements DrillSimpleFunc {
-  @Workspace private double LOG_2;
-
-  public void setup() {
-    LOG_2 = Math.log(2.0D);
-  }
-```
+See the [[Structure of a UDF]] section for alternatives.
 
 ## No Same-Package References
 
-You might decide that implementing code in a Drill function is too much of a hassle. Why not simply do the "real work" in a separate class?
-
-```
-public class FunctionImpl {
-  private static final double LOG_2 = Math.log(2.0D);
-  
-  public static final double log2(double x) {
-    return Math.log(x) / LOG_2;
-  }
-}
-```
-
-Then, the Drill function class need only be a thin wrapper:
-
-```
-@FunctionTemplate(
-    name = "log2w",
-    scope = FunctionScope.SIMPLE,
-    nulls = NullHandling.NULL_IF_NULL)
-
-public class Log2Wrapper implements DrillSimpleFunc {
-
-  @Param public Float8Holder x;
-  @Output public Float8Holder out;
-
-  @Override
-  public void setup() { }
-
-  @Override
-  public void eval() {
-    out.value = FunctionImpl.log2(x.value);
-  }
-}
-```
-
-The problem is that Drill does not execute your code. Instead, Drill rewrites your source code. In so doing, Drill moves your code from the package that it was in into Drill's own package for generated code:
-
-```
-package org.apache.drill.exec.test.generated;
-
-...
-
-public class ProjectorGen0 {
-
-    ...
-
-    public void doSetup(FragmentContext context, RecordBatch incoming, RecordBatch outgoing)
-        throws SchemaChangeException
-    {
-        ...
-                 
-Log2Wrapper_eval: {
-    out.value = FunctionImpl.log2(x.value);
-}
- 
-       ...
-```
-
-There is our source code, plunked down inside Drill's generated code. Our reference to `FunctionImpl`, which was originally in the same class as our code, is not available in Drill's package. The result is a runtime failure:
+You might want your UDF to use other classes within the same Java package. However, as explained in [[Structure of a UDF]], this will not work and will fail with a runtime failure:
 
 ```
 01:17:39.680 [25b0bf82-1dfc-1c92-8460-3bcb6db74f7c:frag:0:0] ERROR o.a.d.e.r.AbstractSingleRecordBatch - Failure during query
@@ -225,34 +154,8 @@ Caused by: org.apache.drill.exec.exception.ClassTransformationException: java.ut
 
 Along with several hundred lines of error messages, including multiple copies of the generated code.
 
+See [[Structure of a UDF]] for how to use fully-qualified references instead.
+
 ## No Imports
 
-We might think the workaround is to put our implementations and wrappers in separate packages:
-
-```
-package org.apache.drill.exec.expr.udfExample;
-...
-public class Log2Wrapper implements DrillSimpleFunc {
-```
-
-With the implementation one level down:
-
-```
-package org.apache.drill.exec.expr.udfExample.impl;
-
-public class FunctionImpl {
-...
-```
-
-We would hope that Drill would copy the imports. But, we'd be wrong; Drill won't do so and the same error as the above will appear.
-
-The only solution is to always use fully qualified class names for all classes except for those in the Java JDK or Drill:
-
-```
-  @Override
-  public void eval() {
-    out.value = org.apache.drill.exec.expr.udfExample.FunctionImpl.log2(x.value);
-  }
-```
-
-Presumably, all this extra work for the developer pays off in slightly faster runtime because, again presumably, Drill can generate better code than Java can (a highly dubious proposition, but there we have it.)
+Similarly, it is common Java practice to import other code if it resides in a package other than the one that holds our code. But, if we do that in a UDF, Drill will fail with an error similar to the one above (since Drill won't copy imports into the generated code.) Again, the workaround is to use fully-qualified references.
