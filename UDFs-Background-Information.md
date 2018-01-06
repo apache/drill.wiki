@@ -28,87 +28,16 @@ To avoid excessive duplication, this page assumes you are familiar with the exis
 
 At first glance, Drill UDFs appear to have an odd structure. After all, Java supports functions and that is all a UDF is, really. But, it seems that Drill UDFs evolved from [Hive UDFs](https://blog.matthewrathbone.com/2013/08/10/guide-to-writing-hive-udfs.html), then the design was adjusted to fit the code generation model used within Drill's own operators. The result is a complex interface unique to Drill.
 
-A drawback of Drill's interface is that UDFs are very hard to unit test. (We all unit test our code before bolting it onto Drill, don't we? Good, I thought so.)
 
-## Debugging a UDF
+### Argument and Return Semantics
 
-The [documentation](http://drill.apache.org/docs/developing-a-simple-function/) explains how to create a project external to Drill to hold your UDF. This is certainly the form you want to use once your code works. But, to debug your UDF, and to look at the source code referenced here, we have to use an alternative structure temporarily.
+The above may seem a bit odd: why are we declaring fields in the class to pass in values to a function? Two reasons.
 
-Drill provides no API in the normal sense. Instead, Drill provides all sources (it is open source.) Drill assumes that each developer (of a UDF, or storage plugin, etc.) will use the sources needed for that project.
+First, the above structure is overkill for a true function such as this one, but is necessary when we look at aggregate functions.
 
-Drill also provides [[testing tools|Cluster Fixture Framework]] that we will want to use. But, because of the way has been set up to work with Maven, those tools are available only if your code lives within Drill's `java-exec` package. (Yes, Drill could use some work to improve it's API. Volunteers?)
+Second, Drill generates Java code to call each function. Presumably this structure is simpler than a true function call because of the way that Drill optimizes function calls. (More on this topic later also.)
 
-So, for our function, we will create the following new Java package within `java-exec`: `org.apache.drill.contrib.udfExample`. Here is how:
-
-* Download and build Drill as explained in the [documentation](http://drill.apache.org/docs/compiling-drill-from-source/).
-* Using your favorite Git tool, create a new branch from `master` called `udf-example`.
-* Use `mvn clean install` to build Drill from sources.
-* Load Drill into your favorite IDE (IntelliJ or Eclipse.)
-* Within `drill-java-exec`, under `src/main/java`, create the `org.apache.drill.contrib.udfExample` package.
-* Within `drill-java-exec`, under `src/test/java`, also create the `org.apache.drill.contrib.udfExample` package.
-
-Why have we done this? So we can now follow good Test-driven-development (TDD) practice and start with a test. Let's deviate from TDD a bit and create a test that passes using the [[test framework|Cluster Fixture Framework]].
-
-In Eclipse:
-
-* Select the test package we just created.
-* Choose New &rarr; JUnit Test Case.
-* Name: `ExampleUdfTest`.
-* Superclass: `org.apache.drill.test.ClusterTest`.
-* Click Finish.
-
-You now have a blank test case. We need to do two things to get started.
-
-First, we must put the Apache copyright at the top of the file. Just pick any other Java file in Drill and copy the copyright notice. (If you forget to do that, Drill's build will fail when next you build from Maven.)
-
-Then, we need a magic bit of code that will start an embedded Drillbit for us. (Later we may want to set config options as shown in `org.apache.drill.test.ExampleTest`, but for now we'll use the defaults:
-
-```
-public class ExampleUdfTest extends ClusterTest {
-  
-  @ClassRule
-  public static final BaseDirTestWatcher dirTestWatcher = new BaseDirTestWatcher();
-
-  @BeforeClass
-  public static void setup() throws Exception {
-    startCluster(ClusterFixture.builder(dirTestWatcher));
-  }
-}
-```
-
-(The need for the `dirTestWatcher` may be removed in an upcoming commit; you can use the one in a super class.)
-
-Next, let's create a demo test:
-
-```
-  @Test
-  public void demoTest() {
-    String sql = "SELECT * FROM `cp`.`employee.json` LIMIT 3";
-    client.queryBuilder().sql(sql).printCsv();
-  }
-```
-
-Run this test as a JUnit test and verify that it does, in fact, print three lines of output. If so, you have verified that that you have a working Drill environment. Also, we now have a handy fixture to use to exercise our UDF as we build it.
-
-### Testing the Declaration
-
-Debugging UDFs can often be a black box. Sometimes things work and sometimes they don't It can be hard to know where to look for the problem. One way to reduce the frustration is to test early and often. It both verifies our code and builds our confidence that we are, in fact, on the right path.
-
-Here we will test the annotation just created. This lets us look at the function the way Drill does.
-
-```
-  @Test
-  public void testAnnotation() {
-    Class<? extends DrillSimpleFunc> fnClass = SinFunction.class;
-    FunctionTemplate fnDefn = fnClass.getAnnotation(FunctionTemplate.class);
-    assertNotNull(fnDefn);
-    assertEquals("sin", fnDefn.name());
-    assertEquals(FunctionScope.SIMPLE, fnDefn.scope());
-    assertEquals(NullHandling.NULL_IF_NULL, fnDefn.nulls());
-  }
-```
-
-The code grabs the class we just created, fetches the annotation, and verifies the three values we set. You can use a variation on this theme to use your debugger (or print statements) to look at the annotation fields.
+For now, let's just remember to use the argument structure.
 
 ## Parameter and Return Value Types
 
@@ -128,17 +57,6 @@ Systems such as [Javascript](http://www.oracle.com/technetwork/articles/java/jf1
 
 Drill uses introspection, but with hints based on a set of Drill-defined annotations. 
 
-
-
-### Argument and Return Semantics
-
-The above may seem a bit odd: why are we declaring fields in the class to pass in values to a function? Two reasons.
-
-First, the above structure is overkill for a true function such as this one, but is necessary when we look at aggregate functions.
-
-Second, Drill generates Java code to call each function. Presumably this structure is simpler than a true function call because of the way that Drill optimizes function calls. (More on this topic later also.)
-
-For now, let's just remember to use the argument structure.
 
 
 
@@ -188,69 +106,6 @@ Because we are writing a simple function (one value in, one value out), we can i
 
 We cheated: we just let Java do the real work.
 
-### Test the Function
-
-Next we go back to our test class and add a test for the function itself, calling it as Drill does (again, this is not really what Drill does, but hold onto that thought):
-
-```
-  @Test
-  public void testFn() {
-    SinFunction sinFn = new SinFunction();
-    sinFn.setup();
-    sinFn.x = new Float8Holder();
-    sinFn.out = new Float8Holder();
-
-    sinFn.x.value = Math.PI/2;
-    sinFn.eval();
-    assertEquals(1.0D, sinFn.out.value, 0.001D);
-  }
-```
-
-### Simplified Testing
-
-The above is perfectly fine, but tedious. What if we want to test ten different values? To make life easier, we can add test-only methods:
-
-```
-import com.google.common.annotations.VisibleForTesting;
-...
-  @VisibleForTesting
-  public static SinFunction instance() {
-    SinFunction fn = new SinFunction();
-    fn.x = new Float8Holder();
-    fn.out = new Float8Holder();
-    fn.setup();
-    return fn;
-  }
-  
-  @VisibleForTesting
-  public double call(double x) {
-    this.x.value = x;
-    eval();
-    return out.value;
-  }
-```
-
-Our test now becomes much simpler:
-
-```
-  @Test
-  public void testFn() {
-    SinFunction sinFn = SinFunction.instance();
-
-    assertEquals(0D, sinFn.call(0), 0.001D);
-    assertEquals(1.0D, sinFn.call(Math.PI/2), 0.001D);
-    assertEquals(0, sinFn.call(Math.PI), 0.001D);
-    assertEquals(-1.0D, sinFn.call(3 * Math.PI/2), 0.001D);
-  }
-```
-
-Much better: we can now easily test all interesting cases.
-
-(If you are following along, you should now experience the beauty of this form of testing: we are always just seconds away from running our next test.)
-
-## Testing With Drill
-
-The next step is to test the function with Drill itself. Because our code is within Drill, and we are using a test framework that starts the server, we need only add a test:
 
 ## Troubleshooting Notes
 
