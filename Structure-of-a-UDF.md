@@ -112,6 +112,8 @@ The `@Param` argument declares the parameters in the order they are passed to a 
 
 The arguments in the example are declared as `public`, but those in the [Drill example](http://drill.apache.org/docs/developing-a-simple-function/) default to protected. Which is right? As it turns out, either is fine: Drill never actually uses your compiled code. We have marked them public so we can more easily [[create unit tests|Debugging UDFs]].
 
+Although the [documentation](http://drill.apache.org/docs/tutorial-develop-a-simple-function/) suggests you can add a `constant` field to the `@Param` annotation, a quick search of the code suggests that Drill does not actually use the `constant` field so we will not discuss it further.
+
 ## Holders
 
 The fields must be one of Drill's "holder" types. Drill will work backward from the type of holder to the data type (and cardinality) of the input and output. For example, the use of `Float8Holder` above tells Drill that our function accepts a non-nullable `FLOAT8` argument, and returns the same type. Holders are explained in depth in [[Data Types and Holders for UDFs]].
@@ -163,6 +165,10 @@ public class FunctionImpl {
 But, *constants do not work with UDFs*. You won't get an error, but your constant will never be initialized, resulting in mysterious errors.
 
 While the `@Param` and `@Output` field must be declared as holders, the `@Workspace` fields can be of any (supported) type. (But, as shown above, must be instance fields, not `static`.)
+
+## @Inject Annotation
+
+When working with `VARCHAR` or `VARBINARY` data you must negotiate with Drill a place to store the data using the `@Inject` annotation. We'll discuss this annotation in the [[Working with VARCHAR Data in UDFs]] section.
 
 ## The Setup Method
 
