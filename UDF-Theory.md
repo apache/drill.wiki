@@ -193,7 +193,7 @@ We currently have this:
     dHolder.value = bigIntBigIntAdd(bHolder.value, cHolder.value);
 ```
 
-We need a way to extract the source code from the `eval()` method. Drill uses a third-party package for that. Now we have the parameters, the return value, and the body of the `eval()` method. We just need to plug them into our generated code:
+We need a way to extract the source code from the `eval()` method. Drill uses a third-party package for that. Now we have the parameters, the return value, and the body of the `eval()` method. We just need to plug them into our generated code in place of the `bigIntBigIntAdd()` function:
 
 ```
     { // Inlined BigIntBigIntAdd
