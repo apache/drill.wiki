@@ -48,9 +48,9 @@ The following is a table of the holder classes for each Drill type.
 | MONEY | N/A | N/A | (4) |
 | **DATE** | Date | long | (5, 9) |
 | **TIME** | Time | int | (5, 9) |
-| **INTERVAL** | Interval | ?? | |
-| **INTERVALDAY** | IntervalDay | ?? | |
-| **INTERVALYEAR** | IntervalYear | ?? | |
+| **INTERVAL** | Interval | int | (9) |
+| **INTERVALDAY** | IntervalDay | (various) | (9) |
+| **INTERVALYEAR** | IntervalYear | (various) |(9) |
 | TIMETZ | N/A | N/A | (4) |
 | TIMESTAMPTZ | N/A | N/A | (4) |
 | TIMESTAMP | N/A | N/A | (4) |
@@ -119,7 +119,6 @@ Although technically incorrect, you can use the following code to convert a Dril
       org.joda.time.DateTime time = new org.joda.time.DateTime(get(index), org.joda.time.DateTimeZone.UTC);
       return time.withZoneRetainFields(org.joda.time.DateTimeZone.getDefault());
     }
-
 ```
 
 (The above is adapted from the `getObject()` method in the `TimeVector` class.)
@@ -232,4 +231,3 @@ Convert these to a `Period` type as follows:
 ```
 
 (The above is adapted from the `getObject()` method in the `IntervalVector` class.)
-
