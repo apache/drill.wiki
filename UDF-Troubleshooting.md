@@ -58,7 +58,7 @@ Drill has a very clever mechanism to register functions that builds up a list of
         .configProperty("drill.classpath.scanning.cache.enabled", false);
     startCluster(builder);
   }
-``
+```
 
 ## Add Source to Class Path
 
@@ -89,7 +89,7 @@ Drill will fail to read your function and will report the following error in the
 
 ```
 org.apache.drill.exec.expr.udfExample.Log2Function
-00:27:16.706 [main] WARN  org.reflections.Reflections - could not scan file /Users/paulrogers/git/drill/exec/java-exec/target/classes/org/apache/drill/exec/expr/udfExample/Log2Function.class with scanner AnnotationScanner
+00:27:16.706 [main] WARN  org.reflections.Reflections - could not scan file /Users/paul/git/drill/exec/java-exec/target/classes/org/apache/drill/exec/expr/udfExample/Log2Function.class with scanner AnnotationScanner
 org.reflections.ReflectionsException: could not create class file from Log2Function.class
 	at org.reflections.scanners.AbstractScanner.scan(AbstractScanner.java:30) ~[reflections-0.9.8.jar:na]
 	at org.reflections.Reflections.scan(Reflections.java:217) [reflections-0.9.8.jar:na]
