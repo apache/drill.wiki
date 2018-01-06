@@ -26,49 +26,51 @@ The following is a table of the holder classes for each Drill type.
 
 * In Drill terminology, "Required" means non-nullable, "Optional" means nullable. (Note that there are no holders for array types. UDFs cannot access array fields.)
 * The type names are those used internally in the code in the `MinorType` enum which is accessible from the `TYPE` constant in each holder.
+* The name of required holders is `<i>TypeName</i>Holder`. Example: `BigIntHolder`.
+* The name of the optional holders is `Nullable<i>TypeName</i>Holder`. Example: `NullableBigIntHolder`.
 * Type names in bold are those most commonly used in UDFs.
 * The Java type listed is that of the `value` member in the holder (where applicable.)
 
-| Type | Required Holder | Optional Holder | Java Type | Notes |
-| ---- | --------------- | --------------- | --------- | ----- |
-| MAP | N/A | N/A | N/A | (1) |
-| TINYINT | TinyIntHolder | NullableTinyIntHolder | byte | (2) |
-| SMALLINT | SmallIntHolder | NullableSmallIntHolder | short | (2) |
-| **INT** | IntHolder | NullableIntHolder | int | |
-| **BIGINT** | BigIntHolder | NullableBigIntHolder | long | |
-| **FLOAT4** | Float4Holder | NullableFloat4Holder | float | |
-| **FLOAT8** | Float8Holder | NullableFloat8Holder | double | |
-| DECIMAL9 | Decimal9Holder | NullableDecial9Holder | ?? | (3) |
-| DECIMAL18 | Decimal18Holder | NullableDecial18Holder | ?? | (3) |
-| DECIMAL28SPARSE | Decimal28SparseHolder | NullableDecial28SparseHolder | ?? | (3) |
-| DECIMAL38SPARSE | Decimal38SparseHolder | NullableDecial38SparseHolder | ?? | (3) |
-| DECIMAL28DENSE | Decimal28DenseHolder | NullableDecial28DenseHolder | ?? | (4) |
-| DECIMAL38DENSE | Decimal38DenseHolder | NullableDecial38DenseHolder | ?? | (4) |
-| MONEY | N/A | N/A | N/A | (4) |
-| **DATE** | DateHolder | NullableDateHolder | ?? | (5) |
-| **TIME** | TimeHolder | NullableTimeHolder | ?? | (5) |
-| **INTERVAL** | IntervalHolder | NullableIntervalHolder | ?? | |
-| **INTERVALDAY** | IntervalDayHolder | NullableIntervalDayHolder | ?? | |
-| **INTERVALYEAR** | IntervalYearHolder | NullableIntervalYearHolder | ?? | |
-| TIMETZ | N/A | N/A | N/A | (4) |
-| TIMESTAMPTZ | N/A | N/A | N/A | (4) |
-| TIMESTAMP | N/A | N/A | N/A | (4) |
-| **VARCHAR** | VarCharHolder | NullableVarCharHolder | N/A | (6) |
-| VAR16CHAR | Var16CharHolder | NullableVar16CharHolder | N/A | (6) |
-| **VARBINARY** | VarBinaryHolder | NullableBinaryHolder | N/A | (6) |
-| BIT | N/A | N/A | N/A | (4) |
-| FIXEDCHAR | N/A | N/A | N/A | (4) |
-| FIXED16CHAR | N/A | N/A | N/A | (4) |
-| FIXEDBINARY | N/A | N/A | N/A | (4) |
-| UINT1 | UInt1Holder | NullableUInt1Holder | ?? | (7) |
-| UINT2 | UInt2Holder | NullableUInt2Holder | ?? | (7) |
-| UINT4 | UInt4Holder | NullableUInt4Holder | ?? | (7) |
-| UINT8 | UInt8Holder | NullableUInt8Holder | ?? | (4) |
-| NULL | N/A | N/A | N/A | (4) |
-| LATE | N/A | N/A | N/A | (4) |
-| LIST | N/A | N/A | N/A | (4) |
-| UNION | N/A | N/A | N/A | (4) |
-| GENERIC_OBJECT | ?? | ?? | ?? | (8) |
+| Type | Holder Name | Java Type | Notes |
+| ---- | ----------- | --------- | ----- |
+| TINYINT | TinyInt | byte | (2) |
+| SMALLINT | SmallInt | short | (2) |
+| **INT** | Int | int | |
+| **BIGINT** | BigInt | long | |
+| **FLOAT4** | Float4 | float | |
+| **FLOAT8** | Float8 | double | |
+| DECIMAL9 | Decimal9 | ?? | (3) |
+| DECIMAL18 | Decimal18 | ?? | (3) |
+| DECIMAL28SPARSE | Decimal28Sparse | ?? | (3) |
+| DECIMAL38SPARSE | Decimal38Sparse | ?? | (3) |
+| DECIMAL28DENSE | Decimal28Dense | ?? | (4) |
+| DECIMAL38DENSE | Decimal38Dense | ?? | (4) |
+| MONEY | N/A | N/A | (4) |
+| **DATE** | Date | ?? | (5) |
+| **TIME** | Time | ?? | (5) |
+| **INTERVAL** | Interval | ?? | |
+| **INTERVALDAY** | IntervalDay | ?? | |
+| **INTERVALYEAR** | IntervalYear | ?? | |
+| TIMETZ | N/A | N/A | (4) |
+| TIMESTAMPTZ | N/A | N/A | (4) |
+| TIMESTAMP | N/A | N/A | (4) |
+| **VARCHAR** | VarChar | N/A | (6) |
+| VAR16CHAR | Var16Char | N/A | (6) |
+| **VARBINARY** | VarBinary | N/A | (6) |
+| BIT | N/A | N/A | (4) |
+| FIXEDCHAR | N/A | N/A | (4) |
+| FIXED16CHAR | N/A | N/A | (4) |
+| FIXEDBINARY | N/A | N/A | (4) |
+| UINT1 | UInt1 | ?? | (7) |
+| UINT2 | UInt2 | ?? | (7) |
+| UINT4 | UInt4 | ?? | (7) |
+| UINT8 | UInt8 | ?? | (4) |
+| NULL | N/A | N/A | (4) |
+| LATE | N/A | N/A | (4) |
+| LIST | N/A | N/A | (4) |
+| UNION | N/A | N/A | (4) |
+| MAP | N/A | N/A | (1) |
+| GENERIC_OBJECT | ?? | ?? | (8) |
 
 Notes:
 
