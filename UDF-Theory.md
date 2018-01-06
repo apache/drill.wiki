@@ -1,8 +1,10 @@
-Drill is designed for blinding speed. The original architects chose very sophisticated and complex mechanisms that, they believed, would provide every extra ounce of performance. UDFs are no exception.
+Drill is designed for blinding speed. The original architects chose very sophisticated and complex mechanisms that, they believed, would provide every extra ounce of performance. UDFs, because they use the same function framework as built-in functions, are no exception.
+
+Here we examine how Drill generates code. This is important because, as we'll see, Drill uses the *source code* our our UDF to generate code; Drill does not actually call our compiled Java class.
 
 ## Code Generation
 
-It well known in the database community that optimal performance is attained when generating the code needed to run a query. Some tools generate the entire query. (Hive is one.) Others generate significant parts of the code for each relational operator (several commercial engines do this.)
+It well known in the database community that optimal query performance is attained when generating the code needed to run a query. Some tools generate the entire query. (Hive is one.) Others generate significant parts of the code for each relational operator (several commercial engines do this.)
 
 Drill follows this pattern and divides query execution into two parts:
 
@@ -17,16 +19,16 @@ SELECT a, b + c AS d FROM `foo.json`
 
 Drill will create a scan operator to fetch the data, a project operator to perform the calculation, and a screen operator to send the results to the client. (There may be others, such as exchanges, but we'll skip over those here.) In fact, you can easily see the structure in the query profile portion of the Drill web console.
 
-The scan operator is generally interpreted (it uses only boilerplate code.) But, the Drill must compute `b + c`, which is just one of millions of possible expressions. Interpretation is too slow. So, Drill generates Java code to perform the computation. Specifically, Drill generates the code in the project operator. (That is, we *project* a new column `d` to hold the value of `b + c`.)
+The scan operator is generally interpreted (it uses only boilerplate code without any generated code.) In the above query, Drill must compute `b + c`, which is just one of millions of possible expressions. Interpretation is too slow. So, Drill generates Java code to perform the computation. Specifically, Drill generates the code in the project operator. (That is, we *project* a new column `d` to hold the value of `b + c`.)
 
 ## The Generated Code
 
-Let's now focus in on the `b + c AS d` expression. Suppose we were to write code to do this work. What would we have to do? Let's start by remembering that Drill stores values as columns in a structure called a [value vector](http://drill.apache.org/docs/value-vectors/). If we simplify quite a bit, value vectors permit two operations:
+Let's now focus in on the `b + c AS d` expression. Suppose we were to write code by hand to do this work. What would we have to do? Let's start by remembering that Drill stores values as columns in a structure called a [value vector](http://drill.apache.org/docs/value-vectors/). If we simplify quite a bit, value vectors permit two operations:
 
 * Read values from an existing vector.
 * Write value to a new vector.
 
-In our project code, we must read values from the existing `b` and `c` vectors, then write their sum to the `d` vector which the project operator creates. Vectors are indexed by the row index within a batch. So, we might think we can simply write:
+In our project operator code, we must read values from the existing `b` and `c` vectors, then write their sum to the `d` vector which the project operator has created for us. Vectors are indexed by the row index within a batch. So, we might think we can simply write:
 
 ```
 d.set(rowIndex, b.get(rowIndex) + c.get(rowIndex))
@@ -45,7 +47,7 @@ Let's tackle these one-by-one.
 
 Drill is a schema-free query engine, which means that each data file may have a different schema. In our query, one file might have columns `a` and `b`, but not `c` (perhaps `c` was added later, so older files don't contain it.) However, internally, Drill is strongly typed: Drill imposes a strict schema on data once it is in value vectors. Since Drill cannot predict the future, it does not know if new columns will appear (in, say, a JSON file, or in later files in the same scan.) So, Drill tends to prefer to use nullable types for most values. (In Drill's internal terminology, a nullable type is called the "`OPTIONAL` data mode".)
 
-This means we must add logic to our simple example to handle nulls. A very common rule is: "if any input value is null, then the output is also null." This makes sense for addition: `10 + NULL = NULL`. So, we have to add the required null handling:
+This means we must add logic to our simple example to handle nulls. A very common rule is: "if any input value is null, then the output is also null." This makes sense for addition: `10 + NULL = NULL`. So, let's add the required null handling:
 
 ```
 if (b.isNull(rowIndex) || c.isNull(rowIndex)) {
@@ -85,7 +87,7 @@ public final class NullableBigIntHolder implements ValueHolder{
     public long value;
 ```
 
-Given this, we can now write a simplified version of the code we must generate:
+So, we don't just get a Java `long` when we ask for the value of the `b` and `c` vectors, we get a holder. Then we retieve the actual `long` value from the `value` field. Simple enough. Given this, we can now write a simplified version of the code we must generate:
 
 ```
 NullableBitIntVector bVector = ...;
@@ -159,9 +161,7 @@ public void eval(int rowIndex) {
 
 ## Interlude: Examining the Generated Code
 
-Drill provides a number of ways for you to capture and examine the generated code so you can compare the actual code to our simplified version. The easiest is simply to turn on `DEBUG` level logging. The code will be written to the Drill log file. For the project operator, look for `class ProjectorGen`.
-
-As discussed in the [[Debugging UDFs]] section, you can also write the code to a file, or even generate the code in a way that you can step through it for debugging.
+By now you might want to see the actual generated code to compare it with our simplified version. Drill provides a number of ways for you to capture and examine the generated code. The easiest is simply to turn on `DEBUG` level logging as explained in [[View the Generated Code for a UDF]]. The code will be written to the Drill log file. For the project operator, look for `class ProjectorGen`. For your convenience, the code for our test case is presented on that page as well.
 
 ## Inlining Functions
 
@@ -173,11 +173,11 @@ public long BigIntBigIntAdd(long x, long y) {
 }
 ```
 
-The Drill architects were concerned about the cost of an additional Java function call in the per-row execution path. (This concern is likely ill-founded; modern JVM's are quite good at simple method calls and inlining. But, the point is, the architects believed they could generate code faster than what the JVM could produce.)
+The Drill architects were concerned about the cost of an additional Java function call in the per-row execution path. (This concern is likely ill-founded; modern JVM's are quite good at simple method calls and inlining. But, the point is, the architects believed they could generate code which is faster than what the JVM could produce.)
 
-To avoid the cost of the function call, we have to inline the function. But, how can we do that without writing our own version of the JVM optimizer? The answer turned out to be: by writing our own version of the JVM optimizer, but one that works at a level above byte codes.
+To avoid the cost of the function call, we have to inline the function. But, how can we do that? The answer turned out to be: by writing our own version of the JVM optimizer, but one that works at a level above byte codes.
 
-First, to avoid the need to parse the function signiture, we need a way to identify the input parameters and the output return value. Drill turns the function into a class, represents the arguments and return values as fields, and uses annotations to identify the purpose of each:
+First, to avoid the need to parse the function signiture, we need a way to identify the input parameters and the output return value. Here is where Drill defiled a DSL based on selected bits of Java. Drill represents the function as a Java class, represents the arguments and return values as fields, and uses annotations to identify the purpose of each:
 
 ```
   public static class BigIntBigIntAdd implements DrillSimpleFunc {
