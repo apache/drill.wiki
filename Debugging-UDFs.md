@@ -8,7 +8,11 @@ Drill provides functions to compute natural (`log`) and decimal (`log10`) logari
 SELECT log(x) / log(2) as myLog FROM ...
 ```
 
-But, we are lazy and want to create a `log2` function to do the job.
+But, we are lazy and want to create a `log2` function to do the job:
+
+```
+SELECT log2(x) as myLog FROM ...
+```
 
 The code here is available on GitHub ((need link.))
 
