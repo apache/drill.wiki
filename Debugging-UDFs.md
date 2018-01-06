@@ -66,7 +66,7 @@ First, we must put the Apache copyright at the top of the file. Just pick any ot
 
 Then, we need a magic bit of code that will start an embedded Drillbit for us.
 
-### Configuring the Cluster Test
+### Configure the Cluster Test
 
 Drill has a very clever mechanism to register functions that builds up a list of functions at build time. Unfortunately, that step is done only by Maven, nor your IDE. So, for your function to be seen by Drill, you must disable class path caching in your tests using the config setting shown in the test:
 
@@ -101,7 +101,7 @@ Next, let's create a demo test:
 
 Run this test as a JUnit test and verify that it does, in fact, print three lines of output. If so, you have verified that that you have a working Drill environment. Also, we now have a handy fixture to use to exercise our UDF as we build it.
 
-## UDF Declaration
+## Write the UDF
 
 Let's follow the [[UDF Semantics]] material to define our UDF. We'll do it two ways: first in the "traditional" format, then again using the suggested framework ((Need link.))
 
@@ -142,7 +142,7 @@ public class Log2Function implements DrillSimpleFunc {
 }
 ```
 
-## Testing the Declaration
+## Test the Declaration
 
 Debugging UDFs can often be a black box. Sometimes things work and sometimes they don't. It can be hard to know where to look for the problem. One way to reduce the frustration is to test early and often. It both verifies our code and builds our confidence that we are, in fact, on the right path.
 
@@ -213,7 +213,7 @@ Much better: we can now easily test all interesting cases.
 
 (If you are following along, you should now experience the beauty of this form of testing: we are always just seconds away from running our next test, and we can easily step through the code.)
 
-## Integration Testing With Drill
+## Test Integration with Drill
 
 The next step is to test the function with Drill itself. Because our code is within Drill, and we are using a test framework that starts the server, we need only add a test:
 
@@ -259,7 +259,7 @@ If so, then Hawt Dog!, it worked!
 
 Basically the same process is used to test a UDF that follows the [[simplified framework|Simplified UDF Framework]]. See that section for how the framework simplifies testing of the function itself.
 
-## Result Validation
+## Validate Results
 
 The integration test shown above was not much of a test; it just dumped the query results to the console. In general, we want to verify the results. There are many ways to do so. If we are debugging within Drill itself, we can use a handy mechanism called the `RowSet` as shown in the `ExampleTest` in the Drill source code:
 
@@ -282,5 +282,7 @@ The integration test shown above was not much of a test; it just dumped the quer
 ```
 
 The above runs the query as before, but this time captures the output as a `RowSet`. (A `RowSet` is just a convenient wrapper around Drill's internal value vectors.) Next we define the schema we expect. Since we didn't give the column an alias, Drill named it for us: `EXPR$0`. Then comes the fancy bit: we create a second row set that identifies the results we expect. Finally, we compare the two and release their memory.
+
+## Conclusion
 
 The above is clearly much more tedious than the pure-JUnit tests we can write using the simplified framework. Reserve the above just to verify that your UDF works with Drill.
