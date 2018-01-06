@@ -97,7 +97,7 @@ The date holder provides a `long` value which provides the number of millisecond
 
 When sending a date to the client, the time zone is assumed to be the server's time zone, but is sent as UTC, causing the client to receive a date that is incorrect by the skew between the server time zone and UTC. Your UDF can't fix this, but knowing of this flaw can save you hours of debugging.
 
-Although technically incorrect, you can use the following code to convert a Drill date value from a `long` to a Joda `DateTime` object:
+Although Drill's logic is technically incorrect, you can use the following code to convert a Drill date value from a `long` to a Joda `DateTime` object:
 
 ```
     public static DateTime longDateToDateTime(long value) {
@@ -112,7 +112,7 @@ Although technically incorrect, you can use the following code to convert a Dril
 
 The time holder provides the time as a `int` `value` field with the time expressed as the number of milliseconds since midnight. Again, Drill times are not associated with a time zone.
 
-Although technically incorrect, you can use the following code to convert a Drill date value from a `long` to a Joda `DateTime` object:
+Although Drill's logic is technically incorrect, you can use the following code to convert a Drill date value from a `long` to a Joda `DateTime` object:
 
 ```
     public static DateTime intTimeToDateTime(long value) {
