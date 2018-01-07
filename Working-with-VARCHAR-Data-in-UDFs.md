@@ -85,6 +85,8 @@ public class CountLettersFunctions {
 }
 ```
 
+The code above AND's (&& operator) the return value of `getByte()` with `0xFF`. Why? `getByte()` returns a signed 1-byte value. For values with the high-bit set, the value is sign-extended to the `int` field, causing negative numbers. The AND ensures that the returned values are in the range 0-255.
+
 Note that we are using a handy trick: defining more than one function in a single Java file. Drill uses this technique frequently.
 
 Let's try some examples. Let's create `letterInput.json`:
@@ -400,6 +402,10 @@ public static DrillBuf varCharOutput(String result,
 
 As above, but handles nullable VarChars. If the input Java `String` is `null`, sets the output holder to null, else works the same as the non-null version.
 
+### Caveats
+
+Use of the above functions is not free; they will prevent Drill from doing "scalar replacement" to eliminate the input or output VarCharHolder, causing a slight performance hit. (The same is true of the Drill-provided functions.) Still, the gain in developer convenience may be worth the runtime performance cost in some cases.
+
 ### Example
 
 Here is the example `extractLetters` function rewritten to use the non-nullable convenience functions:
@@ -411,11 +417,7 @@ Here is the example `extractLetters` function rewritten to use the non-nullable 
       // Convert the input to a string.
 
       String value = org.apache.drill.exec.expr.contrib.udfExample.UdfUtils.varCharInput(input);
-
-      // Build up the output string.
-
       ...
-
       // Convert to the output buffer.
 
       outputBuf = org.apache.drill.exec.expr.contrib.udfExample.UdfUtils.varCharOutput(
@@ -433,5 +435,12 @@ Everything shown above for `VARCHAR` works for `VARBINARY` as well. In fact, if 
     int len = input.end - input.start;
     byte buf[] = new byte[len];
     input.buffer.getBytes(input.start, buf);
-    String value = new String(buf);
+    String value = new String(buf, com.google.common.base.Charsets.UTF_8);
+```
+
+### Convenience Functions
+
+The `UdfUtils` class also provides convenience functions for the case that a `VARBINARY` holds a string:
+
+```
 ```
