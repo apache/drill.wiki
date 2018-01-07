@@ -227,6 +227,12 @@ The injected buffer is initialized with a capacity of 256 bytes. If we need more
 
 The buffer is reallocated to the new size. (Actually, it is allocated to the new size, rounded up to the next power of 2.) The return value is a *new* buffer that we use to replace the old one. Because of the way Drill works, both our old and new buffers are allocated until the query exits.
 
+If we are curious about the buffer size, we can call:
+
+```
+  public int capacity();
+```
+
 The buffer is injected once, then reused for each function call. The buffer is a wrapper around direct memory. Our code must allocate the required memory (as shown below.) But, since the buffer is reused, once our function runs for a while, we may be able to reuse the previous buffer, if it is long enough.
 
 But, because we reuse the same buffer, and Drill will not release buffers until the query exits, we can end up wasting quite a bit of space if we constantly grow our buffer from 256 to 512, 1024 bytes and so on. There is nothing we can do to fix this; we can just be aware of the issue.
@@ -307,6 +313,33 @@ Next, we reallocate our working buffer to hold our data. The buffer is reused, s
 
 Note that `reallocIfNeeded()` returns a new buffer if reallocation occurs. If we forget to assign it back to our `outputBuf`, we'll continue working the the *old* buffer, and we may cause the query to fail with an `IndexOutOfBounds` exception.
 
+As it turns out, Drill's generated code is designed to handle the case in which we replace the buffer. Here is an abstract of the generated code:
+
+```
+11:     public class ProjectorGen0 {
+12:     
+            // The injected buffer
+13:         DrillBuf work0;
+...
+37:                         final NullableVarCharHolder output = new NullableVarCharHolder();
+38:                         NullableVarCharHolder input = out4;
+                            // Give the buffer to our function
+39:                         DrillBuf outputBuf = work0;
+40:                          
+        // The inlined body of our function
+41:     CountLettersFunctions$ExtractLettersFunction_eval: {
+42:         String value = org.apache.drill.exec.expr.fn.impl.StringFunctionHelpers.getStringFromVarCharHolder(input);
+...
+            // We replace the buffer
+56:         outputBuf = outputBuf.reallocIfNeeded(outBytes.length);
+...
+61:     }
+62:
+                            // Drill copies our newly-created buffer
+                            // into its own holding variable.      
+63:                         work0 = outputBuf;
+```
+
 With the buffer allocated, we can copy our UTF-8 bytes into the buffer:
 
 ```
@@ -321,8 +354,18 @@ Finally, we tell the output `VarCharHolder` where to find its buffer, and where 
       output.end = outBytes.length;
 ```
 
-Note that, in the generated code, the assignment to `output.buffer` is done for us. But, in the interpreted environment, it is not done. So, to be robust, we set the `output.buffer` field ourselves.
+Note the use of `outBytes.length` above. We want to set the length to the actual byte count. As it turns out, `ByteBuf` can also tell us its length via the `capacity()` method, but this will tell us the buffer length which is likely to be greater than the number of bytes.
 
-### Example Runs
+### Example Run
 
 Let's try the function on the same input data as before:
+
+```
+SELECT word, extractLetters(word) FROM `cp`.`letterInput.json`
+aA 12 zZ!,aAzZ
+Αθήνα?,Αθήνα
+-Mосква-,Mосква
+海.,海
+```
+
+Looks like everything works.
