@@ -2,7 +2,9 @@
 
 Drill uses holder objects to pass values around the generated code, and to pass data into our out of functions (both Drill built-in functions and UDFs.) The holders require that Java create a new instance for each holder for each data row. While Java is very efficient in this operation, the original Drill designers thought they could do even better by rewriting byte codes to replace the holders with simple Java variables (so-called "scalar replacement".)
 
-Since Java 8, the Java JIT compiler performs scalar replacement quite effectively. However, Drill was designed for (and still requires) Java 7, and so Drill implements its own, ad-hoc version of scalar replacement. The mechanism takes the compiled generated code as input, then rewrites the Java byte codes to replace the holder objects with simple Java primitives. Here is a highly simplified example. Suppose we start with the example we used earlier:
+Since Java 8, the Java JIT compiler performs scalar replacement quite effectively. However, Drill was designed for (and still requires) Java 7, and so Drill implements its own, ad-hoc version of scalar replacement. The mechanism takes the compiled generated code as input, then rewrites the Java byte codes to replace the holder objects with simple Java primitives. Here is a highly simplified example.
+
+Suppose we start with the example we used earlier. Earlier, we used a useful fiction: that the generated code gets and sets holders. In reality, although such methods exist in Drill, the generated code does not use them. Also, Drill nullable vectors default to NULL, so we need set a value only if it is not NULL. Let's rewrite the example to be closer to the real generated code:
 
 ```
 public void eval(int rowIndex) {
@@ -14,9 +16,13 @@ public void eval(int rowIndex) {
   bVector.getAccessor().get(rowIndex, bHolder);
   cVector.getAccessor().get(rowIndex, cHolder);
 
+  bHolder.isSet = bVector.getAccessor().isSet(rowIndex);
+  cHolder.isSet = cVector.getAccessor().isSet(rowIndex);
   if (bHolder.isSet == 0 || cHolder.isSet == 0) {
     dHolder.isSet = 0;
   else {
+    bHolder.value = bVector.getAccessor().get(rowIndex);
+    cHolder.value = cVector.getAccessor().get(rowIndex);
     BigIntHolder in1 = bHolder;
     BigIntHolder in2 = cHolder;
     BigIntHolder out = dHolder;
@@ -25,8 +31,8 @@ public void eval(int rowIndex) {
     }
     dHolder.isSet = 1;
     dHolder.value = out.value;
+    dVector.getMutator().set(rowIndex, dHolder.value);
   }
-  dVector.getMutator().set(rowIndex, dHolder);
 }
 ```
 
@@ -47,6 +53,8 @@ public void eval(int rowIndex) {
   if (bHolder_isSet == 0 || cHolder_isSet == 0) {
     dHolder_isSet = 0;
   else {
+    bHolder_value = bVector.getAccessor().get(rowIndex);
+    cHolder_value = cVector.getAccessor().get(rowIndex);
     int in1_value = bHolder_value;
     int in2_value = cHolder_value;
     int out_value;
@@ -64,4 +72,4 @@ Note that you can never see the above code: no source code exists; the work was 
 
 The above example shows why we have the two rules for holders (don't call methods, don't pass them to other functions). Doing so will prevent Drill from performing scalar replacement. (The mechanism will detect these references and will skip the replacement if they are found.)
 
-This raises an interesting question. In preparing the above example, we replaced holder-oriented calls to the vector accessor and mutator with scalar-oriented calls. Does Drill actually do this internally? Since the resulting code is not readily available, we cannot easily check.
+The code shown above has quite a bit of redundancy: variables copied from one set of variables to another. The Java JIT optimizer will detect and remove this redundancy.
