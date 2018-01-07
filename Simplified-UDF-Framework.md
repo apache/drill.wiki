@@ -27,6 +27,8 @@ public class FunctionImpl {
 }
 ```
 
+Here we put the implementation in the same package as the UDF, which is handy. But, if the implementation already exists, or we want to reuse the code elsewhere, we are free to use any package since Drill won't look for our code; only Java will.
+
 ## Test the Implementation
 
 We can now create a plain-old JUnit test (outside of Drill):
@@ -44,40 +46,10 @@ The beauty of this method is that, if our function is complex, we can work out t
 
 ## Create the UDF Wrapper
 
-We now create a UDF as before, but now we just wrap the above implementation:
+We now create a UDF as before, but now we just wrap the above implementation. We can create this in its own class. Or, we can use a very handy trick used by Drill itself: define the class as a nested class inside our implementation class, as shown here:
 
 ```
-@FunctionTemplate(
-    name = "log2",
-    scope = FunctionScope.SIMPLE,
-    nulls = NullHandling.NULL_IF_NULL)
-public class Log2Wrapper implements DrillSimpleFunc {
-
-  @Param public Float8Holder x;
-  @Output public Float8Holder out;
-
-  @Override
-  public void setup() { }
-
-  @Override
-  public void eval() {
-    out.value = org.apache.drill.exec.expr.contrib.udfExample.FunctionImpl.log2(x.value);
-  }
-}
-```
-
-Note the fully-qualified reference to the implementation class, even though it is in the same package as the UDF. (The need for this syntax was discussed ((need link)).)
-
-## Integration Test with Drill
-
-We can now run the same integration test as [[before|Debugging UDFs]], this time using our wrapper function. The result should be the same.
-
-## All-in-One
-
-The discussion above used two separate classes in two separate Java files for clarity. Since Drill works perfectly fine with nested (`static`) classes, we can put all our code into a single class:
-
-```
-public class Log2Wrapper {
+public class FunctionImpl {
   private static final double LOG_2 = Math.log(2.0D);
 
   public static final double log2(double x) {
@@ -85,11 +57,13 @@ public class Log2Wrapper {
   }
 
   @FunctionTemplate(
-      name = "log2w",
+      name = "log2",
       scope = FunctionScope.SIMPLE,
       nulls = NullHandling.NULL_IF_NULL)
 
-  public static class Log2Fn implements DrillSimpleFunc {
+  // FLOAT8-REQUIRED log2(FLOAT8-REQUIRED)
+
+  public static class Log2Wrapper implements DrillSimpleFunc {
 
     @Param public Float8Holder x;
     @Output public Float8Holder out;
@@ -99,13 +73,19 @@ public class Log2Wrapper {
 
     @Override
     public void eval() {
-      out.value = org.apache.drill.exec.expr.contrib.udfExample.Log2Wrapper.log2(x.value);
+      out.value = org.apache.drill.exec.expr.contrib.udfExample.FunctionImpl.log2(x.value);
     }
   }
 }
 ```
 
-Note the absolute reference to the `log2` function, even though Java would be perfectly happy with just a simple reference.
+Note the fully-qualified reference to the implementation function, even though it is in the same class as the UDF. (The need for this syntax was discussed ((need link)).)
+
+Note also the comment to summarize the function name and types. This is a quick way to gather the information for human readers and is presented using the notation that Drill uses internally.
+
+## Integration Test with Drill
+
+We can now run the same integration test as [[before|Debugging UDFs]], this time using our wrapper function. The result should be the same.
 
 ## Summary
 
