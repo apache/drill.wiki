@@ -22,7 +22,6 @@ To avoid excessive duplication, this page assumes you are familiar with the exis
 
 * [[UDF Theory]]
 * [[Structure of a UDF]]
-* [[UDF Semantics]]
 * [[Simplified UDF Framework]]
 * [[Data Types and Holders for UDFs]]
 * [[Working with VARCHAR Data in UDFs]]
