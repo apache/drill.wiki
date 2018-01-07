@@ -110,6 +110,8 @@ else {
 dVector.set(rowIndex, dHolder);
 ```
 
+(While methods exist in Drill to get/set vector values using holders, they are not used in the generated code for reasons explained in the [[Understanding UDF Holder Scalar Replacement]] section.)
+
 ## Filling in the Details
 
 The above is beginning to look like the actual generated code. We just need to understand a few more details of how Drill works.
