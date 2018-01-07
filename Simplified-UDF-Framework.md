@@ -105,7 +105,7 @@ public class Log2Wrapper {
 }
 ```
 
-Note the absolute reference to the `log2` function, even though Java will be perfectly happy without just a simple reference.
+Note the absolute reference to the `log2` function, even though Java would be perfectly happy with just a simple reference.
 
 ## Summary
 
