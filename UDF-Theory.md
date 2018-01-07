@@ -217,6 +217,20 @@ The above is nearly a complete picture, but one loose end remains: how did Drill
 
 The key thing to note is that the method name is `add`. As we'll discuss elsewhere ((need link)), Drill uses type matching to figure out which `add` to use: the one that takes two `BIGINT` holders. Similarly, we'll discuss the other annotation properties later as well.
 
+## Plan-Time Evaluation
+
+Suppose you write a query that involves only constants using a UDF (such as this one we'll use as an example later):
+
+```
+SELECT log2(4) FROM (VALUES (1))
+```
+
+Drill will generate code for your function as we've discussed. But, in addition, the planner will also evaluate your function, presumably to determine if it can be replaced with a constant. In this case, the planner will call your actual Java code; not the runtime code generated from your template.
+
+The interpreted environment has slightly different semantics that we'll see later when we [[discuss `VARCHAR` arguments|Working with VARCHAR Data in UDFs]].
+
+(The interpreted environment may provide an opportunity to debug your code by stepping through it; something that you cannot do with runtime code generation.) 
+
 ## Conclusion
 
 Voila! There we have it: the full structure needed to get values from vectors, inline the target function, and write the result to the output vector. It should now be clear why we say that Drill UDFs are not Java, but instead is a Java-based DSL.
