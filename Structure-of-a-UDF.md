@@ -28,6 +28,8 @@ import org.apache.drill.exec.expr.annotations.FunctionTemplate.NullHandling;
 public static class Log2Function implements DrillSimpleFunc {
 ```
 
+Note that the name of the annotation, `@FunctionTemplate`, reminds us that this is a *template* for generating the function code, it is not the *function* itself. That is, the Java class we create uses a simplified DSL that Drill translates into generated Java code.
+
 ### Function Name
 
 The implementation class name must follow Java naming conventions and cannot be the same as an existing class. So, we can't name our class "log2" (as classes must start with an upper-case letter). Instead, the name of the class is independent of the function name. We set the function name using the `name` argument of the `FunctionTemplate` annotation.
