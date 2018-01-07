@@ -370,6 +370,59 @@ aA 12 zZ!,aAzZ
 
 Looks like everything works.
 
+## Convenience Functions
+
+The above description does things using just Drill-provided methods and Java. The GitHub repo for this article ((need link)) contains a `UdfUtils` class that handles some of the routine work.
+
+```
+public static String varCharInput(VarCharHolder input);
+```
+
+Converts a non-nullable VarChar to a Java String. Same as `StringFunctionHelpers.getStringFromVarCharHolder()`.
+
+```
+public static String varCharInput(NullableVarCharHolder input);
+```
+
+Converts a nullable VarChar to a Java String. Same as `StringFunctionHelpers.getStringFromVarCharHolder()`, except that if the input VarChar is `NULL`, the returned Java `String` is `null`.
+
+```
+public static DrillBuf varCharOutput(String result,
+       DrillBuf outputBuf, VarCharHolder output);
+```
+
+Does the work of converting a Java `String` to a non-nullable VarChar. Resizes the output buffer if needed. Assign the return value to your output buffer.
+
+```
+public static DrillBuf varCharOutput(String result,
+       DrillBuf outputBuf, NullableVarCharHolder output);
+```
+
+As above, but handles nullable VarChars. If the input Java `String` is `null`, sets the output holder to null, else works the same as the non-null version.
+
+### Example
+
+Here is the example `extractLetters` function rewritten to use the non-nullable convenience functions:
+
+```
+    @Override
+    public void eval() {
+
+      // Convert the input to a string.
+
+      String value = org.apache.drill.exec.expr.contrib.udfExample.UdfUtils.varCharInput(input);
+
+      // Build up the output string.
+
+      ...
+
+      // Convert to the output buffer.
+
+      outputBuf = org.apache.drill.exec.expr.contrib.udfExample.UdfUtils.varCharOutput(
+                      result, outputBuf, output);
+    }
+```
+
 ## VARBINARY Type
 
 Everything shown above for `VARCHAR` works for `VARBINARY` as well. In fact, if we know that the `VARBINARY` holds a UTF-8-encoded text field (as can be the case for HBase), we can even convert the binary data to a Java `String`. The only difference is that Java provides no helper function, so we have to do the work ourselves:
