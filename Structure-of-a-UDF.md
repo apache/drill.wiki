@@ -133,12 +133,15 @@ Thus, the identify of our example `log2` function is: `log2(FLOAT8)`.
 We could also define other versions, using the same name, if we wanted:
 
 ```
-log2(INT)
-log2(BIGINT)
-log2(DECIMAL9)
+log2(INT-REQUIRED)
+log2(INT-OPTIONAL)
+log2(BIGINT-REQUIRED)
+log2(DECIMAL9-REQUIRED)
 ```
 
 Drill does a search ((need link)) to find the best match. If no exact match is found, Drill will attempt to convert parameters from their actual types to the type needed by the method. For example, if we call our `log2()` function on an `INT` column, Drill will convert the `INT` value to a `FLOAT8`. Providing multiple versions (in this case, one that takes an `INT` argument) can potentially save the (negligible) cost of the conversion. Of course, in some cases (such as the `DECIMAL9` version) we may not want Drill to convert a decimal to a float. Good testing will help you determine when you need to provide multiple versions of your function.
+
+Drill also considers cardinality (AKA "mode") as part of the argument type. So, above we versions for `log2` for both nullable and non-nullable `INT`. Generally, if you let Drill handle nulls, you only need create the required versions.
 
 ## Declaring "Workspace" Fields
 
