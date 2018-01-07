@@ -159,3 +159,17 @@ See [[Structure of a UDF]] for how to use fully-qualified references instead.
 ## No Imports
 
 Similarly, it is common Java practice to import other code if it resides in a package other than the one that holds our code. But, if we do that in a UDF, Drill will fail with an error similar to the one above (since Drill won't copy imports into the generated code.) Again, the workaround is to use fully-qualified references.
+
+## Duplicate Function Name
+
+If you accidentally duplicate an existing function, Drill will fail to start. Look for the following error in the log:
+
+```
+Found duplicated function in null: repeat(VARCHAR-REQUIRED,INT-REQUIRED)
+```
+
+Where `repeat` is the name of the duplicated function the the part in parens are the arguments.
+
+## Forgot to Resize an Output VarChar Buffer
+
+If your code returns a `VARCHAR` or `VARBINARY`, and you return values larger than 256 bytes, you must remember to resize the buffer. Otherwise, your query will fail with an `IndexOutOfBounds` exception.
