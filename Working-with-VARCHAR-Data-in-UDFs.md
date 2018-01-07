@@ -117,9 +117,9 @@ SELECT countLettersAscii('海') FROM (VALUES (1))
 2
 ```
 
-But there is only one character? What is happening is that the UTF-8 encoding of some of the characters is multi-byte and is overlapping with the A-Z range in our function. (Another error might be that a character is not counted if it falls out size the A-Z range.)
+But there is only one character? What is happening is that the UTF-8 encoding of some of the characters is multi-byte and is overlapping ASCII letter range which is all our function can handle. (Another error might be that a character is not counted if it falls outside the ASCII letter range.)
 
-Clearly, in this case, we have to become UTF-8 experts, or resort to converting UTF-8 to a `String`. Lets do that next.
+Clearly, in this case, we have to become UTF-8 experts. Or, we can pay the cost to convert UTF-8 to a Java `String`. Lets do that next.
 
 ## Unicode Version
 
@@ -174,7 +174,13 @@ We've also seen how to work with the `DrillBuf` provided in the `VarCharHolder` 
 
 ## Returning a VARCHAR
 
-Returning a `VARCHAR` is a bit more complex.
+Returning a `VARCHAR` is a bit more complex. When working with parameters, Drill has already allocated the space for the incoming values, we simply work with that existing buffer. But for the output, we must create a buffer. For obscure reasons, Drill insists we put the return value in direct memory.
+
+We don't write the value directly to the output vector; instead we write it to a temporary buffer which is copied to the output. (Because of this copy, it is not clear that there is much benefit creating a direct memory buffer. Either we should write to the output vector, or use a heap buffer for a temporary value. Sigh... We just have to work with the code the way it exists, not the way we'd like it to be.)
+
+### The @Inject Annotation
+
+Drill uses the 
 
 We will need the following `ByteBuf` methods:
 
