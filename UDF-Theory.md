@@ -196,17 +196,23 @@ We currently have this:
 We need a way to extract the source code from the `eval()` method. Drill uses a third-party package for that. Now we have the parameters, the return value, and the body of the `eval()` method. We just need to plug them into our generated code in place of the `bigIntBigIntAdd()` function:
 
 ```
+    BigIntHolder in1 = bHolder;
+    BigIntHolder in2 = cHolder;
+    BigIntHolder out = dHolder;
     { // Inlined BigIntBigIntAdd
-      in1 = bHolder;
-      in2 = cHolder;
-      out = dHolder;
       out.value = (long) (in1.value + in2.value);
     }
 ```
 
+(Since we are interested only in the concepts, the above glosses over the fact that the `in1` and `bHolder` objects have different cardinality.)
+
 ## Declaring Functions
 
-The above is nearly a complete picture, but one loose end remains: how did Drill know to use the `BigIntBigIntAdd` class for our expression? The name provides a hint, but surely that is too subtle for Drill? Indeed, Drill uses another annotation for the class itself, let's show that:
+The above is nearly a complete picture, but one loose end remains: how did Drill know to use the `BigIntBigIntAdd` class for our expression? The name provides a hint, but surely that is too subtle for Drill?
+
+Also, how did Drill know to handle nulls itself, passing only non-null values to the `eval()` method?
+
+Indeed, Drill uses another annotation for the class itself, let's show that:
 
 ```
   @FunctionTemplate(name = "add",
@@ -216,6 +222,17 @@ The above is nearly a complete picture, but one loose end remains: how did Drill
 ```
 
 The key thing to note is that the method name is `add`. As we'll discuss elsewhere ((need link)), Drill uses type matching to figure out which `add` to use: the one that takes two `BIGINT` holders. Similarly, we'll discuss the other annotation properties later as well.
+
+## Scalar Replacement
+
+The alert reader who is experienced in Java will have wondered about the use of the holder objects. Isn't it inefficient to create a holder for each parameter and output value for each function for each row? Indeed it is. To address this issue, Drill implements a very sophisticated scalar replacement mechanism. This mechanism takes the compiled generated code as input, then rewrites the Java byte codes to replace the holder objects with simple Java primitives. The details are explained in [[Understanding UDF Holder Scalar Replacement]].
+
+For our purposes here, to ensure that scalar replacement works as designed, follow these two simple rules:
+
+* Do not call methods on the holder objects.
+* Do not pass holder objects to other methods.
+
+That is, all references to holders must be in your UDF (only) and must only reference holder member variables.
 
 ## Plan-Time Evaluation
 
