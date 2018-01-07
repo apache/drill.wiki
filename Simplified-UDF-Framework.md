@@ -72,6 +72,41 @@ Note the fully-qualified reference to the implementation class, even though it i
 
 We can now run the same integration test as [[before|Debugging UDFs]], this time using our wrapper function. The result should be the same.
 
+## All-in-One
+
+The discussion above used two separate classes in two separate Java files for clarity. Since Drill works perfectly fine with nested (`static`) classes, we can put all our code into a single class:
+
+```
+public class Log2Wrapper {
+  private static final double LOG_2 = Math.log(2.0D);
+
+  public static final double log2(double x) {
+    return Math.log(x) / LOG_2;
+  }
+
+  @FunctionTemplate(
+      name = "log2w",
+      scope = FunctionScope.SIMPLE,
+      nulls = NullHandling.NULL_IF_NULL)
+
+  public static class Log2Fn implements DrillSimpleFunc {
+
+    @Param public Float8Holder x;
+    @Output public Float8Holder out;
+
+    @Override
+    public void setup() { }
+
+    @Override
+    public void eval() {
+      out.value = org.apache.drill.exec.expr.contrib.udfExample.Log2Wrapper.log2(x.value);
+    }
+  }
+}
+```
+
+Note the absolute reference to the `log2` function, even though Java will be perfectly happy without just a simple reference.
+
 ## Summary
 
 Even if you believe that Drill can improve performance by avoiding the per-row function call needed for this framework, using this framework in the early days of development can save you time and effort. Once everything works, try moving your implementation from the plain-Java class to the UDF, carefully following the functionality restrictions we've discussed. If you run into issues, just revert to the two-class version and call it a day.
