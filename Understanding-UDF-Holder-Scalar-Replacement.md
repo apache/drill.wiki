@@ -1,8 +1,10 @@
-## Scalar Replacement
+## Why Scalar Replacement?
 
 Drill uses holder objects to pass values around the generated code, and to pass data into our out of functions (both Drill built-in functions and UDFs.) The holders require that Java create a new instance for each holder for each data row. While Java is very efficient in this operation, the original Drill designers thought they could do even better by rewriting byte codes to replace the holders with simple Java variables (so-called "scalar replacement".)
 
 Since Java 8, the Java JIT compiler performs scalar replacement quite effectively. However, Drill was designed for (and still requires) Java 7, and so Drill implements its own, ad-hoc version of scalar replacement. The mechanism takes the compiled generated code as input, then rewrites the Java byte codes to replace the holder objects with simple Java primitives. Here is a highly simplified example.
+
+## Example - Before Scalar Replacement
 
 Suppose we start with the example we used earlier. Earlier, we used a useful fiction: that the generated code gets and sets holders. In reality, although such methods exist in Drill, the generated code does not use them. Also, Drill nullable vectors default to NULL, so we need set a value only if it is not NULL. Let's rewrite the example to be closer to the real generated code:
 
@@ -36,7 +38,9 @@ public void eval(int rowIndex) {
 }
 ```
 
-Drill will rewrite the byte codes to be the equivalent of the following:
+## Example - After Scalar Replacement
+
+Drill will rewrite the byte codes to be the similar to the following:
 
 ```
 public void eval(int rowIndex) {
@@ -67,6 +71,8 @@ public void eval(int rowIndex) {
   }
 }
 ```
+
+## Lessons for UDF Writers
 
 Note that you can never see the above code: no source code exists; the work was done at the byte-code level. This also partly explains why you can't step through your UDF code in the debugger: the code that Drill executes is two steps removed from the code that you wrote.
 
