@@ -144,6 +144,7 @@ Here is the Unicode version (in the same Java file) in which we let Java convert
       byte buf[] = new byte[len];
       input.buffer.getBytes(input.start, buf);
       String value = new String(buf);
+      output.value = 0;
       for (int i = 0; i < value.length(); i++) {
         if (Character.isAlphabetic(value.charAt(i))) {
           output.value++;
