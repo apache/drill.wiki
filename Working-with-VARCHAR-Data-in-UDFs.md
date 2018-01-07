@@ -252,7 +252,7 @@ We will need the following `ByteBuf` methods:
 
 The `ByteBuf` return values are an artifact of the fact that `DrillBuf` extends Netty's `ByteBuf` class. Normally we don't use these values.
 
-## Example That Returns a VARCHAR
+## Example that Returns a VARCHAR
 
 Let's put all this together to write a function that returns the set of letter-like characters rather than just counting them.
 
@@ -369,3 +369,16 @@ aA 12 zZ!,aAzZ
 ```
 
 Looks like everything works.
+
+## VARBINARY Type
+
+Everything shown above for `VARCHAR` works for `VARBINARY` as well. In fact, if we know that the `VARBINARY` holds a UTF-8-encoded text field (as can be the case for HBase), we can even convert the binary data to a Java `String`. The only difference is that Java provides no helper function, so we have to do the work ourselves:
+
+```
+  @Param VarBinaryHolder input;
+...
+    int len = input.end - input.start;
+    byte buf[] = new byte[len];
+    input.buffer.getBytes(input.start, buf);
+    String value = new String(buf);
+```
