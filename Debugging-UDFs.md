@@ -287,6 +287,56 @@ The integration test shown above was not much of a test; it just dumped the quer
 
 The above runs the query as before, but this time captures the output as a `RowSet`. (A `RowSet` is just a convenient wrapper around Drill's internal value vectors.) Next we define the schema we expect. Since we didn't give the column an alias, Drill named it for us: `EXPR$0`. Then comes the fancy bit: we create a second row set that identifies the results we expect. Finally, we compare the two and release their memory.
 
+## Debugging the Old-School Way: With Print Statements
+
+If you run Drill using the test framework described above, then a quick-and-dirty method to debug your method is to insert print statements:
+
+```
+  @Param IntHolder input;
+...
+  System.out.print("Input: ");
+  System.out.println(input.value);
+```
+
+## Debugging in a Server: Logging
+
+You can also use Drill's logging mechanism. However, you can't just use the technique you'll see in Drill's own code:
+
+```
+public class Log2Function implements DrillSimpleFunc {
+  // DO NOT do this!
+  static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(DrillSimpleFunc.class);
+
+...
+  @Override
+  public void eval() {
+    logger.debug("log2( {} )", x.value);
+    out.value = Math.log(x.value) / LOG_2;
+  }
+
+```
+
+We can't include static members, remember? Instead, we can use the technique described in [[Simplified UDF Framework]] to split our class into two:
+
+```
+package org.apache.drill.exec.expr.contrib.udfExample;
+...
+public class Log2Impl {
+  public static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(Log2Impl.class);
+...
+  public class Log2Function implements DrillSimpleFunc {
+...
+    @Override
+    public void eval() {
+      org.apache.drill.exec.expr.contrib.udfExample.Log2Impl.logger.debug("log2( {} )", x.value);
+      out.value = Math.log(x.value) / LOG_2;
+    }
+```
+
+Note that we must make the logger public (so it can be called from the Drill-generated code), and we reference it with a fully-qualified name.
+
+Drill uses the [Logback Classic](https://logback.qos.ch) logger. Refer to its web site for more information. (Or just scan the Drill source for examples.)
+
 ## Conclusion
 
 The above is clearly much more tedious than the pure-JUnit tests we can write using the simplified framework. Reserve the above just to verify that your UDF works with Drill.
