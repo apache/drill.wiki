@@ -229,7 +229,11 @@ Drill will generate code for your function as we've discussed. But, in addition,
 
 The interpreted environment has slightly different semantics that we'll see later when we [[discuss `VARCHAR` arguments|Working with VARCHAR Data in UDFs]].
 
-(The interpreted environment may provide an opportunity to debug your code by stepping through it; something that you cannot do with runtime code generation.) 
+(The interpreted environment may provide an opportunity to debug your code by stepping through it; something that you cannot do with runtime code generation.)
+
+## Special Handling of Constant Expressions
+
+Drill will detect (via the mechanism just described) expressions which consume only constants and are, therefore, themselves only constants. If Drill detects that your function is used in a constant expression (such as the one shown above), Drill will generate the code for your function in the setup portion of the generated function rather than the eval portion. The semantics of the two are the same. This is just something to keep in mind if you examine the generated code.
 
 ## Conclusion
 
