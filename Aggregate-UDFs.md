@@ -51,7 +51,7 @@ As we can see from the above, Drill requires that we provide four methods:
 
 ## Working Variables
 
-In simple UDFs, we use the `@Workspace` annotation for fields that are neither parameters or output. Drill allows variables of any time in simple functions. But (for reasons explained below), workspace variables in aggregate functions *must* be holders. For an average, we need a count and a sum:
+In simple UDFs, we use the `@Workspace` annotation for fields that are neither parameters or output. Drill allows variables of any type in simple functions. But (for reasons explained below), workspace variables in aggregate functions *must* be holders. For an average, we need a count and a sum:
 
 ```
     @Workspace Float8Holder sum;
