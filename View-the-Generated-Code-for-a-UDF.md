@@ -275,3 +275,141 @@ Aggregate UDFs are used in the aggregate operator: `StreamingAggregate` or `Hash
 ```
 
 The generated class also handles key comparisons but the above omits that code for brevity.
+
+## Hash Aggregate Example
+
+The [[]] section discusses a weighted average example and discussed how the Hash Aggregate maintains multiple aggregations in parallel by keeping intermediate values in value vectors. Below is the code generated for that example that shows that mechanism in action:
+
+```
+2:      package org.apache.drill.exec.test.generated;
+...
+14:     public class HashAggregatorGen0 {
+...
+43:         private final class BatchHolder {
+44: 
+                // Holder and vector for our sum workspace    
+45:             Float8Holder work0;
+46:             Float8Vector vv1;
+                // Holder and vector for our totalWeights workspace
+47:             Float8Holder work4;
+48:             Float8Vector vv5;
+49:             NullableFloat8Vector vv8;
+50:             NullableBigIntVector vv12;
+51:             Float8Vector vv18;
+52:     
+53:             public void outputRecordValues(int htRowIdx, int outRowIdx)
+54:                 throws SchemaChangeException
+55:             {
+56:                 {
+57:                     Float8Holder out17;
+58:                     {
+                            // Copy our workspace values out of vectors
+59:                         final Float8Holder output = new Float8Holder();
+60:                         work0 .value = vv1 .getAccessor().get((htRowIdx));
+61:                         Float8Holder sum = work0;
+62:                         work4 .value = vv5 .getAccessor().get((htRowIdx));
+63:                         Float8Holder totalWeights = work4;
+64:      
+        // Inlined aggregate output() method                    
+65:     WeightedAverageImpl$WeightedAvgFunc_output: {
+66:         if (totalWeights.value == 0) {
+67:             output.value = 0;
+68:         } else
+69:         {
+70:             output.value = sum.value / totalWeights.value;
+71:         }
+72:     }
+73:      
+                            // Write workspace values back into vectors
+74:                         work0 = sum;
+75:                         vv1 .getMutator().set((htRowIdx), work0 .value);
+76:                         work4 = totalWeights;
+77:                         vv5 .getMutator().set((htRowIdx), work4 .value);
+78:                         out17 = output;
+79:                     }
+80:                     vv18 .getMutator().setSafe((outRowIdx), out17 .value);
+81:                 }
+82:             }
+83:     
+84:             public void setupInterior(RecordBatch incoming, RecordBatch outgoing, VectorContainer aggrValuesContainer)
+85:                 throws SchemaChangeException
+86:             {
+...
+                        // Loop over the set of internal groups that correspond to
+                        // hash bins. Create an aggregate (that is, workspace vector)
+                        // for each group.
+105:                    work0 = new Float8Holder();
+106:                    work4 = new Float8Holder();
+107:                    for (int drill_internal_i = 0; (drill_internal_i<vectorSize); drill_internal_i += 1) {
+108:                        {
+109:                            /** start SETUP for function wtAvg **/ 
+110:                            {
+111:                                work0 .value = vv1 .getAccessor().get(drill_internal_i);
+112:                                Float8Holder sum = work0;
+113:                                work4 .value = vv5 .getAccessor().get(drill_internal_i);
+114:                                Float8Holder totalWeights = work4;
+115:                                 {}
+116:                                work0 = sum;
+117:                                vv1 .getMutator().set(drill_internal_i, work0 .value);
+118:                                work4 = totalWeights;
+119:                                vv5 .getMutator().set(drill_internal_i, work4 .value);
+120:                            }
+121:                            /** end SETUP for function wtAvg **/ 
+122:                        }
+123:                    }
+...
+151:            }
+152:    
+153:            public void updateAggrValuesInternal(int incomingRowIdx, int htRowIdx)
+154:                throws SchemaChangeException
+155:            {
+156:                {
+                        // Read the nullable (JSON) values into holders in
+                        // preparation for invoking the aggregate add() method
+157:                    NullableFloat8Holder out11 = new NullableFloat8Holder();
+158:                    {
+159:                        out11 .isSet = vv8 .getAccessor().isSet((incomingRowIdx));
+160:                        if (out11 .isSet == 1) {
+161:                            out11 .value = vv8 .getAccessor().get((incomingRowIdx));
+162:                        }
+163:                    }
+164:                    NullableBigIntHolder out15 = new NullableBigIntHolder();
+165:                    {
+166:                        out15 .isSet = vv12 .getAccessor().isSet((incomingRowIdx));
+167:                        if (out15 .isSet == 1) {
+168:                            out15 .value = vv12 .getAccessor().get((incomingRowIdx));
+169:                        }
+170:                    }
+171:                    //---- start of eval portion of castFLOAT8 function. ----//
+172:                    NullableFloat8Holder out16 = new NullableFloat8Holder();
+173:                    {
+174:                        if (out15 .isSet == 0) {
+175:                            out16 .isSet = 0;
+176:                        } else {
+177:                            final NullableFloat8Holder out = new NullableFloat8Holder();
+178:                            NullableBigIntHolder in = out15;
+179:        
+...
+                        // Get the intermediate values out of vectors
+192:                    work0 .value = vv1 .getAccessor().get((htRowIdx));
+193:                    Float8Holder sum = work0;
+194:                    work4 .value = vv5 .getAccessor().get((htRowIdx));
+195:                    Float8Holder totalWeights = work4;
+196:                     
+        // Inlined copy of the aggregates add() method                    
+197:    WeightedAverageImpl$WeightedAvgFunc_add: {
+198:        if (input.isSet == 1 && weight.isSet == 1) {
+199:            totalWeights.value += weight.value;
+200:            sum.value += input.value * weight.value;
+201:        }
+202:    }
+203:  
+                        // Write intermediate values back out to vectors   
+204:                    work0 = sum;
+205:                    vv1 .getMutator().set((htRowIdx), work0 .value);
+206:                    work4 = totalWeights;
+207:                    vv5 .getMutator().set((htRowIdx), work4 .value);
+208:                }
+209:            }
+...
+```
