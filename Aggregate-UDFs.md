@@ -51,7 +51,7 @@ As we can see from the above, Drill requires that we provide four methods:
 
 ## Working Variables
 
-In simple UDFs, we use the `@Workspace` annotation for fields that are neither parameters or output. Drill allows variables of any time in simple functions. But (for reasons known only to Drill), workspace variables in aggregate functions *must* be holders. For an average, we need a count and a sum:
+In simple UDFs, we use the `@Workspace` annotation for fields that are neither parameters or output. Drill allows variables of any time in simple functions. But (for reasons explained below), workspace variables in aggregate functions *must* be holders. For an average, we need a count and a sum:
 
 ```
     @Workspace Float8Holder sum;
@@ -208,3 +208,12 @@ As before, the cost of this approach is one extra Java method call per row. But,
 
 Also, the only unit testing we need to do with all of Drill is to ensure the wrapper works; we've already tested the actual algorithm.
 
+## How Drill Manages Groups
+
+Drill provides two kinds of aggregates: streaming and hash. In a streaming aggregate, Drill receives data sorted by the group key, and so Drill works on the record for the first group, then the records for the second group, and so on. In a hash aggregate, by contrast, rows arrive in random order and Drill builds all the groups in parallel.
+
+What this means for your code is that, even if a single fragment is running, Drill may create multiple "instances" of your aggregate function. For the hash aggregate, Drill will immediate create 64K instances of your aggregate, regardless of the actual number of groups in your data. Since Drill inlines the code, how does Drill create these instances?
+
+The answer is that Drill creates internal value vectors to hold your intermediate results. This is why your workspace variables must be holders: for each row Drill copies the intermediate values out of a vector into your workspace variables, calls the `add()` method, then copies the workspace variables back into the corresponding vector.
+
+Drill added spilling to the hash aggregate in Drill 1.12. The implication is that your temporary values may be written to disk, then read back. This, in turn, places a constraint on what you can do with an `ObjectHolder`. ((TODO: Write up how Drill serializes Java objects, and what the UDF writer must do.)) ((TODO: Discuss how to force spilling to allow testing.))
