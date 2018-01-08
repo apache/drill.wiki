@@ -107,6 +107,8 @@ Some things to note:
 
 ## Framework for Simplified Testing
 
+((Caveat: don't try this at home until we sort out whether Drill can spill object vectors...))
+
 We discussed earlier the value of strong unit testing. Clearly, we can't test the above aggregate function without running queries, and we certainly can't step through the code. The example was chosen for its simplicity. But, testing and debugging becomes increasingly important as your functions grow more complex (and, the complex functions are the most valuable.)
 
 An alternative is to leverage two ideas:
