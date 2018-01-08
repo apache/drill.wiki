@@ -27,6 +27,7 @@ To avoid excessive duplication, this page assumes you are familiar with the exis
 * [[Data Types and Holders for UDFs]]
 * [[Working with VARCHAR Data in UDFs]]
 * [[Debugging UDFs]]
+* [[Aggregate UDFs]]
 * [[View the Generated Code for a UDF]]
 * [[Function Matching Rules for UDFs]]
 * [[UDF Troubleshooting]]
