@@ -221,3 +221,94 @@ The answer is that Drill creates internal value vectors to hold your intermediat
 Drill added spilling to the hash aggregate in Drill 1.12. The implication is that your temporary values may be written to disk, then read back. This, in turn, places a constraint on what you can do with an `ObjectHolder`. ((TODO: Write up how Drill serializes Java objects, and what the UDF writer must do.)) ((TODO: Discuss how to force spilling to allow testing.))
 
 Because of each `@Workspace` field gives rise to a value vector of 64K values in the hash aggregate, be conservative when creating such fields. The values of these fields compete for memory with data rows, and can cause excessive spilling if the workspace values are large in quantity or values. This would be a particular concern if, for example, you created large internal lists of strings, such as if you were trying to do machine learning on word vectors.
+
+## Testing and Debugging Aggregate UDFs
+
+One common complaint voiced by UDF authors is that it is too hard to test aggregate UDFs. This is true if we build the UDF, deploy to Drill, and try to test in the Drill server. However, with a little bit of code, we can test our aggregate UDF using JUnit without the us of the Drill server.
+
+As an example, let's test the weighted average UDF. As we did for simple UDFs, let's create some wrapper methods in our test class. First up is a function to create an instance of our function class and populate it with the required holders, then call the `setup()` method:
+
+```
+public class TestWeightedAverage {
+  private WeightedAvgFunc newAfgFn() {
+    WeightedAvgFunc fn = new WeightedAvgFunc();
+    fn.input = new NullableFloat8Holder();
+    fn.weight = new NullableFloat8Holder();
+    fn.output = new Float8Holder();
+    fn.sum = new Float8Holder();
+    fn.totalWeights = new Float8Holder();
+    fn.setup();
+    return fn;
+  }
+}
+```
+
+Then, we need a method to call the add method. Since our method takes nullable Float8 values, let's handle nulls. Since this is a test method, we can favor convenience over speed: we'll pass in values as `Double` objects which can be `null`:
+
+```
+  private void callAdd(WeightedAvgFunc fn, Double value, Double weight) {
+    setHolder(fn.input, value);
+    setHolder(fn.weight, weight);
+    fn.add();
+  }
+
+  private void setHolder(NullableFloat8Holder holder, Double value) {
+    if (value == null) {
+      holder.isSet = 0;
+      holder.value = Double.MAX_VALUE;
+    } else {
+      holder.isSet = 1;
+      holder.value = value;
+    }
+  }
+```
+
+Note that we deliberately set the holder to a bogus value if the value is null. This should catch code that does not honor the `isSet = 0` setting.
+
+Then, we need a way to get the output:
+
+```
+  private double callOutput(WeightedAvgFunc fn) {
+    // Catch unset values.
+    fn.output.value = Double.MAX_VALUE;
+    fn.output();
+    return fn.output.value;
+  }
+```
+
+Again, we use a trick to catch code paths that don't set the output value.
+
+Finally, we can write our actual tests:
+
+```
+  @Test
+  public void testAggFn() throws Exception {
+    // Create an instance of the aggregate function
+    WeightedAvgFunc fn = newAfgFn();
+
+    // Test an empty group
+
+    fn.reset();
+    assertEquals(0D, callOutput(fn), 0.0001);
+
+    // Test only nulls
+
+    fn.reset();
+    callAdd(fn, null, 1.0);
+    callAdd(fn, 100.0, null);
+    callAdd(fn, null, null);
+    assertEquals(0D, callOutput(fn), 0.0001);
+
+    // Actual values
+
+    fn.reset();
+    callAdd(fn, null, 1.0);
+    callAdd(fn, 100.0, 10.0);
+    callAdd(fn, 1000.0, 0.0);
+    callAdd(fn, 200.0, 5.0);
+    double expected = ((100.0 * 10) + (200 * 5)) / (10 + 5);
+    assertEquals(expected, callOutput(fn), 0.0001);
+  }
+```
+
+You can now run this test as a JUnit test in your IDE. No Drill needed.
