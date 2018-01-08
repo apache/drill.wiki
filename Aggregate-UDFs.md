@@ -48,3 +48,53 @@ As we can see from the above, Drill requires that we provide four methods:
 * `reset()` is called before the start of each new group. It is where we reset our per-group variables.
 * `add()` is the equivalent of the simple function `eval()`: it is called once per row with the values of the input parameters filled in.
 * `output()` is called at the end of the group. Here we set the output value into our `@Output` value.
+
+## Working Variables
+
+In simple UDFs, we use the `@Workspace` annotation for fields that are neither parameters or output. Drill allows variables of any time in simple functions. But (for reasons known only to Drill), workspace variables in aggregate functions *must* be holders. For an average, we need a count and a sum:
+
+```
+    @Workspace Float8Holder sum;
+    @Workspace IntHolder count;
+```
+
+## Implement the Aggregate Methods
+
+We can now fill in the straightforward implementation of our average function:
+
+```
+    @Override
+    public void setup() { }
+
+    @Override
+    public void reset() {
+      sum.value = 0;
+      count.value = 0;
+    }
+
+    @Override
+    public void add() {
+      if (input.isSet == 1) {
+        count.value++;
+        sum.value += input.value;
+      }
+    }
+
+    @Override
+    public void output() {
+      if (count.value == 0) {
+        output.value = 0;
+      } else {
+        output.value = sum.value / count.value;
+      }
+    }
+```
+
+Some things to note:
+
+* No setup is needed.
+* We reset our working variables to 0 in `reset()` at the start of each group.
+* We use the `value` field of holders in place of simple Java primitive variables.
+* We implement the common convention that null values are ignored for averages.
+* Since we ignore nulls, we may have a zero count. In this case, we define the average to be 0. (We could define a nullable output and set the average to null if we preferred.)
+
