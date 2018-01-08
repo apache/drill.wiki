@@ -58,6 +58,12 @@ In simple UDFs, we use the `@Workspace` annotation for fields that are neither p
     @Workspace IntHolder count;
 ```
 
+Some items to note:
+
+* Workspace variables must be holders.
+* Drill's code generation will create the holder objects and assign them to our variables.
+* It is impossible to use working variables other than holders. (Though, it may be possible to use an `ObjectHolder` which can reference a Java object to work around this restriction.)
+
 ## Implement the Aggregate Methods
 
 We can now fill in the straightforward implementation of our average function:
@@ -93,6 +99,7 @@ We can now fill in the straightforward implementation of our average function:
 Some things to note:
 
 * No setup is needed.
+* We never create any of the holders (even for workspace variables): Drill does that for us.
 * We reset our working variables to 0 in `reset()` at the start of each group.
 * We use the `value` field of holders in place of simple Java primitive variables.
 * We implement the common convention that null values are ignored for averages.
