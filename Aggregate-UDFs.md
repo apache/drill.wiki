@@ -62,7 +62,7 @@ Some items to note:
 
 * Workspace variables must be holders.
 * Drill's code generation will create the holder objects and assign them to our variables.
-* It is impossible to use working variables other than holders. (Though, it may be possible to use an `ObjectHolder` which can reference a Java object to work around this restriction.)
+* It is impossible to use working variables other than holders. (Though, it is possible to use an `ObjectHolder` which can reference a Java object to work around this restriction. See below.)
 
 ## Implement the Aggregate Methods
 
@@ -104,4 +104,107 @@ Some things to note:
 * We use the `value` field of holders in place of simple Java primitive variables.
 * We implement the common convention that null values are ignored for averages.
 * Since we ignore nulls, we may have a zero count. In this case, we define the average to be 0. (We could define a nullable output and set the average to null if we preferred.)
+
+## Framework for Simplified Testing
+
+We discussed earlier the value of strong unit testing. Clearly, we can't test the above aggregate function without running queries, and we certainly can't step through the code. The example was chosen for its simplicity. But, testing and debugging becomes increasingly important as your functions grow more complex (and, the complex functions are the most valuable.)
+
+An alternative is to leverage two ideas:
+
+* The implementation-and-wrapper approach described in [[Simplified UDF Framework]].
+* That Drill provide a hack that allows aggregate functions to hold onto arbitrary Java objects.
+
+For our example, we'll implement a simple [weighted average](https://en.wikipedia.org/wiki/Weighted_arithmetic_mean) function: `FLOAT8-REQUIRED wtAvg(FLOAT8-NULLABLE value, FLOAT8-NULLABLE weight)`.
+
+First, let's define an outer class to hold our work:
+
+```
+package org.apache.drill.exec.expr.contrib.udfExample;
+
+public class WeightedAverageImpl {
+}
+```
+
+Then, let's define a non-UDF class that implements the algorithm:
+
+```
+  public static class WeightedAvgImpl {
+    double sum;
+    double totalWeights;
+
+    public void reset() {
+      sum = 0;
+      totalWeights = 0;
+    }
+
+    public void add(double input, double weight) {
+      totalWeights += weight;
+      sum += input * weight;
+    }
+
+    public double output() {
+      if (totalWeights == 0) {
+        return 0;
+      } else {
+        return sum / totalWeights;
+      }
+    }
+  }
+```
+
+The above is plain Java, so we can use JUnit to test it. Once we are convinced it works, we can create a UDF wrapper function using the `ObjectHolder` hack:
+
+```
+  @FunctionTemplate(
+      name = "wtAvg2",
+      scope = FunctionScope.POINT_AGGREGATE,
+      nulls = NullHandling.INTERNAL)
+
+  public static class WeightedAvgWrapper implements DrillAggFunc {
+
+    @Param NullableFloat8Holder input;
+    @Param NullableFloat8Holder weight;
+    @Workspace ObjectHolder impl;
+    @Output Float8Holder output;
+
+    @Override
+    public void setup() {
+      impl.obj = new org.apache.drill.exec.expr.contrib.udfExample
+          .WeightedAverageImpl.WeightedAvgImpl();
+    }
+
+    @Override
+    public void reset() {
+      ((org.apache.drill.exec.expr.contrib.udfExample
+          .WeightedAverageImpl.WeightedAvgImpl) impl.obj).reset();
+    }
+
+    @Override
+    public void add() {
+      if (input.isSet == 1 && weight.isSet == 1) {
+        ((org.apache.drill.exec.expr.contrib.udfExample
+            .WeightedAverageImpl.WeightedAvgImpl) impl.obj).add(
+            input.value, weight.value);
+      }
+    }
+
+    @Override
+    public void output() {
+      output.value = ((org.apache.drill.exec.expr.contrib.udfExample
+          .WeightedAverageImpl.WeightedAvgImpl) impl.obj).output();
+    }
+  }
+```
+
+The general theme is:
+
+* Use the `ObjectHolder` to hold our actual implementation.
+* Since the `ObjectHolder` is not parameterized, we must do an explicit cast each time we use it.
+* This is a UDF, so we must use the fully-qualified class name when we do the cast.
+* The methods in the implementation follow those in the UDF.
+* The UDF handles null checking so we don't have to pass the null flags into the implementation. (If we wanted more complex null handling, then we could pass in the `isSet` flags.)
+
+As before, the cost of this approach is one extra Java method call per row. But, for complex functions, that cost is well worth the time we save when debugging.
+
+Also, the only unit testing we need to do with all of Drill is to ensure the wrapper works; we've already tested the actual algorithm.
 
