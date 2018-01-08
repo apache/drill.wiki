@@ -303,5 +303,6 @@ A quick summary of (some of the) restrictions on a UDF includes:
 * UDFs can access nullable or non-nullable columns, but not repeated (array) columns.
 * Do not call methods on the holder objects.
 * Do not pass holder objects to other methods.
+* Function classes cannot extend other classes or interfaces; only the Drill function interfaces described here.
 
 Presumably, all this extra work for the developer pays off in slightly faster runtime because, again presumably, Drill can generate better code than Java can (a highly dubious proposition, but there we have it.)
