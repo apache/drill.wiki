@@ -159,31 +159,19 @@ Aggregate UDFs are used in the aggregate operator: `StreamingAggregate` or `Hash
 15:     
 16:     public class StreamingAggregatorGen5 {
 17:     
-18:         NullableVarCharVector[] vv0;
-19:         NullableVarCharVector[] vv4;
-20:         NullableVarCharVector[] vv9;
-21:         NullableVarCharVector[] vv13;
+...
 22:         Float8Holder work18;
 23:         IntHolder work19;
 24:         NullableFloat8Vector[] vv20;
 25:         Float8Vector vv25;
-26:         NullableVarCharVector[] vv28;
-27:         NullableVarCharVector vv32;
-28:         NullableVarCharVector[] vv35;
-29:         NullableVarCharVector vv39;
-30:         SelectionVector4 sv4_42;
+...
 31:     
 32:         public void addRecord(int index)
 33:             throws SchemaChangeException
 34:         {
 35:             {
 36:                 NullableFloat8Holder out23 = new NullableFloat8Holder();
-37:                 {
-38:                     out23 .isSet = vv20 [((index)>>> 16)].getAccessor().isSet(((index)& 65535));
-39:                     if (out23 .isSet == 1) {
-40:                         out23 .value = vv20 [((index)>>> 16)].getAccessor().get(((index)& 65535));
-41:                     }
-42:                 }
+...
 43:                 NullableFloat8Holder input = out23;
 44:                 Float8Holder sum = work18;
 45:                 IntHolder count = work19;
@@ -285,3 +273,5 @@ Aggregate UDFs are used in the aggregate operator: `StreamingAggregate` or `Hash
 407:    
 408:    }
 ```
+
+The generated class also handles key comparisons but the above omits that code for brevity.
