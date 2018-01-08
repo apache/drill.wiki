@@ -114,7 +114,22 @@ The `@Param` argument declares the parameters in the order they are passed to a 
 
 The arguments in the example are declared as `public`, but those in the [Drill example](http://drill.apache.org/docs/developing-a-simple-function/) default to protected. Which is right? As it turns out, either is fine: Drill never actually uses your compiled code. We have marked them public so we can more easily [[create unit tests|Debugging UDFs]].
 
-Although the [documentation](http://drill.apache.org/docs/tutorial-develop-a-simple-function/) suggests you can add a `constant` field to the `@Param` annotation, a quick search of the code suggests that Drill does not actually use the `constant` field so we will not discuss it further.
+### Constant Parameter
+
+As shown in the [documentation](http://drill.apache.org/docs/tutorial-develop-a-simple-function/), you can add a `constant` field to the `@Param` annotation. At present, the `constant` attribute is used only to enforce that the argument is, in fact, a constant rather than a column reference. If not, you'll see this error in the log:
+
+```
+The argument 'yourArg' of Function 'yourFunc' has to be constant!
+```
+
+The example from the documentation:
+
+```
+public class SimpleMaskFunc implements DrillSimpleFunc {
+    @Param NullableVarCharHolder input;
+    @Param(constant = true) VarCharHolder mask;
+    @Param(constant = true) IntHolder toReplace;
+```
 
 ## Holders
 
