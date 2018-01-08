@@ -146,3 +146,142 @@ The generated source (somewhat simplified) is below. Notice the inlined add func
 ...
 98:     }
 ```
+
+## Aggregate Functions
+
+Aggregate UDFs are used in the aggregate operator: `StreamingAggregate` or `HashAggregate`. The following is an abbreviated example of the code generated for the example average aggregate discussed in the [[Aggregate UDFs]] section:
+
+```
+1:      
+2:      package org.apache.drill.exec.test.generated;
+3:      
+...
+15:     
+16:     public class StreamingAggregatorGen5 {
+17:     
+18:         NullableVarCharVector[] vv0;
+19:         NullableVarCharVector[] vv4;
+20:         NullableVarCharVector[] vv9;
+21:         NullableVarCharVector[] vv13;
+22:         Float8Holder work18;
+23:         IntHolder work19;
+24:         NullableFloat8Vector[] vv20;
+25:         Float8Vector vv25;
+26:         NullableVarCharVector[] vv28;
+27:         NullableVarCharVector vv32;
+28:         NullableVarCharVector[] vv35;
+29:         NullableVarCharVector vv39;
+30:         SelectionVector4 sv4_42;
+31:     
+32:         public void addRecord(int index)
+33:             throws SchemaChangeException
+34:         {
+35:             {
+36:                 NullableFloat8Holder out23 = new NullableFloat8Holder();
+37:                 {
+38:                     out23 .isSet = vv20 [((index)>>> 16)].getAccessor().isSet(((index)& 65535));
+39:                     if (out23 .isSet == 1) {
+40:                         out23 .value = vv20 [((index)>>> 16)].getAccessor().get(((index)& 65535));
+41:                     }
+42:                 }
+43:                 NullableFloat8Holder input = out23;
+44:                 Float8Holder sum = work18;
+45:                 IntHolder count = work19;
+46: 
+        // Inlined aggregate function add() method                 
+47:     WeightedAverageImpl$MyAvgFunc_add: {
+48:         if (input.isSet == 1) {
+49:             count.value++;
+50:             sum.value += input.value;
+51:         }
+52:     }
+53:      
+54:                 work18 = sum;
+55:                 work19 = count;
+56:             }
+57:         }
+...
+259:        public void outputRecordValues(int outIndex)
+260:            throws SchemaChangeException
+261:        {
+262:            {
+263:                Float8Holder out24;
+264:                {
+265:                    final Float8Holder output = new Float8Holder();
+266:                    Float8Holder sum = work18;
+267:                    IntHolder count = work19;
+268:  
+        // Inlined aggregate function output() method                   
+269:    WeightedAverageImpl$MyAvgFunc_output: {
+270:        if (count.value == 0) {
+271:            output.value = 0;
+272:        } else
+273:        {
+274:            output.value = sum.value / count.value;
+275:        }
+276:    }
+277:     
+278:                    work18 = sum;
+279:                    work19 = count;
+280:                    out24 = output;
+281:                }
+282:                vv25 .getMutator().setSafe((outIndex), out24 .value);
+283:            }
+284:        }
+285:    
+286:        public boolean resetValues()
+287:            throws SchemaChangeException
+288:        {
+289:            {
+290:                /** start RESET for function myAvg **/ 
+291:                {
+292:                    Float8Holder sum = work18;
+293:                    IntHolder count = work19;
+294:
+        // Inlined aggregate function reset() method                     
+295:    WeightedAverageImpl$MyAvgFunc_reset: {
+296:        sum.value = 0;
+297:        count.value = 0;
+298:    }
+299:     
+300:                    work18 = sum;
+301:                    work19 = count;
+302:                }
+303:                /** end RESET for function myAvg **/ 
+304:            }
+305:            {
+306:                return true;
+307:            }
+308:        }
+309:    
+310:        public void setupInterior(RecordBatch incoming, RecordBatch outgoing)
+311:            throws SchemaChangeException
+312:        {
+...
+346:            {
+347:                /** start SETUP for function myAvg **/ 
+348:                {
+349:                    Float8Holder sum = work18;
+350:                    IntHolder count = work19;
+                // Inlined (empty) aggregate function setup() method
+351:                     {}
+352:                    work18 = sum;
+353:                    work19 = count;
+354:                }
+355:                /** end SETUP for function myAvg **/ 
+...
+396:            }
+397:        }
+398:    
+399:        public void __DRILL_INIT__()
+400:            throws SchemaChangeException
+401:        {
+402:            {
+                    // The generated code creates our working fields here.
+403:                work18 = new Float8Holder();
+404:                work19 = new IntHolder();
+405:            }
+406:        }
+407:    
+408:    }
+```
