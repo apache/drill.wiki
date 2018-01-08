@@ -311,4 +311,4 @@ Finally, we can write our actual tests:
   }
 ```
 
-You can now run this test as a JUnit test in your IDE. No Drill needed.
+You can now run this test as a JUnit test in your IDE. No Drill needed. Also, since we are executing our actual aggregate function class (not the code generated from the class), we can easily set breakpoints, step through the code, and look at variables.
