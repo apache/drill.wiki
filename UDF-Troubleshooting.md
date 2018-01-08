@@ -47,9 +47,11 @@ It is also helpful to see which classes and functions are actually being loaded.
           System.out.println(functionName); // Add me
 ```
 
+You can also enable WARN level logging in `org.apache.drill.exec.expr.fn.FunctionConverter`, which will log messages if Drill finds a candidate function class, but cannot use the function class for some reason.
+
 ## Forcing a Class Scan
 
-Drill has a very clever mechanism to register functions that builds up a list of functions at build time. So, even if you find the right package for your code, Drill will still ignore it unless you run a full build. Unfortunately, that step is done only by Maven, nor your IDE. So, for your function to be seen by Drill when testing from the IDE, you must disable class path caching in your tests:
+Drill has a very clever mechanism to register functions which builds up a list of functions at build time. So, even if you find the right package for your code, Drill will still ignore it unless you run a full build. Unfortunately, that step is done only by Maven, nor your IDE. So, for your function to be seen by Drill when testing from the IDE, you must disable class path caching in your tests:
 
 ```
   @BeforeClass
@@ -173,3 +175,51 @@ Where `repeat` is the name of the duplicated function the the part in parens are
 ## Forgot to Resize an Output VarChar Buffer
 
 If your code returns a `VARCHAR` or `VARBINARY`, and you return values larger than 256 bytes, you must remember to resize the buffer. Otherwise, your query will fail with an `IndexOutOfBounds` exception.
+
+## Aggregate Workspace Variables Must Be Holders
+
+Drill does not allow unannotated fields in a UDF. For simple (non-aggregate) functions, the `@Workspace` annotation can be used to mark a working field of any type (such as `int` or `double`). But, for aggregates, all fields must be holders. Example:
+
+```
+  @FunctionTemplate(
+      name = "myAvg",
+      scope = FunctionScope.POINT_AGGREGATE,
+      nulls = NullHandling.NULL_IF_NULL)
+
+  public static class MyAvgFunc implements DrillAggFunc {
+    @Param Float8Holder input;
+    @Workspace double sum;
+    @Workspace int count;
+    @Output Float8Holder output;
+```
+
+Produces this error in the log:
+
+```
+18:16:33.593 [main] WARN  o.a.d.exec.expr.fn.FunctionConverter - Failure loading function class
+ org.apache.drill.exec.expr.contrib.udfExample.WeightedAverageImpl$MyAvgFunc, field sum.
+ Message: Aggregate function 'org.apache.drill.exec.expr.contrib.udfExample.WeightedAverageImpl$MyAvgFunc'
+ workspace variable 'sum' is of type 'double'. Please change it to Holder type.
+```
+
+## Aggregate Functions Must Do Null Handling
+
+A simple function can tell Drill to handle nulls. But, an aggregate cannot. For example:
+
+```
+  @FunctionTemplate(
+      name = "myAvg",
+      scope = FunctionScope.POINT_AGGREGATE,
+      nulls = NullHandling.NULL_IF_NULL)
+
+  public static class MyAvgFunc implements DrillAggFunc {
+```
+
+Will produce the following error in the log file:
+
+```
+19:05:47.047 [main] WARN  o.a.d.exec.expr.fn.FunctionConverter -
+   Failure loading function class [org.apache.drill.exec.expr.contrib.udfExample.WeightedAverageImpl$MyAvgFunc].
+   Message: Failure while creating function holder.
+java.lang.IllegalArgumentException: An aggregation function is required to do its own null handling.
+```
