@@ -443,4 +443,117 @@ Everything shown above for `VARCHAR` works for `VARBINARY` as well. In fact, if 
 The `UdfUtils` class also provides convenience functions for the case that a `VARBINARY` holds a string:
 
 ```
+public static String varBinaryToString(NullableVarBinaryHolder input);
 ```
+
+## Testing a Simple UDF With VARCHARs
+
+Testing UDFs is a chore if done directly with the Drill server. We must build the code, copy it to Drill, restart Drill, and run a query. Much simpler if we can use JUnit to do the detailed testing, then just use Drill for integration testing.
+
+Let's show how to use the Drill test framework to test our UDF that uses `VARCHAR` parameters or return values. Such testing is a bit more complex than the earlier case with simple types.
+
+First, let's define a `dupIt` function that duplicates a string `n` times:
+
+```
+  @FunctionTemplate(
+      name = "dupit",
+      scope = FunctionScope.SIMPLE,
+      nulls = NullHandling.NULL_IF_NULL)
+
+  // VARCHAR-REQUIRED dupit(VARCHAR-REQUIRED, INT-REQUIRED)
+
+  public static class DupItFunction implements DrillSimpleFunc {
+    @Param VarCharHolder input;
+    @Param IntHolder count;
+    @Output VarCharHolder output;
+    @Inject DrillBuf outputBuf;
+
+    @Override
+    public void setup() { }
+
+    @Override
+    public void eval() {
+
+      // Convert the input to a string.
+
+      String value = org.apache.drill.exec.expr.fn.impl.StringFunctionHelpers.getStringFromVarCharHolder(input);
+
+      // Build up the output string.
+
+      StringBuilder result = new StringBuilder();
+      for (int i = 0; i < count.value; i++) {
+        result.append(value);
+      }
+
+      // Convert to the output buffer.
+
+      byte outBytes[] = result.toString().getBytes(com.google.common.base.Charsets.UTF_8);
+      outputBuf = outputBuf.reallocIfNeeded(outBytes.length);
+      outputBuf.setBytes(0, outBytes);
+      output.buffer = outputBuf;
+      output.start = 0;
+      output.end = outBytes.length;
+    }
+  }
+```
+
+We need to write some helper functions that simulate how Drill works with our function. First, let's define the test function using a special `OperatorFixture` used in Drill unit tests:
+
+```
+  @Test
+  public void testDupItFn() throws Exception {
+    try (OperatorFixture fixture = OperatorFixture.standardFixture()) {
+      OperatorContext context = fixture.operatorContext(null);
+      try {
+        // Test code goes here
+      } finally {
+        context.close();
+      }
+    }
+  }
+```
+
+The `fixture`, along with the `OperatorContext` allow us to create a *managed buffer* one that Drill will track for us. (The operator fixture is available in Drill 1.12 and later.) Let's use that feature to create an instance of our function and wire it up to its holders and to an input and output buffer:
+
+```
+  private DupItFunction newDupIt(OperatorContext context) {
+    DupItFunction fn = new DupItFunction();
+    fn.input = new VarCharHolder();
+    // Larger than our largest output
+    fn.input.buffer = context.getManagedBuffer(1024);
+    fn.count = new IntHolder();
+    fn.output = new VarCharHolder();
+    // Default size, function should realloc
+    fn.outputBuf = context.getManagedBuffer();
+    fn.setup();
+    return fn;
+  }
+```
+
+Next, we need a function to call our function, complete with String-to-buffer-to-String conversions:
+
+```
+  private String callDupIt(DupItFunction fn, String value, int count) {
+    fn.count.value = count;
+    byte byteVal[] = value.getBytes(Charsets.UTF_8);
+    fn.input.start = 0;
+    fn.input.end = byteVal.length;
+    fn.input.buffer.setBytes(0, byteVal);
+    fn.eval();
+    return StringFunctionHelpers.getStringFromVarCharHolder(fn.output);
+  }
+```
+
+Given those, we can now easily write test cases:
+
+```
+        DupItFunction fn = newDupIt(context);
+        assertEquals("", callDupIt(fn, "x", 0));
+        assertEquals("xyxyxyxy", callDupIt(fn, "xy", 4));
+        String result = callDupIt(fn, "0123456789", 1000);
+        assertEquals(10_000, result.length());
+```
+
+The last case above verified that we are properly resizing our working buffer when needed.
+
+And there we have it. For the price of a bit of boilerplate code, we can debug our UDF in our IDE without pulling our hair out trying to debug generated code in a Drill server.
