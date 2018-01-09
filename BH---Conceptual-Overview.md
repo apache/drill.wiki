@@ -150,6 +150,55 @@ Better is to control that which Drill has the ability to control: the number of 
 
 R = S/W
 
+## Setting the Fragment Budget
+
+Once we can control batch size, budgeting becomes simple. We define a batch size S and limit batches to fit that size. The needs of the fixed-size operators is, well, fixed, so we treat those as a constant. That simply leaves working out the memory per buffering operator:
+
+T = B*N + B*M*S
+T - B*N = B*M*S
+M = (T - B*N) / B * S
+
+This says that if we know the number of buffering operators, the number of batches needed by fixed-size operators, the total memory and the batch size, then we can work out how many batches each buffering operator is allowed to store. The result is a complete fragment budget based on first principles.
+
 ## Batch Size Control in Practice
 
-One of the key goals of this project is to create a mechanism to implement this idea.
+One of the key goals of this project is to create a mechanism to implement this idea. The concept is simple: limit each batch to the number of rows that fit in some batch size budget. In practice, we are faced with a number of challenges:
+
+* Drill allocation is lumpy: vectors grow in powers-of-two.
+* Effective batch size control requires that we check memory *before* we double a vector size, not after.
+* Row width is unknown (especially in readers): we must read the data to learn its size.
+* But, if we read data, we need a place to put it. If the data is too large for the current batch, we must store it somewhere (we can't "push" it back onto the input.)
+
+At the same time:
+
+* Handle all manner of Drill types, including arrays, arrays of maps and other complex types.
+* Ensure that no single vector exceeds the Netty block size (default of 16 MB).
+
+We must also consider the consumer of the system: the reader or the internal (non-scan) operator. All operators (and readers) work row-by-row; they cannot easily stop in the middle of a row if a batch becomes full. That is, every operator must be able to write code that looks something like this:
+
+```
+void doBatch() {
+  while (! batchIsFull) {
+    for each column {
+      process column
+    }
+  }
+```
+
+Just to be crystal clear, let's state this in yet another way:
+
+* Drill stores data in vectors.
+* Vectors double in size as needed to hold more values.
+* We want to prevent the final doubling that would exceed our batch (or vector) size target.
+* We will thus exceed our batch size target on some column with some row.
+* Writers (operators, readers) cannot stop part-way through a row, they must write an entire row.
+
+A key feature (and source of complexity) in the present solution is that the mechanism handles "overflow": it quietly sets aside that row that causes the size limit to be exceeded, and instead includes that row in the following batch, ensuring that the current batch stays within the defined limit.
+
+## Summary: The Big Picture
+
+Let's put all the pieces together.
+
+Because batch size is precisely controlled, the fragment budget calculations work, and we can set a per-fragment budget. Because we can set a per-fragment budget, we can set a per-query budget. With the per-query budget, we can effectively implement admission control to control the total queries. The result is that Drill queries never fail with OOM errors and the user experience is enhanced because users never see (memory related) query failures.
+
+That is quite a chain of consequences; which is why it is vital to implement the batch-size limitation mechanism.
