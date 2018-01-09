@@ -14,6 +14,7 @@ General tips and tricks for working with Drill development.
 * [[Git Workflow for Large Drill Projects]]
 * [[Launch a Drillbit From Eclipse]]
 * [[UDFs Background Information]]
+* [[Batch Handling Upgrades]]
 
 ## Development Findings
 
