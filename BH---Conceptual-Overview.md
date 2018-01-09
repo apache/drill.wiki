@@ -82,3 +82,74 @@ In this way, we divide scheduling into bite-size chunks, each of which can be re
 
 The budget-based approach is used in many products and is very well understood. However, we should always keep an open mind: perhaps there is some way to make the original design work. Perhaps Drill will end up being used only in use cases in which memory management, to this degree, is not important. So, this is just one possible design; we should always consider alternatives.
 
+## Budget vs. Reactive Approaches
+
+It may be worth pointing out an intuitive alternative to the budget-based approach. The budget approach says that we allocate a fixed memory allotment up front, then a query must operate within that allotment. But, there is an alternative (tried, then abandoned by Impala), that uses a reactive approach. Why not launch a query, observe the amount of resources it actually uses, then admit new queries based on actual usage? Very easy, right?
+
+There are two problems.
+
+First, the very nature of a "memory-challenged" query (one that does heavy buffering) is that it accumulates data as it runs. The longer it runs, the more data it accumulates. The memory use early in the run is a poor predictor of the memory use later in the (as more data arrives.) Thus, simply observing memory use a point in time (especially early in the run) will cause us to assume that memory is available for other uses, only to be proved wrong when the query's memory use grows.
+
+In the controller community, such an approach is called an "open loop" system and such systems are prone to oscillations for the very reasons described above.
+
+The second problem is related: we are attracted to this solution because we don't have to figure out how much memory a query needs (or should be given), we just watch it to see what it uses. But, in such an environment, how would we ever know if we can admit a second query? How do we know if the first query has left enough resources for the second query to run successfully? In fact, we don't. We'd have to guess, and if we guess wrong, then the system may run out of memory, queries will fail, and users must retry.
+
+But, since the problem of OOM and retry is the very problem we are trying to solve, moving to an open-loop controller design really buys us nothing.
+
+## Fragment Budget
+
+Drill is columnar and works with data in *batches*: a set of rows implemented as a collection of *value vectors* which implement columns.
+
+Returning to the budget-based approach, it turns out we have two distinct challenges when setting memory budget:
+
+* For buffering operators (those that work with variable numbers of batches), determine the number of batches that can be in memory before spilling must start.
+* For single-batch (sometimes 2- or 3-batch) operators, how big should each batch be?
+
+Given the above decisions, we can work out the total budget. (Or, said another way, given a total budget, we can work out the actual numbers for the budget for each operator.)
+
+Let's focus on a single minor fragment, and let's assume that all buffering operators are to use the same amount of memory. (The solution can easily be extended for the more general case.) Let:
+
+B = the number of buffering operators (sort, hash agg, hash join, etc.)
+F = the number of fixed-count operators (project, SVR, filter, screen, etc.)
+
+We can observe that Drill runs the operators as a stack. Only one batch is in flight (though no batch may be in flight if a buffering operator is "doing its thing" such as sorting.)
+
+So, we need to allocate memory to hold enough batches for the larges of the fixed-count operators F. Let:
+
+S = the size of each batch
+N = the number of batches used by the largest fixed operator (such as 2 for SRV or project, 1 for filter, etc.)
+
+So, our fragment needs, at a bare minimum memory, S*N bytes just to run batches up the operator tree.
+
+But, of course, we want our buffering operators to store as many in-memory batches as possible. Let:
+
+M = the number of batches buffered by each buffering operator.
+
+So, our buffering operators need B*M*S bytes to hold the desired number of batches.
+
+From this, we can figure out the total budget. Let
+
+T = total fragment budget
+
+T = B*N + B*M*S = B * (N + M*S)
+
+Here, we see that the batch size, B, is a key piece of information.
+
+## Controlling Batch Size
+
+At present, Drill uses record counts to control the batch size. This means that the size of each batch is:
+
+R = Number of rows in each batch (often 1000, 1K, 4K, 8K or 64K)
+W = The width of each row (which depends entirely on the input data)
+
+S = R*W
+
+But, as noted, Drill has no control over row width; that depends on the user's data. (Perhaps Drill could advise users to keep rows small, or refuse to read rows above some maximum width.)
+
+Better is to control that which Drill has the ability to control: the number of rows per batch. Thus, rather than fixing the row count (and requiring the user to constrain row width to match), derive the row count from the batch size budget and observed row width. That is:
+
+R = S/W
+
+## Batch Size Control in Practice
+
+One of the key goals of this project is to create a mechanism to implement this idea.
