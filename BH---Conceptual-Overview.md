@@ -131,7 +131,7 @@ From this, we can figure out the total budget. Let
 
 T = total fragment budget
 
-T = B*N + B*M*S = B * (N + M*S)
+T = B\*N + B\*M\*S = B \* (N + M\*S)
 
 Here, we see that the batch size, B, is a key piece of information.
 
@@ -142,7 +142,7 @@ At present, Drill uses record counts to control the batch size. This means that 
 R = Number of rows in each batch (often 1000, 1K, 4K, 8K or 64K)
 W = The width of each row (which depends entirely on the input data)
 
-S = R*W
+S = R\*W
 
 But, as noted, Drill has no control over row width; that depends on the user's data. (Perhaps Drill could advise users to keep rows small, or refuse to read rows above some maximum width.)
 
@@ -154,9 +154,11 @@ R = S/W
 
 Once we can control batch size, budgeting becomes simple. We define a batch size S and limit batches to fit that size. The needs of the fixed-size operators is, well, fixed, so we treat those as a constant. That simply leaves working out the memory per buffering operator:
 
-T = B*N + B*M*S
-T - B*N = B*M*S
-M = (T - B*N) / B * S
+T = B\*N + B\*M\*S
+
+T - B\*N = B\*M\*S
+
+M = (T - B\*N) / B\*S
 
 This says that if we know the number of buffering operators, the number of batches needed by fixed-size operators, the total memory and the batch size, then we can work out how many batches each buffering operator is allowed to store. The result is a complete fragment budget based on first principles.
 
