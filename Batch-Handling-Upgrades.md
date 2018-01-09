@@ -1,6 +1,7 @@
 Outline
 
 * [[Conceptual Overview|BH - Conceptual Overview]]
+* [[Code|BH - Code Intro]]
 * [[Metadata|BH - Metadata]]
 
 1. Materialized Field. Column Metadata. Vector structures. Repeated lists. List vector. Union vector.
