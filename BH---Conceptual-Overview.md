@@ -29,9 +29,56 @@ Drill uses Netty as its memory allocator. Any memory management solution should 
 
 One possible solution is to increase the Netty slab size: but what is the largest size Drill will need? The maximum Drill vector size is 2 GB, so should the block size be that large? Are there reasons, aside from Netty concerns, to limit allocations in Drill? We'll discuss that issue below.
 
-Another possible solution is to find a way to force Netty to release unused blocks back to the OS. The jemalloc paper (see link above) suggests that the Linux implementation does, in fact, release empty blocks. Perhaps Netty does also, with proper configuration. However, this still does not address the issue that, due to some use pattern, each Netty block is partially allocated. In that case, no free blocks can be released.
+Another possible solution is to find a way to force Netty to release unused blocks back to the OS. The [jemalloc paper](https://people.freebsd.org/~jasone/jemalloc/bsdcan2006/jemalloc.pdf) suggests that the Linux implementation does, in fact, release empty blocks. Perhaps Netty does also, with proper configuration. However, this still does not address the issue that, due to some use pattern, each Netty block is partially allocated. In that case, no free blocks can be released.
 
 The alert reader may be wondering how Java avoids these issues with Java objects. The answer is that the Java heap-based memory allocator is able to reallocate objects to coalesce free regions to create a single, large free block. Netty does not (and, indeed, cannot) provide this feature for direct memory.
 
+The key design constraint highlighted by this discussion is: Drill should avoid allocating buffers larger than 16 MB. This won't solve all fragmentation issues, but it will help reduce the problems related to OS/Netty free list competition.
+
+## Classic Database Memory Management: Fixed Size Blocks
+
+It is worth remembering that the [classic approach](http://users.informatik.uni-halle.de/~hinnebur/Lehre/2008_db_iib_web/uebung3_p560-effelsberg.pdf) to database memory management is to create a *buffer pool* of fixed-size blocks. In a classic DB, the blocks correspond to disk pages, allowing very elegant paging of database page into and out of memory. The same system works for temporary results (which can be materialized as temporary files as needed in response to memory pressures.)
+
+Indeed, the paper points out the classic problem with Drill's approach to variable-size block allocation:
+
+bq.  Since pages cannot be displaced deliberately, variable-size pages would cause heavy fragmentation problems.
+
+Indeed, we cannot displace Drill's memory pages (blocks), Drill's blocks are variable-size, and we do see memory fragmentation problems under heavy load.
+
+Because Drill's design is now quite mature, we are not in a position to move to fixed-size pages (at least not in a single move.) We will return to this topic, however, in the conclusion to see how the mechanism described here can eventually allow the use of fixed-size pages, if doing so is ever desired.
+
+## Requirements
+
+From the above discussion, we can extract two key requirements:
+
+* Provide a mechanism to control memory use so that queries succeed (or at least don't fail due to unexpected memory consumption).
+* Work around the memory fragmentation issues inherent in the variable-size-page, unlimited-page-size, two-level memory allocator which Drill currently employs.
+
 ## Budget-Based Memory Management
+
+To address the first requirement, Drill has discussed the idea of moving to a budget-based memory management concept. In brief, the idea is that each query is given some memory budget (using a mechanism discussed below). Once the query is given a memory budget, two things must follow:
+
+* The memory must actually be available (prevent the over-subscription of physical memory inherent in the original Drill memory allocation design).
+* Queries must implement mechanisms (such as spilling, reduced parallelism, etc.) to stay within their budget.
+
+### Admission Control
+
+The above is not quite complete, however. We must consider another factor: how is the budget provided? Drill currently allows an unlimited number of queries to run. How does one set a budget if one does not know the number of queries that will arrive?
+
+The solution is to move to a throttling model similar to that in most other query engines. The system *admits* queries until resources are consumed, then enqueues additional queries until resources free up. Since it is quite difficult to predict the actual resource consumption of a query, we might use a hybrid model:
+
+* The planner produces an order-of-magnitude estimate of memory needs for each query.
+* The scheduler (*admission control* mechanism) assigns an actual budget and admits the query only when that budget can be provided.
+* The query operates with the budget, even if the budget is not ideal, by spilling to disk or other means.
+
+### Divide and Conquer
+
+In this way, we divide scheduling into bite-size chunks, each of which can be refined in parallel:
+
+* How to more accurately estimate the memory needs of a query.
+* If a system is overloaded (queries are queued), how does the system determine which query to admit next (that is, establish a priority for queries, perhaps based on user, size, application, etc.)
+* If memory management works at the system level, then add resource pools so that each is given a slice of resources, and manages its own slice separately.
+* How to improve spilling performance, how to avoid spilling, and so on.
+
+The budget-based approach is used in many products and is very well understood. However, we should always keep an open mind: perhaps there is some way to make the original design work. Perhaps Drill will end up being used only in use cases in which memory management, to this degree, is not important. So, this is just one possible design; we should always consider alternatives.
 
