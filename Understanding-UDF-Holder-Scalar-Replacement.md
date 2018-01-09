@@ -15,9 +15,6 @@ public void eval(int rowIndex) {
   NullableBigIntHolder cHolder = new NullableBigIntHolder();
   NullableBigIntHolder dHolder = new NullableBigIntHolder();
 
-  bVector.getAccessor().get(rowIndex, bHolder);
-  cVector.getAccessor().get(rowIndex, cHolder);
-
   bHolder.isSet = bVector.getAccessor().isSet(rowIndex);
   cHolder.isSet = cVector.getAccessor().isSet(rowIndex);
   if (bHolder.isSet == 0 || cHolder.isSet == 0) {
