@@ -1,6 +1,7 @@
 Outline
 
 * [[Conceptual Overview|BH - Conceptual Overview]]
+* [[Components|BH - Components]]
 * [[Code|BH - Code Intro]]
 * [[Metadata|BH - Metadata]]
 
