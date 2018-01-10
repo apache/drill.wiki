@@ -12,7 +12,7 @@ This section describes the purpose, services and role of each kind of metadata.
 
 ## Describe a Vector
 
-Drill already provides the `MaterializedField` class to describe a vector. This class has three components:
+Drill already provides the [`MaterializedField`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/record/MaterializedField.java) class to describe a vector. This class has three components:
 
 * Name
 * Major type
@@ -39,13 +39,35 @@ The code for this project tries to find and fix these issues where they are foun
 
 A nullable `INT` vector is, conceptually just a nullable `INT` type an a name. But, the nullable vector is represented as a container with children for the "bits" and "data" vectors. The actual `MaterializedField` contains these hidden vectors as children. But, from a conceptual point of view, the children are implementation details. One key place where this issue arrises is in comparison. Is a nullable `INT` (without children) equal to a nullable `INT` with children? For some purposes, yes. For others, no.
 
+The recently-added `isEquivalent()` method on `MaterializedField` resolves this ambiguity by considering children only for types in which children are user-visible (maps, unions, etc.)
+
+### Union Structure
+
+The (obscure) [`UnionVector`](https://github.com/apache/drill/blob/master/exec/vector/src/main/codegen/templates/UnionVector.java) is a single vector that can hold multiple types. A row is one type or another. The structure here is a bit unclear. What is clear is that, for a union vector, the child types are stored as subtypes in the `MajorType`. The children are also stored, as materialized fields, but in an awkward structure. Like a nullable vector, union vector has internal structure stored as children in the the materialized field. The actual type vectors are stored two levels down, as children of an internal map that is the child of the union.
+
+This structure works, but is very awkward for semantic processing because of the amount of implementation detail that "shows through" into the metadata.
+
+### List Structure
+
+Drill has two kinds of lists. The "non-repeated" (and basically unsupported) [`ListVector`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/vector/complex/ListVector.java) and the [`RepeatedListVector`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/vector/complex/RepeatedListVector.java). Despite the similar names, the are very separate concepts.
+
+The list vector is quite odd. It has a "bits" vector that allows arrays to be marked as null (as is needed for JSON.) It also can act as either a "nullable repeated nullable X" or as a "repeated union". The materialized field thus has a very complex structure.
+
+When acting as "nullable repeated nullable X", the materialized field for the "nullable X" appears as a child.
+
+But, when the list is "promoted to union", then the child structure changes. In this case, the union is the child of the list, and the "nullable X" is pushed two levels down as described for unions above.
+
+Again, this works, but becomes quite vexing for semantic processing.
+
 ### Limitations
 
-The `MaterializedField` has a number of limitations that make it awkward to use for semantic processing:
+The `MaterializedField` has a number of other limitations that make it awkward to use for semantic processing:
 
 * No convenient access to the most important properties: data type and cardinality. Each access requires an awkward chain of calls.
 * Inconvenient equality checks: equality is based on the equality of Protobufs, which have very odd semantics (such as whether a field is set or not.) Also, there is ambiguity with the hidden children.
 * Very awkward access to children (only an iterator is provided, not indexed access.)
+
+To be fair, `MaterializedField` was never meant for the kind of semantic processing we need. All of this is not meant as a critique of the code (the code is fine), but rather as a motivation for the enhanced metadata mechanism described below. 
 
 ## Batch Schema
 
