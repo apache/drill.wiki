@@ -1,4 +1,6 @@
-Outline
+The batch handling framework consists of a number of layers that combine to enable Drill to control the size of each record batch, which in turn allows Drill to implement effective memory management and admission control.
+
+The material here starts with concepts, then provides a tour of the various components. Each component is heavily commented, so after reading this material, you should be able to get the details from the code itself.
 
 * [[Conceptual Overview|BH - Conceptual Overview]]
 * [[Components|BH - Components]]
@@ -7,7 +9,12 @@ Outline
 
 1. Materialized Field. Column Metadata. Vector structures. Repeated lists. List vector. Union vector.
 
+* [[Row Set Mechanism|BH - RowSet]]
+
 2. Row set level. Build batch from schema. Unit testing framework.
+
+* [[Column Accessors|BH - Column Accessors]]
+* [[Column Readers|BH - Column Readers]]
 
 2. Vector readers. Object categories. Vector indexes. Vector accessors. Array accessors. Generated code. Array wrappers for nullable, arrays.
 
