@@ -44,14 +44,34 @@ The operator framework is meant to handle all operators, but has been put to use
 
 ## Result Set Loader
 
+The result set loader is the core of this project. It provides a very simple way to write data to the set of vectors that form a batch, and to write to a sequence of batches (combined, the "result set.") The result set loader is similar to the existing "complex writers", but with a number of differences. First, the result set loader manages both the writers ("column writers" in this case) and vectors (a job formerly handled by the scan operator's `Mutator` class.)
+
+The result set loader is the pivot for this project. All changes below this level were done to provide the services that the row set loader needs to do its job. Changes in the layers above were done to enable readers (and other operators) to exploit the row set loader (and to reduce the cost of updating operators to use the result set loader by factoring out redundant implementations.)
+
+The result set loader is schema-aware: it can work with "early schema" (schema known up-front, as in Parquet) and "late schema" (schema discovered on the fly, as in JSON.) It also implements part of the projection mechanism. It allows writers to write all columns (such as in CSV), and will quietly discard data for non-projected columns. This makes it trivially easy to create a simple record reader: just read a row, write all columns, and let the row set loader worry about which are actually needed. More sophisticated readers (such as JSON or Parquet) can, of course, do the job their own way when needed.
+
+The main feature of the result set loader is the ability to limit batch size using a "roll-over" mechanism. That mechanism requires that the row set loader manage vectors: creation, allocation and so on.
+
 ## Column Accessors
+
+The result set loader is basically an orchestrator. The actual work of writing to vectors is done by a set of "column writers." There is a similar set of readers. At this level, the readers and writers work with one batch at a time. This turns out to be very handy in its own right: it has allowed creation of the `RowSet` test framework that provides simple creation, display and comparison of row sets. This feature is used in low-level unit tests of all of the above layers.
 
 ### Column Metadata
 
+Metadata is an important part of any data representation. While Drill provides one form (see below), that version turned out to be rather limited for the purposes of this project. So, we developed a new set, called the column metadata. It is defined in the vector layer (where the accessors reside), but implemented in `java-exec` (where some of the required dependencies reside.) Over time, it might be good to merge the two implementations, which can be done once both are together in the master branch.
+
 ## Physical Vector Layer
+
+All data in Drill is stored in vectors. Some adjustments were needed to this layer. 
 
 ## Materialized Field Metadata
 
+As noted above, the vector layer currently provides the `MaterializedField` class that provides metadata for each vector. Adjustments where needed here to properly implement comparisons, to handle metadata for nested vectors and so on.
+
 ## Vectors
 
-## Drillbuf
+In several cases, new methods were added here and there. The union vector was heavily refurbished. The list vector was made to work (it was evidently not previously used.) And so on.
+
+## DrillBuf
+
+Based on a very helpful suggestion by Parth, the `DrillBuf` was modified to provide "unsafe" methods to get and set values from direct memory. The "unsafe" methods are used (only) by the column readers and writers since those mechanisms already fully enforce bounds checks, eliminating the need for the `DrillBuf` (and its delegates) to repeat the work.
