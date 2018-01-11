@@ -9,12 +9,11 @@ The material here starts with concepts, then provides a tour of the various comp
 * [[Row Set Mechanism|BH Row Set Mechanism]]
 * [[Column Accessors|BH Column Accessors]]
 * [[Column Readers|BH Column Readers]]
-
-2. Vector readers. Object categories. Vector indexes. Vector accessors. Array accessors. Generated code. Array wrappers for nullable, arrays.
-
 * [[Column Writers|BH Column Writers]]
-
-3. Row-set writers. Top-level writers. Structure. Writing to arrays. Events. Offset vector updates.
+* [[Result Set Loader|BH Result Set Loader]]
+* [[Operator Framework|BH Operator Framework]]
+* [[Projection Framework|BH Projection Framework]]
+* [[Scan Framework|BH Scan Framework]]
 
 4. Row set loader. Concept of overflow. Column states. Vector states. Overflow processing. Vector allocation. Vector cache and multi-reader model.
 
