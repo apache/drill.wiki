@@ -47,6 +47,18 @@ Every accessor provides an [`ObjectType`](https://github.com/paul-rogers/drill/b
 
 Drill provides 30+ data types (not all of which are supported or even fully implemented.) The "classic" complex writers provide a distinct writer class for each and every type: `INT`, `SMALLINT`, nullable `INT, repeated `INT`, and so on. The column accessors take a more restrained approach. All scalar accessors provide the same interface. The implementations differ, but client code need not care. Each implementation provides implementations for one or more of the get or set methods, throwing exceptions for the others. Further, the get and set method revolve around Java types, not Drill types. So, for example, `TINYINT`, `SMALLINT`, `INT`, `UINT1` and `UINT2` all implement the same `setInt()` and `getInt()` methods.
 
+### ValueType enum
+
+To allow interpreted access, each scalar reader provides a value type expressed as an enum:
+
+```
+  ValueType valueType();
+```
+
+The value type identifies which `get` or `set` method is implemented. (Accessors are free to implement other methods in addition to the main one indicated by the value type.)
+
+### Open Issues
+
 One open issue is how best to deal with `INTERVAL` and `DECIMAL` types. At present, these are passed as Joda objects (`INTERVAL`, `DATE`, `TIME`) and `BigDecimal` (`DECIMAL` types.) Production code needs a different representation that avoids object allocations for every value. This is a straightforward addition best done once we figure out the mechanism that will best work for generated code. (The current technique in generated code, a separate `get()` or `set()` call for each field, is inefficient.)
 
 ## Column Accessor, Metadata and Generic Access
