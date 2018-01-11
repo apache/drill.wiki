@@ -42,20 +42,20 @@ Readers would be quite simple if they worked only with a single batch. But, hype
 That is pretty simple. But, we want to work with these not as an array of batches, each with its list of columns, but rather as a list of columns, each associated with multiple batches.
 
 ```
-Hyper Batch
-+-------------------+
-|   a     b     c   |
-| +---+ +---+ +---+ |
-| | 1 | | a | | x | | Batch 1
-| | . | | . | | . | |
-|- - - - - - - - - -|
-| | 8 | | c | | z | | Batch 2
-| | . | | . | | . | |
-|- - - - - - - - - -|
-| | 3 | | e | | w | | Batch 3
-| | . | | . | | . | |
-| +---+ +---+ +---+ |
-+-------------------+
+      Hyper Batch
++-----------------------+
+|    a      b      c    |
+|  +---+  +---+  +---+  |
+|  | 1 |  | a |  | x |  | Batch 1
+|  | . |  | . |  | . |  |
+|  - - -  - - -  - - -  |
+|  | 8 |  | c |  | z |  | Batch 2
+|  | . |  | . |  | . |  |
+|  - - -  - - -  - - -  |
+|  | 3 |  | e |  | w |  | Batch 3
+|  | . |  | . |  | . |  |
+|  +---+  +---+  +---+  |
++-----------------------+
 ```
 
 The diagram (attempts to) show that the hyper batch has three vectors: a, b, and c. All rows from all batches logically appear in each column, though each column is physically defined by a separate vector for each batch. (Yes, very complex. Plus, it is not entirely clear that this complexity will still be needed once operators migrate to the new mechanism. Something to keep in mind.)
@@ -105,14 +105,79 @@ To make the single and hyper cases consistent, a single-batch vector accessor si
 
 ## Generated Scalar Readers
 
+A key goal of the scalar reader is to maximize speed: put as few instructions as possible in the code path of each `get` method. This means minimizing bounds checks. In most Drill code, the application decides the vector index, calls the vector accessor, which calls into the `DrillBuf` which checks bounds and calls into the UDLE, which checks bounds and calls into `PlatformDependent` to access direct memory. All the checks are needed because Drill has many, many ways to call the vector accessor, and some of them may have bugs.
 
+The readers avoid bounds checks by doing bounds checks only when a position advances (in a row or array.) Since the only way to access data is via the index that the reader keeps private, we need not do bounds checks on each value access. Instead, we need only get the correct vector (as described above), then call an "unsafe" method in `DrillBuf` to get data from direct memory.
+
+Performance tests have shown that this design produces significant performance improvements. Depending on the cardinality (AKA "data mode") the performance boost has ranged from 50% to 200%. (Use the `PerformanceTool` class to run the tests yourself to check current performance.)
+
+As with the value vectors, the readers are generated from a Freemarker template defined in [`ColumnAccessors.java`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/vector/src/main/codegen/templates/ColumnAccessors.java). (The name "vector accessor" was already used, so this project chose the name "column accessor" instead. In a way, the name is more accurate: their job is to access columns regardless of the number of vectors involved.)
+
+Each generated class is as simple as possible: just some simple setup, then a type-specific `get` method. Everything else resides in an abstract base class.
+
+Aside from the `get` method, the three key pieces of information provided by the generated code are:
+
+* The value type (which `get` method is implemented)
+* The width of each field (for fixed-width readers)
+* A method to bind the reader to an index and a vector accessor
+
+The bind method is needed to simplify object construction. We create the readers dynamically. It is much easier to call the no-argument constructor this way, then pass in the required bindings as a separate step.
+
+The careful reader may notice that we generate code only for the "required" (non-nullable) cardinality. What about "optional" (nullable) and "repeated" (array)? Those are built up via composition as described below.
 
 ## Nullable Scalar Reader
 
+A nullable reader is simply a wrapper around a non-nullable reader which mimics the internal structure of a nullable vector. The nullable reader holds two readers: one for the "bits" vector, another for the values vector. Here we see the value of the generic interfaces: we do not need type-specific nullable readers: a single reader handles all scalar types.
+
 ## Array Reader
+
+An array reader is also composed of two parts: an offset reader and an element reader. The array reader introduces a new index level. The child level provides the index into the data vector. Because of this, the element reader is just a generated scalar reader. To make it an element reader, we pass in the child index for the array.
+
+Again, because of the generic structure of the readers, the same array implementation works for repeated scalars, lists, repeated maps and repeated lists.
+
+The application reads from an array by treating the array as an iterator. This ensures that the same mechanism works whether the array has a single value (a scalar array) or multiple values (such as a repeated map, or a repeated map that contains other repeated maps.) Methods exist to reset the index, or move the index to a specific location.
 
 ## Tuple Reader
 
+The tuple reader holds onto a collection of object readers indexed by both position and name. Applications can use either, or switch back and forth. (Test code often does this.) The tuple reader represents both the row and any maps within the row. (The row reader often has few extra methods, such as those to advance the read position to the next row.)
+
 ## Example Usage
 
+The reader mechanism is meant to be used directly by the application, so let's look at an example. The example uses this schema:
+
+```
+a: Varchar
+b: Repeated Int
+c: map
+  c1: Varchar
+  c2: Int
+```
+
+We'll use the reader to print the value of each row. Let's assume we have a `print()` method available to us.
+
+The key steps:
+
+* Get a reader somehow.
+* Iterate over the rows.
+* For each, call a method to print the row
+* Print a
+* Iterate over the values in b and print them
+* Recursively call this method to visit the columns in map c.
+
+Here is the code:
+
+```
+((Fill in code.))
+``
+
 ## Futures
+
+The reader code is complete and tested for all types of Drill vectors (including the obscure `List` and `Union` vectors.) Extensive unit tests show that the code works for direct, indirect (SV2) and hyper (SV4) cases.
+
+The two key future extensions are possible.
+
+First, as described earlier, provide a more efficient way to retrieve values for interval and decimal types. (The current implementation uses objects, which is fine for testing, but slow in production.)
+
+Second, provide a multi-batch (not hyper-batch) reader. That is, a reader that accepts a sequence of batches, such as would be needed in, say, the filter or project operators. The batches are sequential over time. If the schema is identical, then the only task is to reset the indexes to 0 and set the new row count. If the schema changes (which we probably should not support), rebuild the readers to match the new schema.
+
+The multi-batch reader (call it a "result set reader") is the read dual of the "result set loader" for writing. This parallels the single-batch reader and writer in the row set package.
