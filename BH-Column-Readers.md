@@ -141,6 +141,20 @@ The application reads from an array by treating the array as an iterator. This e
 
 The tuple reader holds onto a collection of object readers indexed by both position and name. Applications can use either, or switch back and forth. (Test code often does this.) The tuple reader represents both the row and any maps within the row. (The row reader often has few extra methods, such as those to advance the read position to the next row.)
 
+## Null State
+
+Detecting null values turns out to be complex in the general case. For a simple nullable column, we need only check the associated "bits" (is-set) vector. But, unions introduce another layer of complexity. A union can hold vectors of multiple types, each of which must be nullable. The union itself can be null. So, if we have a union of an `INT` and a `VARCHAR`, the `INT` is null in any of the following three cases:
+
+* The union itself is null
+* The union value is a type other than `INT`
+* The type is `INT` but the nullable `INT` is null
+
+The `LIST` vector adds yet another complexity. A list can be a repeated union, but has a null flag for each array. Thus, now a scalar can be null for any of the three reasons above, plus:
+
+* The list entry is null
+
+Clearly, writing if-statements to handle all this complexity would be a nightmare. Instead, the reader uses a "null state" object. Implementations exist for all three cases: simple nullable, union and list. The nullable reader simply asks the null state object if the value is null; the implementation of the null state object worries about the messy details.
+
 ## Example Usage
 
 The reader mechanism is meant to be used directly by the application, so let's look at an example. The example uses this schema:
