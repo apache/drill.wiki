@@ -6,7 +6,7 @@ The material here starts with concepts, then provides a tour of the various comp
 * [[Components|BH Components]]
 * [[Code|BH Code Intro]]
 * [[Metadata|BH Metadata]]
-* [[Row Set Mechanism|BH Row Set]]
+* [[Row Set Mechanism|BH Row Set Mechanism]]
 * [[Column Accessors|BH Column Accessors]]
 * [[Column Readers|BH Column Readers]]
 
