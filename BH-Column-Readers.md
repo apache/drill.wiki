@@ -113,7 +113,28 @@ Performance tests have shown that this design produces significant performance i
 
 As with the value vectors, the readers are generated from a Freemarker template defined in [`ColumnAccessors.java`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/vector/src/main/codegen/templates/ColumnAccessors.java). (The name "vector accessor" was already used, so this project chose the name "column accessor" instead. In a way, the name is more accurate: their job is to access columns regardless of the number of vectors involved.)
 
-Each generated class is as simple as possible: just some simple setup, then a type-specific `get` method. Everything else resides in an abstract base class.
+Each generated class is as simple as possible: just some simple setup, then a type-specific `get` method. Everything else resides in an abstract base class. For example:
+
+```
+  public static class IntColumnReader extends BaseFixedWidthReader {
+    
+    private static final int VALUE_WIDTH = IntVector.VALUE_WIDTH;
+
+    @Override
+    public ValueType valueType() {
+      return ValueType.INTEGER;
+    }
+
+    @Override public int width() { return VALUE_WIDTH; }
+
+    @Override
+    public int getInt() {
+      final DrillBuf buf = bufferAccessor.buffer();
+      final int readOffset = vectorIndex.offset();
+      return buf.unsafeGetInt(readOffset * VALUE_WIDTH);
+    }
+  }
+```
 
 Aside from the `get` method, the three key pieces of information provided by the generated code are:
 
@@ -121,7 +142,7 @@ Aside from the `get` method, the three key pieces of information provided by the
 * The width of each field (for fixed-width readers)
 * A method to bind the reader to an index and a vector accessor
 
-The bind method is needed to simplify object construction. We create the readers dynamically. It is much easier to call the no-argument constructor this way, then pass in the required bindings as a separate step.
+The bind method is needed to simplify object construction. We create the readers dynamically. It is much easier to call the no-argument constructor this way, then pass in the required bindings as a separate step. (**Note**: It turns out to be rather simple to pass these values into the constructor. Doing so would be a nice improvement. See the generated writers for an example.)
 
 The careful reader may notice that we generate code only for the "required" (non-nullable) cardinality. What about "optional" (nullable) and "repeated" (array)? Those are built up via composition as described below.
 
