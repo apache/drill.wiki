@@ -65,7 +65,7 @@ One open issue is how best to deal with `INTERVAL` and `DECIMAL` types. At prese
 
 All the accessors defined above derive from a common base class, either `ColumnReader` or `ColumnWriter`. The base class provides generic services:
 
-* Access to [[metadata|BH - Metadata]] for the column
+* Access to [[metadata|BH Metadata]] for the column
 * The object type (described above)
 * Generic `Object get()` and `set(Object value)` methods
 
