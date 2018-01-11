@@ -45,7 +45,7 @@ Every accessor provides an [`ObjectType`](https://github.com/paul-rogers/drill/b
 
 ## Typed Access
 
-Drill provides 30+ data types (not all of which are supported or even fully implemented.) The "classic" complex writers provide a distinct writer class for each and every type: `INT`, `SMALLINT`, nullable `INT, repeated `INT`, and so on. The column accessors take a more restrained approach. All scalar accessors provide the same interface. The implementations differ, but client code need not care. Each implementation provides implementations for one or more of the get or set methods, throwing exceptions for the others. Further, the get and set method revolve around Java types, not Drill types. So, for example, `TINYINT`, `SMALLINT`, `INT`, `UINT1` and `UINT2` all implement the same `setInt()` and `getInt()` methods.
+Drill provides 30+ data types (not all of which are supported or even fully implemented.) The "classic" complex writers provide a distinct writer class for each and every type: `INT`, `SMALLINT`, nullable `INT`, repeated `INT`, and so on. The column accessors take a more restrained approach. All scalar accessors provide the same interface. The implementations differ, but client code need not care. Each implementation provides implementations for one or more of the get or set methods, throwing exceptions for the others. Further, the get and set method revolve around Java types, not Drill types. So, for example, `TINYINT`, `SMALLINT`, `INT`, `UINT1` and `UINT2` all implement the same `setInt()` and `getInt()` methods.
 
 ### ValueType enum
 
