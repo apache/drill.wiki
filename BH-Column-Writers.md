@@ -270,10 +270,85 @@ public interface WriterEvents {
 
 The actual class contains substantial documentation, so we won't repeat those details here.
 
-## Dummy Writers for Unprojected Columns
+## Projection and Dummy Writers
 
-## Unions
+The writers are designed to assist "dumb" readers such as CSV. CSV must read each column (since it is reading a file, and must read column 1 in order to find the start of column 2, and so on.) Queries can include projection: that is, request a subset of columns. Put the two together, and readers end up needing code such as:
 
-## Lists
+```
+  read column x
+  if (column x is projected) {
+    write column x to its vector
+  }
+```
+
+The above is quite tedious. The writers support an alternative dummy columns. A dummy column acts like a real one (implements the full writer protocol), but it has no backing vector and discards values. Thus, a reader can be simplified to:
+
+```
+  read column x
+  write column x to its vector
+```
+
+The write step is either a no-op, or an actual write.
+
+The dummy columns themselves are created by the result set loader in response to its projection analysis mechanism. The column writers, however, provide the necessary mechanisms.
+
+It may be worth noting that more sophisticated readers (JSON, Parquet) have mechanisms to work with non-projected columns. In Parquet, we don't even read the data. In JSON, a parser state "free-wheels" over unprojected columns (reading nested objects, arrays, etc.)
+
+Still, the dummy-column mechanism will be quite handy for community provided readers as it provides a very simple way to hide projection details from format plugin writers.
+
+## Union and List
+
+The writers are all pretty straightforward for the flat row case. Arrays and maps add a bit of complexity. However, a very large source of complexity turned out to be two barely-supported data types: union and list.
+
+As described earlier, a union is, essentially, a map keyed by type. Any row uses a value from only one type. Unions must allow new types to be added at any time, mirroring how columns are added to rows and maps.
+
+The insane level of complexity occurs in the list vector. A (non-repeated) list has the following crazy semantics:
+
+* The list can have no subtype. This is a list of null values.
+* The list can have a single subtype. This is a list of, say, nullable `INT` or nullable `VARCHAR`. (Or, even a non-nullable `Map`.
+* The list can be "promoted" to a union. Now it is a list of unions, and the union can hold multiple types.
+
+The semantics of writers assume that the application can obtain a writer and hold onto it for the lifetime of the write. The list vector wants to change the fundamental structure as the write proceeds. To bridge the gap, some quite complex code is needed in the `VariantWriter` to shield the application from the above modes.
+
+While the code works, and is fully unit tested, the list vector itself is highly dubious. First, it turns out to be unsupported (despite having been created specifically for JSON.) Second, the complexity is not worth the value it provides.
+
+Recommendation: drop support for the list vector. Come up with some more sensible alternative. See Arrow's implementation of their List type for ideas.
 
 ## Repeated Lists
+
+Another obscure type which Drill does appear to support is the repeated list. (The list vector is repeated -- it is an array -- but is not considered a repeated list. Sigh...) A repeated list is basically a 2D array. It introduces an offset vector on top of a repeated type (including another repeated list.) The repeated list does not have null bits per value as does the (non-repeated) list. Nor does it allow unions.
+
+The repeated list type is implemented simply as an array writer whose entries are also array writers.
+
+## Example
+
+The above presents the developer's view of a writer. Here is the user's view to create a writer and write one row. The schema is:
+
+```
+(a: VARCHAR, b: REPEATED INT, c: MAP{c1: INT, c2: VARCHAR})
+```
+
+The row is:
+
+```
+("fred", [10, 11], {12, "wilma"})
+```
+
+Code:
+
+```
+    RowSetWriter writer = ...
+
+    writer.scalar("a").setString("fred");
+    ArrayWriter bWriter = writer.array("b");
+    bWriter.scalar().setInt(10);
+    bWriter.scalar().setInt(11);
+    TupleWriter cWriter = writer.tuple("c");
+    cWriter.scalar("c1").setInt(12);
+    cWriter.scalar("c2").setString("wilma");
+    writer.save();
+```
+
+The full code is in [`RowSetTest`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/java-exec/src/test/java/org/apache/drill/test/rowSet/test/RowSetTest.java)`.example()`.
+
+Using a result set loader is similar. The way we obtain a writer is different, but the write steps are identical.
