@@ -2,17 +2,17 @@ The batch handling framework consists of a number of layers that combine to enab
 
 The material here starts with concepts, then provides a tour of the various components. Each component is heavily commented, so after reading this material, you should be able to get the details from the code itself.
 
-* [[Conceptual Overview|BH - Conceptual Overview]]
-* [[Components|BH - Components]]
-* [[Code|BH - Code Intro]]
-* [[Metadata|BH - Metadata]]
-* [[Row Set Mechanism|BH - RowSet]]
-* [[Column Accessors|BH - Column Accessors]]
-* [[Column Readers|BH - Column Readers]]
+* [[Conceptual Overview|BH Conceptual Overview]]
+* [[Components|BH Components]]
+* [[Code|BH Code Intro]]
+* [[Metadata|BH Metadata]]
+* [[Row Set Mechanism|BH Row Set]]
+* [[Column Accessors|BH Column Accessors]]
+* [[Column Readers|BH Column Readers]]
 
 2. Vector readers. Object categories. Vector indexes. Vector accessors. Array accessors. Generated code. Array wrappers for nullable, arrays.
 
-* [[Column Writers|BH - Column Writers]]
+* [[Column Writers|BH Column Writers]]
 
 3. Row-set writers. Top-level writers. Structure. Writing to arrays. Events. Offset vector updates.
 
