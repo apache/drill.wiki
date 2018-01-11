@@ -184,8 +184,8 @@ The reader mechanism is meant to be used directly by the application, so let's l
 a: Varchar
 b: Repeated Int
 c: map
-  c1: Varchar
-  c2: Int
+  c1: Int
+  c2: Varchar
 ```
 
 We'll use the reader to print the value of each row. Let's assume we have a `print()` method available to us.
@@ -195,14 +195,26 @@ The key steps:
 * Get a reader somehow.
 * Iterate over the rows.
 * For each, call a method to print the row
-* Print a
-* Iterate over the values in b and print them
-* Recursively call this method to visit the columns in map c.
+* Print column `a`
+* Iterate over the values in `b` and print them
+* Recursively call this method to visit the columns in map `c`.
 
 Here is the code:
 
 ```
-((Fill in code.))
+    RowSetReader reader = ...
+
+    while (reader.next()) {
+      print(reader.scalar("a").getString());
+      ArrayReader bReader = reader.array("b");
+      while (bReader.next()) {
+        print(bReader.scalar().getInt());
+      }
+      TupleReader cReader = reader.tuple("c");
+      print(cReader.scalar("c1").getInt());
+      print(cReader.scalar("c2").getString());
+      endRow();
+    }
 ```
 
 ## Futures
