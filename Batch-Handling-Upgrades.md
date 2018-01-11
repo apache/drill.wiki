@@ -6,17 +6,13 @@ The material here starts with concepts, then provides a tour of the various comp
 * [[Components|BH - Components]]
 * [[Code|BH - Code Intro]]
 * [[Metadata|BH - Metadata]]
-
-1. Materialized Field. Column Metadata. Vector structures. Repeated lists. List vector. Union vector.
-
 * [[Row Set Mechanism|BH - RowSet]]
-
-2. Row set level. Build batch from schema. Unit testing framework.
-
 * [[Column Accessors|BH - Column Accessors]]
 * [[Column Readers|BH - Column Readers]]
 
 2. Vector readers. Object categories. Vector indexes. Vector accessors. Array accessors. Generated code. Array wrappers for nullable, arrays.
+
+* [[Column Writers|BH - Column Writers]]
 
 3. Row-set writers. Top-level writers. Structure. Writing to arrays. Events. Offset vector updates.
 
