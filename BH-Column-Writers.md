@@ -157,11 +157,118 @@ As you can see, the bounds checks are minimized. Additional work is done only wh
 
 ## Generated Writers
 
-- Write path
+The code example above shows most of the generated code for the `INT` writer. As in the readers, we generate code only for the non-nullable ("required") case. Nullable and array writers are composed on top of the required writers. The full generated code is as follows:
+
+```
+  public static class IntColumnWriter extends BaseFixedWidthWriter {
+    
+    private static final int VALUE_WIDTH = IntVector.VALUE_WIDTH;
+    
+    private final IntVector vector;
+
+    public IntColumnWriter(final ValueVector vector) {
+      this.vector = (IntVector) vector;
+    }
+
+    @Override public BaseDataValueVector vector() { return vector; }
+
+    @Override public int width() { return VALUE_WIDTH; }
+
+    @Override
+    public ValueType valueType() {
+      return ValueType.INTEGER;
+    }
+
+    @Override
+    public final void setInt(final int value) {
+      final int writeOffset = prepareWrite();
+      drillBuf.unsafePutInt(writeOffset * VALUE_WIDTH, value);
+      vectorIndex.nextElement();
+    }
+  }
+```
+
+The writer reports its value type and width (used by base classes.) It then holds onto its vector and implements one or more `set` methods.
 
 ## Vector Overflow
 
+A key contribution of this implementation compared to the "classic" complex writer is the ability to handle overflow. Overflow describes the case in which we want to write a value to a vector, do not have space in the current buffer, but decide we do not want to expand the buffer.
+
+It would seem we have put ourselves in quite a bind. But, there is a way out. We can sneakily swap out the "full" buffer for a new empty one. Now, since the buffer is part of a vector, and that vector is part of a record batch, we must do the swap for *all* columns. (The code has some ASCII art that illustrates the details.)
+
+At the point we encounter overflow, we have to worry about four distinct cases. Suppose we have columns a, b, c and d.
+
+* We have written column a.
+* Column b has had no values for the last few rows.
+* We are trying to write column c.
+* We will then follow by writing column d.
+
+To handle these cases:
+
+* We have a value for "c" ready to write, but have a full vector, and we write the value to the first position in the new vector.
+* We have written "a". A the time of overflow, we need to copy the value of "a" for the current row from the old vector to the new one.
+* We have not written "b" for a while. We must fill empties up to (but excluding) the current row in the old "c" vector. The normal fill-empties mechanism will take care of additional empties.
+* We have not written "d", so there is no value to copy. We will fill in "d" shortly.
+
+Quite a bit of code is needed to precisely handle the above states. In arrays, the conditions are a bit more complex. The "current row value" may be a great number of values (the array values written for the current row.) In nested structures (arrays of maps that contain arrays of maps that contain scalar array), the logic must cascade.
+
+The writer layer is responsible for keeping the writers in sync with the changes made in overflow. The vector part of overflow handling is done by the result set loader layer. The writer triggers the process via the listener interface.
+
+## Rewrite a Row
+
+The writers are designed to handle an obscure, but useful, use case: the desire to write a row, then discard it, and overwrite that data with new data.
+
+Given that vectors are always written sequentially, abandoning a row is simply a matter of moving the write index back to the start of the row. (There are, of course, additional details.)
+
+An application of row rewriting would be to push filters into a reader. A reader could then do:
+
+```
+  while (batch is not full) {
+    readRow(writer)
+    if (keepRow()) {
+      writer.save();
+    }
+  }
+```
+
+Here, `readRow()` reads a row of data. `keepRow()` would use the values in the vectors to evaluate a filter expression. If the row passes the filter, we save it. Else, we read a new row that overwrites the current row.
+
+The result is that we still read each row, and the filter code always works with value vectors. But, we need not fill a vector with unwanted values, only to discard them in a later operator.
+
+This functionality is extensively tested in [`TestResultSetLoaderTorture`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/java-exec/src/test/java/org/apache/drill/exec/physical/rowSet/impl/TestResultSetLoaderTorture.java).
+
+It has been suggested that we add an explicit `discardRow()` method rather than just implicitly rewriting the row if we do not call `save()`. That would be a fine enhancement.
+
+(In writing this, another test case came to mind: do we handle resetting the "is-set" vector values? Something to verify.)
+
 ## Writer Events
+
+The process described above for overflow is just one of several orchestration processes that the writer must handle. Others include:
+
+* Start a new batch
+* Start a new row
+* Start a new array value
+* Finish a row
+* Finish a batch
+
+Because of tree structure of the writers, these events can cascade downwards. An interface exists to clearly specify the events:
+
+```
+public interface WriterEvents {
+  enum State ...
+  void bindIndex(ColumnWriterIndex index);
+  void startWrite();
+  void startRow();
+  void endArrayValue();
+  void restartRow();
+  void saveRow();
+  void endWrite();
+  void preRollover();
+  void postRollover();
+}
+```
+
+The actual class contains substantial documentation, so we won't repeat those details here.
 
 ## Dummy Writers for Unprojected Columns
 
