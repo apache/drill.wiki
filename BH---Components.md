@@ -4,7 +4,11 @@ We list the components from the top downward. In general, higher-level component
 
 ## Scan Operator
 
+The readers are the worst offenders in terms of uncontrolled batch sizes. The original plan was to first create a framework, then upgrade the dozen readers using the framework. That is, replace a dozen ad-hoc implementations of projection and batch assembly with a single, robust, fully tested implementation, leaving the readers to just worry about fetching data from the input source. Two readers have been upgraded: CSV and JSON.
+
 ### Easy Plugin Framework
+
+Package: [`org/apache/drill/exec/store/dfs/easy/`](https://github.com/paul-rogers/drill/tree/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/store/dfs/easy)
 
 The highest-level components in this project are the revisions to the Easy Plugin framework which is used by many file-based readers. The work here extends the framework to support either the "classic" scan operator or the new size-aware scan operator. By allowing both, we allow each plugin to upgrade on its own schedule. Once all plugins are upgraded, the classic support can be deprecated.
 
@@ -40,6 +44,14 @@ Each reader also handles projection push-down in its own way. Projection turns o
 
 The scan framework provides a single, shared mechanism for projection. It handles all cases: scalar, array and map projection, file metadata, directory metadata, and so on. This framework highlights a common theme in this work: implement a feature once, do it completely, then unit test exhaustively to ensure that the mechanism will work everywhere needed.
 
+### Projection Push-Down Framework
+
+Package: [`org/apache/drill/exec/physical/impl/scan/project/`](https://github.com/paul-rogers/drill/tree/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/project)
+
+Most (all?) readers implement projection push-down. They all do it their own way. New readers must implement their own solutions. (This will be a topic in an upcoming book on Apache Drill.) Although the dozen implementations show a great flowering of creativity, it would be a daunting task to upgrade so many different implementations of the same basic idea.
+
+The projection framework provides a single, standard implementation. Projection turns out to be surprisingly complex because of Drill's schema-free nature. Projected columns can be simple, maps or arrays. Drill creates nulls for missing columns, so we need null simple, array and map columns. We must match up table schema and the project list, dropping unwanted columns and adding nulls. Things get particularly interesting if, say, the user requests `a.b, a.c`, but the table provides only `a.b` and Drill must invent a map member `a.c`.
+
 ### Scan Operator
 
 Package: [`org/apache/drill/exec/physical/impl/scan/`](https://github.com/paul-rogers/drill/tree/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan)
@@ -58,6 +70,10 @@ The operator framework is meant to handle all operators, but has been put to use
 
 ## Result Set Loader
 
+Packages:
+* [`org/apache/drill/test/rowSet/`](https://github.com/paul-rogers/drill/tree/RowSetRev3/exec/java-exec/src/test/java/org/apache/drill/test/rowSet)
+* [`org/apache/drill/exec/physical/rowSet/model/`](https://github.com/paul-rogers/drill/tree/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/physical/rowSet/model)
+
 The result set loader is the core of this project. It provides a very simple way to write data to the set of vectors that form a batch, and to write to a sequence of batches (combined, the "result set.") The result set loader is similar to the existing "complex writers", but with a number of differences. First, the result set loader manages both the writers ("column writers" in this case) and vectors (a job formerly handled by the scan operator's `Mutator` class.)
 
 The result set loader is the pivot for this project. All changes below this level were done to provide the services that the row set loader needs to do its job. Changes in the layers above were done to enable readers (and other operators) to exploit the row set loader (and to reduce the cost of updating operators to use the result set loader by factoring out redundant implementations.)
@@ -66,11 +82,26 @@ The result set loader is schema-aware: it can work with "early schema" (schema k
 
 The main feature of the result set loader is the ability to limit batch size using a "roll-over" mechanism. That mechanism requires that the row set loader manage vectors: creation, allocation and so on.
 
+The "model" portion of this package provides tools to work with schemas: to build readers and writers given a schema and so on. Two forms exist: one for "single" batches and another for "hyper" batches.
+
+## Row Set
+
+Package: [`org/apache/drill/test/rowSet/`](https://github.com/paul-rogers/drill/tree/RowSetRev3/exec/java-exec/src/test/java/org/apache/drill/test/rowSet)
+
+The row set tools have existed for a year or so and started as a way to create or verify record batches during unit testing. The column accessors, described below, started as the way that row sets work with vectors. As this project progressed, the row set tests were the first line of testing for each accessor change. The row set mechanism, including the ability to define schemas, build row sets, print row sets, compare row sets and so on, are used throughout the unit tests for the rest of the project.
+
+The `RowSetWriter` has a very simple relationship with the `ResultSetLoader`. The row set writer writes a single batch, with a fixed schema, then is done. The `ResultSetLoader` adds the complexity that ensues when the schema evolves, when writing multiple batches, and so on. Thus, to learn the mechanisms, start with the row set writer. Then, once that is familiar, graduate up to the result set loader.
+
 ## Column Accessors
+
+Package: [`vector/org/apache/drill/exec/vector/accessor/`](https://github.com/paul-rogers/drill/tree/RowSetRev3/exec/vector/src/main/java/org/apache/drill/exec/vector/accessor)
 
 The result set loader is basically an orchestrator. The actual work of writing to vectors is done by a set of "column writers." There is a similar set of readers. At this level, the readers and writers work with one batch at a time. This turns out to be very handy in its own right: it has allowed creation of the `RowSet` test framework that provides simple creation, display and comparison of row sets. This feature is used in low-level unit tests of all of the above layers.
 
 ### Column Metadata
+
+Packages:
+* [`org/apache/drill/exec/record/metadata/`](https://github.com/paul-rogers/drill/tree/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/record/metadata) (Implementation)
 
 Metadata is an important part of any data representation. While Drill provides one form (see below), that version turned out to be rather limited for the purposes of this project. So, we developed a new set, called the column metadata. It is defined in the vector layer (where the accessors reside), but implemented in `java-exec` (where some of the required dependencies reside.) Over time, it might be good to merge the two implementations, which can be done once both are together in the master branch.
 
