@@ -135,17 +135,63 @@ Then, the record reader asks to create column `c`. The result set loader finds t
 
 The example above illustrates work that must be done elsewhere: how to fill in the missing column `b`, and how to reorder the table columns into the order desired by the query. That is the job of the projection mechanism in the scan operator. (This discussion again highlights a key design philosophy: break tasks into small pieces, then build up the complete functionality via composition.)
 
-## Harvest Operation
-
-
-
 ## Schema Versioning
 
-### Version Numbering
+The result set loader allows the application to add columns at any time. Within a batch, the loader needs to know if a column has been added since the last "harvest." The traditional solution in Drill is to add a "schema has changed" flag. But, this raises two questions: "changed since when?" and "who resets the flag?"
 
-### Public Schema
+To avoid the ambiguity inherent in a flag, the result set loader uses a schema version. The version is bumped each time a new column is added. So, the version starts at 0. Add column "a" and the version bumps to 1. And so on.
 
+The number is used internally (discussed below.) It is also visible to the application. The application can compare the versions of two results to determine if the schema has changed since the previous output batch.
+
+## Harvest Operation
+
+We now have enough background to consider the "harvest" operation: the task of creating an output batch.
+
+The result set loader uses tuple, column and vector states to track vectors. It *does not* use a `VectorContainer`. So, the first job of harvest is to assemble that vector container. To do this, the first harvest:
+
+* Create a `VectorContainer` to hold the output batch.
+* Add all columns to the vector container in the order they were added to the writer (which is the order they appear in the tuple writer, map writer and so on.)
+* But, exclude columns added since overflow. (Clearly, those must always be the last columns in any row or map.)
+* Remember the schema version at the time of the harvest.
+* Make the output container and the schema version available to the application.
+
+Note a special case for the output version number. It must be the version number at the end of the last non-overflow row. That is, we do not include columns (and thus their version numbers) added in the overflow row.
+
+Then, on the next harvest:
+
+* Spin through columns, adding those added since the previous version (again excluding newly added overflow columns.)
+* Update the output version.
+
+### Maps
+
+We mentioned above that the result set loader does not maintain its vectors in a vector container; instead it assembles the container at harvest time. We also noted that maps and rows are both tuples. So, extending our logic, we also do not maintain map vectors for maps. Instead, the map vector is created only in the output container. (In Drill, a map vector is not a true vector: it has no memory buffer. It is just a container for the map members.) Repeated maps are a bit different. We keep only the offset vector in the result set loader. We create the repeated map vector in the output, then populate it with both the member vectors and the offset vector.
+
+### Unions
+
+Unions should probably follow the same rules as for maps and rows. (A union is a "tuple" but one keyed by type, not name.) But, since union vectors are barely supported, we did not go through the trouble of fancy schema management. Instead, the full vector schema is always available. This rule cascades to maps within the unions and so on.
 
 ## Vector Persistence
 
+The result set loader is designed to work with a single record reader since each reader should define its schema independent of any other reader that happens to exist in the same scan operator. That is, the behavior of a record reader should not depend on which readers might have preceded it in the scan operator. (If it did, we'd have a very large number of cases to test.)
+
+Drill, however, requires that the scan operator provide not just the same set of columns ("a", "b" and "c", say), but that it provides the same *vectors* for those columns.
+
+So, we've got a challenge. Each reader should be independent. But, they must coordinate to use the same vectors. What do we do?
+
+The result set loader solves the problem with a [`ResultVectorCache`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/physical/rowSet/ResultVectorCache.java). This cache, holds onto all vectors created at that level. When a reader asks to create a new column, the result set loader first checks the cache, and reuses any existing vector. Otherwise, it creates a new vector and adds it to the cache for possible reuse later.
+
+The result is that we achieve both goals. Readers have complete control over their schema and output schema. But, if the readers do define the same columns, they will end up using the same vectors.
+
+There is not just one cache, but potentially many. Each tuple has its own. There is one for the top-level row. If that row contains a map, then the map gets its own cache. The same is true for unions, lists and repeated lists.
+
 ## Unit Tests
+
+This page has described a number of complex mechanisms. There is quite a bit that must work together, and quite a bit to go wrong.
+
+An [extensive set of unit tests](https://github.com/paul-rogers/drill/tree/RowSetRev3/exec/java-exec/src/test/java/org/apache/drill/exec/physical/rowSet/impl) exists for the mechanism. When making changes, start with the basic tests, then work toward the most complex (the "torture" test).
+
+Also, when making changes, **add new tests**. This mechanism is far to complex to test the traditional way: make a change, run a query, and declare victory. You must exercise every code path with a unit test so you can catch issues early and in a form that the issues can be debugged. Waiting to find issues in integration tests will waste a huge amount of time, will be quite frustrating, and will thus slow the adoption and evolution of the feature.
+
+For debugging, it works best to use Test-Driven Development (TDD). Find a suitable test and run it. Make your change. Create new tests (or extend existing ones) to exercise the new case (in all its code paths!) Run those tests. Then, run all the related tests to catch regressions.
+
+Is your change so simple (or under such time pressure) that you don't need the above? If so, go back to the top of this section and reread it: you don't have time to *not* test.
