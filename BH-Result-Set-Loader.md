@@ -90,6 +90,8 @@ The [`ColumnBuilder`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/
 
 All of the above machinery is in support of one specific task: handling vector overflow. As noted in previous sections, overflow occurs when we decide that we have a value to write to a vector, do not have room in the vector, and decide that we don't want to increase the size of the vector. Instead, we create a new vector and place the data in that new vector.
 
+### Overflow Use Cases
+
 This turns out to be extremely finicky. We must handle many cases such as:
 
 * For a simple fixed-width vector, simply create the new vector and write the value in the first position of that new vector.
@@ -98,15 +100,44 @@ This turns out to be extremely finicky. We must handle many cases such as:
 
 The tuple state, column state and vector state classes were created as a way to manage the complexity of this process: each handles one particular bit of the process, delegating work downward. For example, when working with arrays, the array column state will determine the extent of the array, then push that data downward. (In practice, this is maintained as row-start positions in the associated writer index.)
 
+### Look-ahead Vectors
+
 Overflow works by maintaining two vectors: the "main" vector that holds the data to be "harvested" for the current batch, and a "look-ahead" batch holding the first row of data for the next batch. Rather than move the data twice (from main batch to overflow and back), we "exchange" buffers between the two batches. (This is like a transfer pair, but bidirectional.)
 
 One implication of this design is that, when doing memory planning for an operator that uses this mechanism, assign the operator *2* batch units: one for the main batch, another for the overflow.
 
-The best way to understand this process is to read the code, run the tests, and step through the process. Expect to be confused the first few times. (Heck *I* wrote it and *I'm* still confused at times.) Focus on each part rather than trying to understand the entire process in on go.
+### Schema Considerations
+
+Consider how to requirements cited above interact. Suppose an application writes a row and encounters overflow. Suppose that, in the same row, the application decides to add column `x`. The only value for 'x' will be written into the look-ahead batch. What do we do?
+
+We have two choices:
+
+* Include column `x` in the full batch, even though all its values will be NULL.
+* Omit `x` from the full batch, but add it to the next batch.
+
+One could argue both cases. The current code choose the second. The reason is this. Suppose that overflow occurred on row 1000. The batch that results will contain rows 1-999.
+
+Suppose that, rather than overflowing, the application had decided to stop reading just before the overflow row. The resulting batch would contain rows 1-999 and would not contain column `x`. (`x` will be in the next batch.)
+
+The application receiving the batch should not know or care which case occurred: overflow or stopping at 999. To keep things simple, we make the overflow case look like the stop-at-999 case by omitting column `x`.
+
+### Implementation Details
+
+The best way to understand this process is to read the code, run the tests, and step through the process. Expect to be confused the first few times. (Heck, *I* wrote it and *I'm* still confused at times.) Focus on each part rather than trying to understand the entire process in on go.
 
 ## Projection
 
+As explained earlier, the result set loader mechanism is designed to help with projection. Suppose that the query asks for columns ('b', 'a'). Suppose that that we are in a scan operator and that the reader works with a table that can provide rows ('a', 'c'). Several steps are needed to project the table schema to the query schema.
+
+The result set loader takes the project list. Each time the application (record reader in this case) asks to add a column, the result set loader consults its project list. Suppose the record reader adds column `a`. The result set loader notices that `a` is projected and thus creates a vector, writer column state and so on as described above.
+
+Then, the record reader asks to create column `c`. The result set loader finds that `c` is not projected. But, the record reader presumably wants to write the values anyway (such as for CSV.) So, the result set loader constructs a "dummy" column that has a dummy writer, but with no underlying vector.
+
+The example above illustrates work that must be done elsewhere: how to fill in the missing column `b`, and how to reorder the table columns into the order desired by the query. That is the job of the projection mechanism in the scan operator. (This discussion again highlights a key design philosophy: break tasks into small pieces, then build up the complete functionality via composition.)
+
 ## Harvest Operation
+
+
 
 ## Schema Versioning
 
