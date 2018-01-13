@@ -25,6 +25,18 @@ Originally, readers load all columns, then the Project operator removed those no
 
 ## Column Reordering
 
+### Arrays
+
+### Maps
+
 ## Vector Persistence
 
 ## "Schema Smoothing"
+
+## Components
+
+### SchemaPath Parsing
+
+### Wildcard Expansion
+
+### Explicit Projection Resolution
