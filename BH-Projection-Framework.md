@@ -142,7 +142,16 @@ In any event, we can now show the map projection lifecycle as we did for arrays:
 Query:            SELECT a, m.b, m.c ...
 Scan Project:     a, m(b, c)
 Reader:           "fred", {b: "123 Main St.", c: 12345}
-Project operator: EXPR$0: "fred", EXPR$1: "123 Main St.", EXPR$2: 12345
+Project operator: a: "fred", EXPR$0: "123 Main St.", EXPR$1: 12345
+```
+
+But, the following is the handling for maps as a whole:
+
+```
+Query:            SELECT a, m ...
+Scan Project:     a, m
+Reader:           "fred", {b: "123 Main St.", c: 12345}
+Project operator: a: "fred", m{b: "123 Main St.", c: 12345}
 ```
 
 Everything said about top-level columns applies in maps as well. Thus, if `m.d` is a column that does not exist in the table, the scan operator must create a null column and splice it into the map (so that the Project operator can then promote it to top level.) Map entries can also be other maps or columns.
