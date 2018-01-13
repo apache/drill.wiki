@@ -74,7 +74,7 @@ Array elements are handled in two steps. A query can request any number of eleme
 The project operator will then remove the unwanted elements. It does this by applying a seemingly odd rule: naming a array index implicitly creates a top-level column that contains that element. Thus, while the scanner may read array `c`, populated with all (or just the three) array elements, the project operator creates three distinct top-level columns, then discards the array. So:
 
 ```
-Query: SELECT     c[2], c[4], c[0] ...
+Query:            SELECT c[2], c[4], c[0] ...
 Scan Project:     c[0, 2, 4]
 Reader:           c["fred", "", "barney", "", "wilma"]
 Project operator: EXPR$0: "fred", EXPR$1: "barney", EXPR$2: "wilma"
@@ -111,9 +111,61 @@ This seems even more of a bug than a feature when considering maps. Suppose we h
   name: "bob",
   ship_addr: {
     street: "1234 Maple St.",
+    city: "Centerville",
+    zip: 12345 }
+  bill_addr: {
+    street: "9999 Nine Pines Way",
+    city: "Vacas Muertes",
+    zip: 12543 }
+  }
 ```
 
+Suppose I ask for the name and `bill_addr:
+
+```
+SELECT name, bill_addr FROM ...
+```
+
+I will get a `VarChar` and a `Map`.
+
+Suppose I just want to know the city and zip from the billing address:
+
+```
+SELECT name, bill_addr.city, bill_addr.zip FROM ...
+```
+
+I might expect to get a map, `bill_addr` with just two fields. What I actually get are three top-level fields: `name, EXPR$0, EXPR$`. This seems awkward: I can either get the entire map, or I blow up the map and get top-level columns.
+
+In any event, we can now show the map projection lifecycle as we did for arrays:
+
+```
+Query:            SELECT a, m.b, m.c ...
+Scan Project:     a, m(b, c)
+Reader:           "fred", {b: "123 Main St.", c: 12345}
+Project operator: EXPR$0: "fred", EXPR$1: "123 Main St.", EXPR$2: 12345
+```
+
+Everything said about top-level columns applies in maps as well. Thus, if `m.d` is a column that does not exist in the table, the scan operator must create a null column and splice it into the map (so that the Project operator can then promote it to top level.) Map entries can also be other maps or columns.
+
+Bottom line: projection must be recursive.
+
 ### Column Kind Validation
+
+We noted that Drill has three column projection formats:
+
+* Simple column: `c`
+* Array element: `c[2]`
+* Map member: `m.c`
+
+A reader should validate that the table column is actually of the same "kind" as the projected column:
+
+* Simple column: Any Drill type.
+* Array element: Must be a repeated Drill type, a list or a repeated list.
+* Map member: The parent column must be a map or repeated map.
+
+Most readers do not presently do this validation as it is, frankly, somewhat obscure. If the reader simply asks for the name of projected column `m.c[3]`, it will learn it is `m`, and can match an `INT` (say) of that name.
+
+The new projection mechanism does, in fact, do the above validation as part of the projection process.
 
 ## Table (Reader) Projection
 
