@@ -52,7 +52,68 @@ File Metadata    +-----|--|-|---->| c        |
 +----------+
 ```
 
+Logically, this is just a map of (source, source offset) pairs ordered by output columns. (But, the above picture is more impressive than a list of numbers...)
+
 ## Types of Projection
+
+Projection would be moderately challenging if we only had to handle top-level columns. Implement the mapping descried above, and we'd be done. But, Drill is far more powerful. Drill uses JSON as its native data model. This means we must deal with maps, arrays, lists and unions.
+
+Drill allows the following kinds of column expressions in the `SELECT` clause:
+
+* Simple column: `c`
+* Array element: `c[2]`
+* Map member: `m.c`
+* Combinations of the above: `m1.m2.c[3]`
+
+The simple column is handled via the mapping described above.
+
+### Array Projection
+
+Array elements are handled in two steps. A query can request any number of elements: `c[2], c[4], c[0]`. The scan operator either reads column `c` or not. So, the scan operator coalescences the array indexes into a single column projection, with an associated set of indexes: `c[0, 2, 4]`. The reader can decide to read only the specific elements (as in the CSV reader) or read all elements.
+
+The project operator will then remove the unwanted elements. It does this by applying a seemingly odd rule: naming a array index implicitly creates a top-level column that contains that element. Thus, while the scanner may read array `c`, populated with all (or just the three) array elements, the project operator creates three distinct top-level columns, then discards the array. So:
+
+```
+Query: SELECT     c[2], c[4], c[0] ...
+Scan Project:     c[0, 2, 4]
+Reader:           c["fred", "", "barney", "", "wilma"]
+Project operator: EXPR$0: "fred", EXPR$1: "barney", EXPR$2: "wilma"
+```
+
+While this makes sense from a SQL perspective, it seems it would be kind of nice to be able to ask for array elements while leaving them in their array structure. (This will be clearer for maps below.)
+
+In any event, the job of the scan project framework is simply to tell the reader that:
+
+* Column "c" is wanted.
+* Column "c" must be an array.
+* If the reader can help, we only need elements (0, 2, 4).
+
+### Map Projection
+
+Drill also allows the user to select specific map elements. Again, Drill maps these to top-level columns.
+
+Suppose we have the project list `m.a, m.b, m.c.d`. The projection mechanism parses these into a column reference tree that has one entry per map column. The result is: `m(a, b, c(d))`.
+
+Readers such as JSON and Parquet support maps ("objects" in JSON, structures in Parquet.) Here, it is important to remember how Drill implements "maps." If you are a Java, Python or JSON developer, you may read "map" as "a hash table of name/value pairs in which each map can have a distinct set of keys." Drill, however, implements maps more as structs in Impala or Hive: "a nested tuple in which each row has the same set of struct members." So, when you see the Drill "map" type, think "struct" instead.
+
+A reader generally reads rows and structs recursively. Projection anticipates this by representing the projection list for a row in exactly the same way as a projection list for a map. So, a reader can, say, identify that columns `x, m` are projected at the root (row) level. Then, the reader can learn that, within map `m`, columns `a, b, c` are projected. And so on.
+
+This reasoning shows that, when structs (maps) are involved, projection in the scan is worked out recursively with each row/map level applying the same rules. This is why the project mechanism parses maps into a tree.
+
+Readers can elect to read only the projected map members, or all map members and let Drill discard the unwanted ones. (The result set loader does the "discard" step by creating dummy writers for unwanted map members. This means that, in the result set loader, projection and dummy writers also form a recursive tree.)
+
+As with arrays, the Project operator moves referenced map members to the top level.
+
+This seems even more of a bug than a feature when considering maps. Suppose we have this structure:
+
+```
+{ customer_id: 10,
+  name: "bob",
+  ship_addr: {
+    street: "1234 Maple St.",
+```
+
+### Column Kind Validation
 
 ## Table (Reader) Projection
 
