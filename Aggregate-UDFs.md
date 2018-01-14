@@ -121,6 +121,15 @@ ALTER SESSION SET `planner.enable_hashagg` = false
 
 There is a performance impact from disabling Hash Aggregate: Drill must sort data in order to use the Streaming Aggregate. If your data is large enough to require spilling, then the added cost of the sort may be substantial.
 
+### Workarounds
+
+Although these workarounds have not been tested, possible ideas to implement complex aggregates include:
+
+* Volunteer to start a project to modify Drill's aggregate mechanism to provide the desired functionality.
+* Use thread-local storage to hold aggregate data. (Careful, however, that you cannot tell if you have two or more aggregates in the same thread. Even if you do, they won't run concurrently, so no synchronization is necessary. Knowing when to release data may be a challenge.) In this model, store an index key in a holder, then use that key to reference your on-heap data.
+* Use other tools for complex aggregates.
+* Other ideas?
+
 ## Framework for Simplified Testing
 
 **Caveat:** See the above note! Consider this section experimental and not for use in production code.
