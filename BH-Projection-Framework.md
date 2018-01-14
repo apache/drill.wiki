@@ -286,6 +286,63 @@ Note that this just a fudge. Reverse the order of tables and the fudge won't wor
 
 The schema smoothing exercise shows that we can throw code at the problem, but we cannot fundamentally solve it. Moving forward, it would be much better to back out the schema smoothing changes, and instead provide a deterministic way for users to specify a schema and instructions for how to handle missing columns in a deterministic way.
 
+## Projection Lifecycle
+
+The projection mechanism divides the work into a number of steps or phases.
+
+* Scan-level resolution
+* File-level resolution
+* Table-level resolution
+* Final projection
+
+### Scan-Level Projection
+
+Scan-level projection accepts a projection list in the form of a list of `SchemaPath` elements. It uses a schema path parser, `RequestedTupleImpl` to parse the list into the tree form discussed above. (That is, `a.b, a.c` becomes `a(b, c)` and so on.) Note that the `RequestedTupleImpl` is used both here an in the result set loader.
+
+Then, with the parsed columns, the scan-level projection analyzes each column, tagging it if it can be resolved before seeing either file or table information. For example:
+
+* If this is a CSV parser, recognize the special `columns[]` column.
+* Identify file metadata and partition directory columns.
+* Identify if the the query consists of just a wildcard.
+
+All other columns are left in an "unresolved" state, pending the next phase of resolution. 
+
+## Pluggable Column Parser
+
+The discussion above mentioned several "special" columns that Drill recognizes: `columns[]` and file metadata. However, `columns[]` is unique to CSV. File metadata applies only to file-based sources but not to, say, the Kafka reader. To avoid massive if-statements and unwanted tight coupling, the scan-level projection provides a generic framework for column parsing. Format-specific parsing rules reside in a pluggable column parser. Thus, there is a `columns[]` parser for CSV files and a file metadata parser or files. CSV files, in fact, use both parsers.
+
+## File-Level Resolution
+
+The next step in the resolution is done at the start of each new file (or other reader.) Metadata columns are resolved with the actual file name and directory information for the present reader.
+
+## Table-Level Resolution
+
+The final resolution step occurs when we learn the schema for a table. As noted earlier, we must handle two cases: "early" and "late" schema. In early schema, the reader determines the schema up front (as in Parquet.) In late schema, the reader figures out the schema as it goes along. Earlier designs handled the two cases separately. But, experience showed that the best approach is simply to wait for the first batch of data. At this point, regardless of how the schema was determined, we have a concrete schema and matching vectors.
+
+At this point, projection resolution takes two distinct paths:
+
+* If the query is a wildcard (`SELECT *`), then the output project list is the same as the table schema. (`WildcardSchemaProjection`)
+* If the query is explicit (a list of columns), then we must resolve the projection list against the table schema, filling in null columns for those not present in the table schema. (`ExplicitSchemaProjection`)
+
+The explicit projection must be done recursively down through maps (since the user can request (`a, m.b, m.c`).
+
+In either case, the result is a list (tree, actually) of fully-resolved columns in which each holds two numbers:
+
+* The destination index (which is implied by the column order).
+* The source (table, null, metadata) and source index.
+
+### Physical Projection
+
+The final step is to perform the physical projection: to assemble the output container based on the mapping provided by the projection list.
+
+### Schema Evolution
+
+The reader is free to change the schema at any time. (The only meaningful change is to add a column to the end of those that are already present: either in the top-level row or in a map.)
+
+Each time a new column appears, the table-level projection must be recomputed. Perhaps a column which was previously null can not be matched to the new table column. Or, if the query is a wildcard, the new column must be added to the output.
+
+This is another place that illustrates the precariousness of Drill's schema-free approach. Should we allow columns to be added? If we guessed `nullable INT` for a nullable column, is it helpful to later discover that it was really a `VARCHAR`? Should we allow readers to change column types, such as JSON changing from, say, `BIGINT` to `FLOAT8` when we see the value 10 followed by 10.1? Again, there is no good answer. While the solution implemented here has been tested (and so works at the code level), there is not assurance that the solution makes sense to the user. Yet again, having a schema would make this issue far, far more deterministic.
+
 ## Components
 
 ### SchemaPath Parsing
@@ -304,4 +361,3 @@ The schema smoothing exercise shows that we can throw code at the problem, but w
 ### Arrays
 
 ### Maps
-
