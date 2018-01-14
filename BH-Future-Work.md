@@ -1,0 +1,79 @@
+We've now taken the grand tour though the entire project and we can discuss futures.
+
+## The Path Forward
+
+We have two broad paths available to us:
+
+* Complete the current work
+* Rethink the work, borrowing the best bits, revising others.
+
+### Completing the Work
+
+The discussions here discussed not just how the code works, but *why* it was created as it was. The project spanned many months during which many issues arose, were discussed, and solutions adopted. For this reason, the project, as it exists, evolved to solve very specific issues that Drill presents.
+
+The path of least resistance is to complete the roll-out of the work up through the CSV and JSON readers, then to upgrade other important readers, such as Parquet. The [[pull request plan|BH Code Intro#Pull Request Plan]] discussed earlier works toward this goal.
+
+We've now seen that the project consists of a number of related modules. The pull request plan suggests to keep each PR (relatively) small by do a PR one module at a time. This should work better than the "big bang" approach tried on the earlier PR. (That PR took six months to review and commit, which is probably not as helpful as it could be.)
+
+Once the core readers are upgraded, attention can turn to other readers and operators as discussed below.
+
+### Rethink the Approach
+
+It should be clear, from the discussion and extensive unit tests, that the approach described here does, in fact, satisfy the goals we set out to achieve. But, we should always ask: but at what cost? Are we solving problems that don't need to be solved? (For example, perhaps it is easier to keep the dozen ways that readers to projection than to create a new framework.) Can we afford the cost of the PRs and the learning required to pick up the code? (Maybe the existing code has issue, but the issues are low priority and our time is better spent elsewhere.)
+
+In fact, perhaps there is a different way to solve the underlying issue: controlling batch size. With sufficient metadata, can we pick a reasonable row count that gets us close enough to our target without the complexity of the result set loader?
+
+And, in fact, is it necessary to control memory at all? Was the project originally on the right track to say that memory is essentially unlimited, and that having operators coordinate with one another is the right approach? (This author can't see how it would work, but perhaps others can.)
+
+Even if no major changes are actually made, the team should always question assumptions to look for simpler, more robust, more scalable solutions. Questioning assumptions is how this framework came about, and it is the way that the team can drive future improvements.
+
+The only ask is that, don't discard the work out of ignorance, out of a simple statement that "I don't see why we need this, so let's not do it." Please understand the issues (preferably even deeper than this author) and find the solutions that solve the underlying problems, but in a simpler, cleaner or more general way.
+
+## Next Steps
+
+After the present work is committed, two paths become open to the team:
+
+* Upgrade other readers
+* Upgrade other operators
+
+### Upgrade Readers
+
+The project chose to start with CSV (actually, the "compliant text") reader because it is simple and proved the basic concept. The project then tackled JSON because it is the hardest. (As noted, the work identified many unresolved design issues in the JSON reader.) All other readers fall somewhere in between.
+
+Readers where the focus of this project because readers are the largest source of batch size problems. While alternative solutions exist for internal (non-scan) operators, no solution exists for readers since, in general, readers do not know the size of incoming data until it is read.
+
+The logical progression is that each community member upgrades the readers that are important to them. MapR is Drill's primary sponsor, so perhaps MapR upgrades readers that are commercially important to MapR (such as the Parquet reader.) Other teams, at their convenience, upgrade other readers.
+
+The timing is flexible. Once the code is available, upgrades can happen at any time. But, once Drill moves to create an admission control solution, then Drill must be able to manage memory, and all readers must be upgraded or deprecated at that time. If any reader declines to limit its batch size, then the entire query may die because the fragment (and each operator in the fragment) will be forced to handle data beyond the budgeted memory size. The only three solutions at that time will be to either:
+
+* Turn off admission control for "unmanaged" readers.
+* Disable unmanaged readers when admission control is enabled.
+* Upgrade unmanaged readers so that they manage batch size.
+
+### Upgrade Other Operators
+
+Drills internal (non-scan) operators must also be upgraded, but here we have two choices.
+
+* Use the result set loader to write batches (and the corresponding reader to read batches), or
+* Use the "batch sizer" solutions employed in sort and hash agg to implement ad-hoc solutions.
+
+Frankly, the "batch sizer" solution is the simplest short-term solution if our focus is exclusively batch size control. (Efforts are underway using this approach.)
+
+The cost of upgrading existing operators will be high because:
+
+* The generated code that works with vectors must be replaced by generated code that works with result set readers and writers.
+* The code generation mechanism, including semantic analysis, must be changed to understand the higher-level view of batches.
+* Mechanisms that currently work at the vector level (such as transfer pairs) must be evolved to work with vectors created by the result set loader.
+* The ad-hoc projection, batch assembly, vector allocation code should be upgraded to use common mechanisms (perhaps derived from the work done for scans.)
+* To enable this work (and unit testing) the operators should evolve to use the common operator framework rather than providing ad-hoc iterator implementations in each operator.
+
+### Long-Term Architectural Goals
+
+The above work is not justified just for batch size control since a simpler alternative exists. Instead, the above work is justified only if we get more value. Some long-term architectural advantages include:
+
+* Once all operators use the result set readers and writers, we become free to enhance the underlying vector storage format. Perhaps we move to Arrow or to using fixed-sized buffers. Since only the generated accessor code deals with the vector memory layout, such changes become much easier to make.
+* If we with to improve code generation, we will have to understand and enhance the code generation framework. (Perhaps we move to plain Java. Perhaps we replace some generated code with "pre-written" code such as for copying rows of data.) If we are going to revisit code generation, we might as well generate code for the column accessors than continue to work directly with vectors.
+* As Drill matures, thorough unit testing becomes the only reliable way to ensure continued quality. The current approach of running a few system tests is stochastic: maybe tests find problems and maybe they don't. We'd need well-designed, blackbox tests that exercise all (or most) code paths. That can only be done via unit tests. If we must modify operator structure to allow such testing, we might as well use that opportunity to use the new operator framework, which enables us to more easily move to use the new column accessors.
+
+These are all complex architectural issues which are not at all obvious from a superficial task-oriented view of the code. For this reason, it may take years to understand the need for, and move toward, the above approaches. This again argues for using simpler (if less robust) solutions short-term.
+ 
