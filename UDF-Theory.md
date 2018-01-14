@@ -79,6 +79,12 @@ Some key things to know about holders:
 * Each holder has a `value` field (for primitives) or individual fields (for structured types).
 * Nullable holders have an `isSet` field that is set to 0 (`NULL`) or 1 (`NOT NULL`).
 
+Here, "cardinality" means (number of items.) Drill defines three kinds of cardinality for columns:
+
+* Required: Cardinality of exactly 1. Also called "non-nullable."
+* Optional: Cardinality of (0, 1). Also called "nullable."
+* Repeated: Cardinality of (0, n). Also called "repeated" or "array."
+
 Since we are querying JSON, our generated code will use Drill's `NullableBigIntHolder`. Here is a simplified view of that class:
 
 ```
