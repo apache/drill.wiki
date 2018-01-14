@@ -1,6 +1,6 @@
 In this section we will discuss the structure of a UDF. As we go along, keep in mind that a UDF is *not* just a Java function wrapped in a funny class structure. Instead, it is a DSL that happens to use Java syntax. Because of the way that Drill [[generates|UDF Theory]] code using the UDF, you are severely limited by what you can do in a UDF. However, we'll later propose a convenient [[structure|Simplified UDF Framework]] that gives you back the full power of Java.
 
-As we go, we will refer to the `log2` example discussed ((need link)).
+As we go, we will refer to the `log2` example discussed in the [[Debugging UDFs]] section.
 
 ## Declaring a UDF
 
