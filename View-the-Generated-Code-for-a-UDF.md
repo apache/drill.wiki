@@ -280,7 +280,7 @@ The generated class also handles key comparisons but the above omits that code f
 
 ## Hash Aggregate Example
 
-The [[]] section discusses a weighted average example and discussed how the Hash Aggregate maintains multiple aggregations in parallel by keeping intermediate values in value vectors. Below is the code generated for that example that shows that mechanism in action:
+The [[Aggregate UDFs]] section discusses a weighted average example and discussed how the Hash Aggregate maintains multiple aggregations in parallel by keeping intermediate values in value vectors. Below is the code generated for that example that shows that mechanism in action:
 
 ```
 2:      package org.apache.drill.exec.test.generated;
