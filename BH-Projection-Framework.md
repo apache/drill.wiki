@@ -246,18 +246,23 @@ If the project list is explicit, the projection mechanism builds the output vect
 
 The problem, however, is that Drill uses a linear search to look up columns by name, and this can be slow for queries with many columns. This projection framework guarantees a fixed order as a baby step toward eventually using the classic position-based indexing for Drill column references.
 
-## Specialized Projection
-
-* CSV
-* Files
-
-## Column Reordering
-
-### Arrays
-
-### Maps
-
 ## Vector Persistence
+
+Another odd aspect of Drill semantics is worth mentioning. Each Drill operator is both a record batch and an operator. As a record batch, the operator represents the "output batch" for that operator. Each downstream operator (or at least some) enforce a variant:
+
+* If the operator returns `OK` status, then the set of vectors is identical to those for the previous batch
+* Identity extends to the vectors: they must be the same Java objects as the previous batch
+* Only the buffers in the vectors can change from batch to batch.
+
+The above invariant is not too hard to maintain for some operators (project or filter, say.) But, for the scan operator, it is quite the challenge. The scan operator hosts a series of readers, each of which should be independent of the other readers. That is, the reader for `a.csv` should not know or care if it comes before, after, or in another fragment from that for `b.csv`. But, if `a.csv` and `b.csv` are hosted in the same scan operator, they must return the same set of vectors.
+
+In the original scan operator, the `Mutator` class attempts to handle this case. (It is not clear now readers that don't use the `Mutator` class achieve this invariant.)
+
+The revised projection framework uses a concept called the "vector cache." Each time that a reader asks the result set loader to create a column, the result set loader checks the vector cache to see if a vector for that column has already been created. Thus, if two files both have columns (a, b) of type `VARCHAR`, then they will use the same vectors to hold the data.
+
+Similarly, if the first file has (a, b), but the second file has only (a), and the user asks for (a, b), then the null column handler will retrieve b from the vector cache and use that existing vector to determine the type of the null column (assuming that the cached vector is nullable or repeated.)
+
+The vector cache implements a tree structure to recursively apply the above rules to maps, repeated maps, unions, repeated unions (AKA "lists"), and repeated lists.
 
 ## "Schema Smoothing"
 
@@ -288,3 +293,15 @@ The schema smoothing exercise shows that we can throw code at the problem, but w
 ### Wildcard Expansion
 
 ### Explicit Projection Resolution
+
+## Specialized Projection
+
+* CSV
+* Files
+
+## Column Reordering
+
+### Arrays
+
+### Maps
+
