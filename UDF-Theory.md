@@ -172,7 +172,7 @@ The Drill architects were concerned about the cost of an additional Java functio
 
 To avoid the cost of the function call, we have to inline the function. But, how can we do that? The answer turned out to be: by writing our own version of the JVM optimizer, but one that works at a level above byte codes.
 
-First, to avoid the need to parse the function signiture, we need a way to identify the input parameters and the output return value. Here is where Drill defiled a DSL based on selected bits of Java. Drill represents the function as a Java class, represents the arguments and return values as fields, and uses annotations to identify the purpose of each:
+First, to avoid the need to parse the function signature, we need a way to identify the input parameters and the output return value. Here is where Drill defined a DSL based on selected bits of Java. Drill represents the function as a Java class, represents the arguments and return values as fields, and uses annotations to identify the purpose of each:
 
 ```
   public static class BigIntBigIntAdd implements DrillSimpleFunc {
