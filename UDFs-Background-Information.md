@@ -31,5 +31,4 @@ To avoid excessive duplication, this page assumes you are familiar with the exis
 * [[View the Generated Code for a UDF]]
 * [[Function Matching Rules for UDFs]]
 * [[UDF Troubleshooting]]
-* [[Aggregate UDFs]]
 * [[Packaging and Deploying UDFs]]
