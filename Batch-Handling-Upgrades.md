@@ -14,12 +14,11 @@ The material here starts with concepts, then provides a tour of the various comp
 * [[Operator Framework|BH Operator Framework]]
 * [[Projection Framework|BH Projection Framework]]
 * [[Scan Framework|BH Scan Framework]]
-
-4. Row set loader. Concept of overflow. Column states. Vector states. Overflow processing. Vector allocation. Vector cache and multi-reader model.
-
-5. Operator framework. Split of concerns. Protocol adapter. Schema change detection.
-
-6. Projection framework. Concepts. Project lists. Null columns. Implicit columns. Assembling the output batch. Column information in projection list. Recursive projection in maps. Schema smoothing and persistence.
+* [[Mock Reader|BH Mock Reader]]
+* [[Easy Format Plugin|BH Easy Format Plugin]]
+* [[CSV (Compliant Text) Reader|BH Compliant Text Reader]]
+* [[JSON Reader|BH JSON Reader]]
+* [[Conclusion and Future Work|BH Future Work]]
 
 7. Mock reader. CSV reader. Easy format plugin. Concept of Parquet support.
 
