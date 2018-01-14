@@ -218,7 +218,7 @@ The core of a UDF is the `eval()` method, called once per row. For example:
   }
 ```
 
-As noted, the `eval()` method is not actually "called", it is instead copied inline into the generated code. This is why Drill must have visibility to both you object code (in order to get the annotations) and your source code (to inline the methods.)
+As noted, the `eval()` method is not actually "called", it is instead copied inline into the generated code. This is why Drill must have visibility to both your class (jar) files (in order to get the annotations) and your source code (to inline the methods.)
 
 Although your `eval()` method is inlined, it cannot access any information other than that passed in via the `@Param` arguments. Since the `@Param` arguments are holders, your function has no visibility to Drill value vectors or other internals.
 
