@@ -1,6 +1,6 @@
-Drill is a production, non-nonsense engine that does not waste time with fancy APIs, detailed error messages or nicities for developers. With Drill, you are working with a power tool and must respect it on its own terms, not on yours.
+Drill is a production, non-nonsense engine that does not waste time with fancy APIs, detailed error messages or nice-to-haves for developers. With Drill, you are working with a power tool and must respect it on its own terms.
 
-Nowhere is that clearer than when trying to diagnose problems with UDFs. Either you know what you are doing, or you spend hours trying to figure out what you did wrong. The notes here describe the many problems that the author encountered in the hope that they can save you effort if you make the same mistakes.
+Nowhere is that clearer than when trying to diagnose problems with UDFs. Either you know what you are doing, or you spend hours trying to figure out what you did wrong. The notes here describe the many problems that this author encountered in the hope that they can save you effort if you make the same mistakes.
 
 ## Drill Won't Find your UDF Class
 
