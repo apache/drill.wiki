@@ -85,11 +85,15 @@ This project started, in part, from a desire to address memory fragmentation in 
 
 C++ applications are subject to memory fragmentation because the follow the above patterns. Database systems written in C++ (such as Impala) solve the issue by allocing fixed size "buffers" that reside in a "buffer pool." Database systems have long shown that such a solution works well and avoids fragmentation.
 
+### Drill Challenges
+
 Java applications are not subject to fragmentation because the Java GC performs compaction and coalescing of free blocks. This prevents the issue of fragmentation by ensuring a steady supply of large spans of free memory (until the application allocates so many blocks that it exhausts heap.) Many Java developers (including Drill's) see GC as an unwanted cost, and look for alternatives.
+
+Fixed-size blocks work well for row-based systems: the system simply packs a block with rows until no more fit. Fixed-sized blocks are less obvious for columnar systems. Each column grows independently and each has different sized data. This is why Drill adopted a `malloc`-like approach. But, in so doing, Drill became subject to memory fragmentation. Is this a Catch-22?
 
 Drill uses direct memory to avoid GC costs. But, in so doing, Drill gave up the solution that allows random-sized allocations to work: compaction. So, to continue to use direct memory without compaction, Drill may find it necessary to follow most other database systems and adopt a memory model based on fixed-size blocks.
 
-Fixed-size blocks work well for row-based systems: the system simply packs a block with rows until no more fit. Fixed-sized blocks are less obvious for columnar systems. Each column grows independently and each has different sized data. This is why Drill adopted a `malloc`-like approach. But, in so doing, Drill became subject to memory fragmentation. Is this a Catch-22?
+### Fixed-Size Blocks for Drill
 
 One possible solution (for which a prototype exists) is to rethink the value vector. Today each value vector is represented as a single, variable-sized (but power-of-two sized) block. This leads to two issues:
 
@@ -112,6 +116,8 @@ Physical: [The quic][k brown ][fox jump][s over t][he lazy ][dog.....]
 The implementation can be based on power-of-two blocks. The example uses 8 bytes, but a real solution would use much larger. (The prototype found that 1 MB blocks amortize costs and are at least as fast as the current solution.) Power-of-two blocks allow a very simple indexing schema: just mask and shift similar to how SV4 vectors work.
 
 The prototype adds a simple caching scheme: writes happen sequentially, so the block reference need be resolved only when a block becomes full.
+
+### Simpler Memory Allocator
 
 Once fixed size blocks are implemented, various memory management designs become available. For example, if we decide to give each fragment x bytes of memory, then we are effectively giving the fragment (x / block size) blocks of memory. A block pool for the fragment can recycle those blocks:
 
