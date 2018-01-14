@@ -176,11 +176,75 @@ Most readers do not presently do this validation as it is, frankly, somewhat obs
 
 The new projection mechanism does, in fact, do the above validation as part of the projection process.
 
-## Table (Reader) Projection
+## Projection Components
 
-## Null Column Handling
+Once the projection analysis phase is complete, we have our projection columns parsed into three groups: table, nulls and file metadata. Three distinct mechanisms handle the three cases.
 
-## File Metadata (AKA "Implicit") Columns
+### Table (Reader) Projection
+
+Table projection is done inside the result set loader. That is, the result set loader allows the reader to a) query which columns are projected, and b) to create writers for the entire set of table columns, including unprojected columns.
+
+The scan projection mechanism then takes the data from the projected columns and maps it into the final, output container, merging the table columns with those from the other two mechanisms.
+
+### Null Column Handling
+
+The second mechanism handles null columns. This turns out to be a bit more complex than one might think. The null handling mechanism does the following:
+
+* Determines the type of the null column
+* Creates (or reuses) the vectors
+* Fills the vectors with nulls to match the table row count
+
+#### Null Column Type
+
+Drill traditionally uses nullable `INT` for null columns. But, suppose we are reading a column from CSV. If the column existed, it would be `VARCHAR`. So, logically, if the column does not exist in, say, file a.csv, we should create a nullable `VARCHAR` column so the types match with b.csv that does contain the column.
+
+By similar reasoning, nullable `INT` does not make sense for JSON either since JSON will never create an `INT` column. (JSON always creates `BIGINT` columns.) So, should the column be nullable `BIGINT` or maybe nullable `VARCHAR`? If JSON is reading in all-text mode, then clearly the column should be nullable `VARCHAR`, otherwise there is no right answer.
+
+Suppose the user has projected column `c[1]`. Should column `c` be created as nullable `INT` or as repeated int? Similarly, if the user projects column `m.c`, then column `c` should be a null column, but inside map `m`.
+
+Suppose that we are reading two files. The first file has columns (a, b, c). The second file does not contain `c`. Should the type of `c` be the same as in the first file, or should it revert to nullable `INT`?
+
+In most cases, all answers are wrong. Drill really needs an ability for the user to specify the type. However, until then, the projection framework chooses a type least likely to lead to a hard schema change. (That is, use hints from the kind of reader, from the project syntax, and from prior files to suggest the null column type.) Moving forward, Drill really needs strong schema rules so that the user can not only predict what Drill will do, but specify the outcome.
+
+### File Metadata (AKA "Implicit") Columns
+
+Drill provides file metadata columns of two kinds:
+
+* Information about the file itself (filename, fully qualified name, path and suffix.)
+* Partition directories.
+
+The file metadata manager, derived from existing implementations, resolves metadata columns.
+
+* The names of columns are specified in session options.
+* If the project list is explicit, add only the requested columns.
+* If the project list is a wildcard, add all metadata columns. (With an option to disable this feature if/when the planner can do the right thing. See below.)
+* Determine the deepest directory scanned in this present scan.
+* Gather information for each file as the file is scanned.
+* Populate the vectors with data to match the row count of the table batch.
+
+The handling of wildcards is surprising (at least to this developer.) If we say:
+
+```
+SELECT *, filename FROM my.csv
+```
+
+Calcite applies a rule that says "wildcard plus anything is a wildcard", so Calcite rewrites the above query as:
+
+```
+SELECT * FROM my.csv
+```
+
+Since we don't know if the user wanted the metadata columns or not, we must select all of them in the reader. Then, the Project operator will discard those that are not wanted. This is, obviously, a horrible performance hit. So, the best solution is to convince Calcite that some columns are special and should not be folded into the wildcard. This is left as an exercise for later.
+
+For now, the metadata mechanism follows the existing rules of including all metadata columns when the query is a wildcard. However, an option exists to turn off this behavior, anticipating that Calcite will eventually be fixed.
+
+### Column Merger
+
+Once the three mechanisms have populated their respective columns, the projection mechanism assembles the columns into the output batch in the order requested in the project list. Or, for a wildcard query, in the order (table columns, file metadata columns, partition columns). (Note that this order restores the order prior to Drill 1.12. Jinfeng reversed the order in the 1.12 release.)
+
+If the project list is explicit, the projection mechanism builds the output vector container with columns in the requested order. At present, this is not actually necessary as Drill expects columns to be in random order; Drill does not apply a specific column order until the Screen operator.
+
+The problem, however, is that Drill uses a linear search to look up columns by name, and this can be slow for queries with many columns. This projection framework guarantees a fixed order as a baby step toward eventually using the classic position-based indexing for Drill column references.
 
 ## Specialized Projection
 
@@ -196,6 +260,26 @@ The new projection mechanism does, in fact, do the above validation as part of t
 ## Vector Persistence
 
 ## "Schema Smoothing"
+
+Drill tries to be schema-free when reading data, but it is very much schema-full internally. This disconnection between aspiration and operation sets up a number of interesting dynamics. Suppose we read three files:
+
+* (a, b, c)
+* (a, b)
+* (b, c)
+
+When we read the first file, we project all three columns (assuming a wildcard projection). When we get to the second table, what do we do? Do we project only columns a and b? Or, do we remember that we used to have, and continue to project c, but filled with nulls?
+
+What happens if column b changes types? Starts as, say nullable int, then becomes non-nullable int. Should we handle this case? (We can't handle the reverse case, obviously.)
+
+Suppose we were to have an explicit project list of (a, b, c). Would our decisions be different? When we notice that column c is not in the second table, should we continue to use the type from the first or should we change the type to Drill's traditional nullable int?
+
+There are no good answers. Since these operations are ambiguous, and really depend on what the user wants, there is no fixed correct answer. Instead, all we can do is take guesses and try to fudge individual cases.
+
+This project tried to implement a number of the above ideas in support of an idea called "schema smoothing": don't cause a schema change exception if there is a path that prevents it. In the above, we continue to use the type of column c for the second file, and the previous type of column a for the third file.
+
+Note that this just a fudge. Reverse the order of tables and the fudge won't work.
+
+The schema smoothing exercise shows that we can throw code at the problem, but we cannot fundamentally solve it. Moving forward, it would be much better to back out the schema smoothing changes, and instead provide a deterministic way for users to specify a schema and instructions for how to handle missing columns in a deterministic way.
 
 ## Components
 
