@@ -7,6 +7,8 @@ The generated code is written to the `drillbit.log` file when the proper logging
 * Logger: `org.apache.drill.exec.compile.JaninoClassCompiler`
 * Level: `DEBUG`
 
+The code is written on each node where it is generated (which typically is all nodes, for a fully parallelized query.) The code is written during execution time (not plan time.)
+
 ### Enable Logging for Drill Server
 
 To enable the above logging in your Drill server, locate the `$DRILL_HOME/conf/logback.xml` file. (Or, if you are using a site directory, look in `$SITE_DIR/logback.xml`.)
