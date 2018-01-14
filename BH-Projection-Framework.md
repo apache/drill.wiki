@@ -23,6 +23,8 @@ Projection provides information for other parts of the scan:
 * The list of null columns for the null column builder.
 * The list of file metadata columns for the file metadata builder.
 
+The `ScanSchemaOrchestrator` class coordinates the tasks described below.
+
 ### Building the Output
 
 We've noted three groups of columns: "table" columns, null columns and file metadata columns. The scan framework builds these separately. (Each reader need not worry about the null and file metadata columns: there is only one right way to create them.) Suppose we have the following query:
@@ -263,29 +265,6 @@ The revised projection framework uses a concept called the "vector cache." Each 
 Similarly, if the first file has (a, b), but the second file has only (a), and the user asks for (a, b), then the null column handler will retrieve b from the vector cache and use that existing vector to determine the type of the null column (assuming that the cached vector is nullable or repeated.)
 
 The vector cache implements a tree structure to recursively apply the above rules to maps, repeated maps, unions, repeated unions (AKA "lists"), and repeated lists.
-
-## "Schema Smoothing"
-
-Drill tries to be schema-free when reading data, but it is very much schema-full internally. This disconnection between aspiration and operation sets up a number of interesting dynamics. Suppose we read three files:
-
-* (a, b, c)
-* (a, b)
-* (b, c)
-
-When we read the first file, we project all three columns (assuming a wildcard projection). When we get to the second table, what do we do? Do we project only columns a and b? Or, do we remember that we used to have, and continue to project c, but filled with nulls?
-
-What happens if column b changes types? Starts as, say nullable int, then becomes non-nullable int. Should we handle this case? (We can't handle the reverse case, obviously.)
-
-Suppose we were to have an explicit project list of (a, b, c). Would our decisions be different? When we notice that column c is not in the second table, should we continue to use the type from the first or should we change the type to Drill's traditional nullable int?
-
-There are no good answers. Since these operations are ambiguous, and really depend on what the user wants, there is no fixed correct answer. Instead, all we can do is take guesses and try to fudge individual cases.
-
-This project tried to implement a number of the above ideas in support of an idea called "schema smoothing": don't cause a schema change exception if there is a path that prevents it. In the above, we continue to use the type of column c for the second file, and the previous type of column a for the third file.
-
-Note that this just a fudge. Reverse the order of tables and the fudge won't work.
-
-The schema smoothing exercise shows that we can throw code at the problem, but we cannot fundamentally solve it. Moving forward, it would be much better to back out the schema smoothing changes, and instead provide a deterministic way for users to specify a schema and instructions for how to handle missing columns in a deterministic way.
-
 ## Projection Lifecycle
 
 The projection mechanism divides the work into a number of steps or phases.
@@ -331,9 +310,13 @@ In either case, the result is a list (tree, actually) of fully-resolved columns 
 * The destination index (which is implied by the column order).
 * The source (table, null, metadata) and source index.
 
+See `SchemaLevelProjection` for the overall implementation.
+
 ### Physical Projection
 
 The final step is to perform the physical projection: to assemble the output container based on the mapping provided by the projection list.
+
+The `ResolvedTuple` class holds the resolved columns for a row or map, and coordinates building the output container for that tuple.
 
 ### Schema Evolution
 
@@ -343,21 +326,34 @@ Each time a new column appears, the table-level projection must be recomputed. P
 
 This is another place that illustrates the precariousness of Drill's schema-free approach. Should we allow columns to be added? If we guessed `nullable INT` for a nullable column, is it helpful to later discover that it was really a `VARCHAR`? Should we allow readers to change column types, such as JSON changing from, say, `BIGINT` to `FLOAT8` when we see the value 10 followed by 10.1? Again, there is no good answer. While the solution implemented here has been tested (and so works at the code level), there is not assurance that the solution makes sense to the user. Yet again, having a schema would make this issue far, far more deterministic.
 
-## Components
+## "Schema Smoothing"
 
-### SchemaPath Parsing
+Drill tries to be schema-free when reading data, but it is very much schema-full internally. This disconnection between aspiration and operation sets up a number of interesting dynamics. Suppose we read three files:
 
-### Wildcard Expansion
+* (a, b, c)
+* (a, b)
+* (b, c)
 
-### Explicit Projection Resolution
+When we read the first file, we project all three columns (assuming a wildcard projection). When we get to the second table, what do we do? Do we project only columns a and b? Or, do we remember that we used to have, and continue to project c, but filled with nulls?
 
-## Specialized Projection
+What happens if column b changes types? Starts as, say nullable int, then becomes non-nullable int. Should we handle this case? (We can't handle the reverse case, obviously.)
 
-* CSV
-* Files
+Suppose we were to have an explicit project list of (a, b, c). Would our decisions be different? When we notice that column c is not in the second table, should we continue to use the type from the first or should we change the type to Drill's traditional nullable int?
 
-## Column Reordering
+There are no good answers. Since these operations are ambiguous, and really depend on what the user wants, there is no fixed correct answer. Instead, all we can do is take guesses and try to fudge individual cases.
 
-### Arrays
+This project tried to implement a number of the above ideas in support of an idea called "schema smoothing": don't cause a schema change exception if there is a path that prevents it. In the above, we continue to use the type of column c for the second file, and the previous type of column a for the third file. (See `SchemaSmoother`.)
 
-### Maps
+Note that this just a fudge. Reverse the order of tables and the fudge won't work.
+
+The schema smoothing exercise shows that we can throw code at the problem, but we cannot fundamentally solve it. Moving forward, it would be much better to back out the schema smoothing changes, and instead provide a deterministic way for users to specify a schema and instructions for how to handle missing columns in a deterministic way.
+
+## Unit Tests
+
+The mechanism described above is complex: far more complex than anticipated when starting the project. As it turned out, most of the details were not apparent from reading the existing code; they instead emerged only from running tests. As a result, unit testing was a vital part of the development of this module. Testing started by running many possible use cases through the code to find holes. This was particularly fruitful when expanding the code from a single flat row to a tree of rows, maps, unions, etc.
+
+Then, as the code matured, the CSV and JSON readers were updated, existing system tests run, and failures analyzed. This pointed out may additional obscure cases (such as the need to project map elements). Unit tests were added to the test framework for this module to cover the new cases, and the code was evolved to pass these new use cases.
+
+If you find yourself working in this area, the only path forward to preserve your sanity is to use TDD: write the tests before (or shortly after) changing the code. Create test cases not just for the one use case of interest, but for all variations of that case.
+
+To drive the point home: this module is too complex to make a change, run a query or two, and declare victory. Thorough unit testing is the only way to keep this code in good shape. 
