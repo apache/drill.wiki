@@ -105,9 +105,25 @@ Some things to note:
 * We implement the common convention that null values are ignored for averages.
 * Since we ignore nulls, we may have a zero count. In this case, we define the average to be 0. (We could define a nullable output and set the average to null if we preferred.)
 
+## Object Holders
+
+Drill provides a holder called the `ObjectHolder`. While all the other holders contain only primitive Java types, the `ObjectHolder` can contain a Java object. This seems like an escape hatch to allow us to use Java objects as working values for an aggregate UDF. Indeed, examples exist to show this usage, and Drill's own Decimal AVG, MIN and MAX functions use this approach.
+
+Unfortunately, the `ObjectHolder` should no longer be used. It works only when the aggregate values remain in memory. It fails when Drill tries to spill working values to disk. Since Drill 1.11 added spilling to the Hash Aggregate operator, Drill does, in fact, now spill intermediate values.
+
+Thus, if you use the `ObjectHolder`, your code will work for small data sets. It will also work for sorted queries that use the Streaming Aggregate operator. But, your query will fail with an `UnsupportedOperationException` if your data is large enough that the Hash Aggregate must spill.
+
+A possible work-around is to disable the Hash Aggregate:
+
+```
+ALTER SESSION SET `planner.enable_hashagg` = false
+```
+
+There is a performance impact from disabling Hash Aggregate: Drill must sort data in order to use the Streaming Aggregate. If your data is large enough to require spilling, then the added cost of the sort may be substantial.
+
 ## Framework for Simplified Testing
 
-((Caveat: don't try this at home until we sort out whether Drill can spill object vectors...))
+**Caveat:** See the above note! Consider this section experimental and not for use in production code.
 
 We discussed earlier the value of strong unit testing. Clearly, we can't test the above aggregate function without running queries, and we certainly can't step through the code. The example was chosen for its simplicity. But, testing and debugging becomes increasingly important as your functions grow more complex (and, the complex functions are the most valuable.)
 
