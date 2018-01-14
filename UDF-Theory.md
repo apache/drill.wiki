@@ -77,7 +77,7 @@ Some key things to know about holders:
 
 * There is one holder type for each combination of Drill type and cardinality.
 * Each holder has a `value` field (for primitives) or individual fields (for structured types).
-* Nullable holders have an `isSet` field that is set to 0 (`NULL`) or ` (`NOT NULL`).
+* Nullable holders have an `isSet` field that is set to 0 (`NULL`) or 1 (`NOT NULL`).
 
 Since we are querying JSON, our generated code will use Drill's `NullableBigIntHolder`. Here is a simplified view of that class:
 
