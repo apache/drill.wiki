@@ -10,7 +10,7 @@ Drill has the job of starting with a SQL statement of the form:
 SELECT log2(4) FROM (VALUES (1))
 ```
 
-And producing the [[generated code|UDF Theory]] discussed in the previous section. A key aspect of that task is to find an implementation for the `log2` function. To do that, Drill creates an internal function registry of all functions known to Drill. These include "built-in" functions, "static" UDFs (given to Drill as jar files) and "dynamic" UDFs (loaded at run time.)
+From which it must produce the [[generated code|UDF Theory#The Generated Code]] discussed in the previous section. A key aspect of that task is to find an implementation for the `log2` function. To do that, Drill creates an internal function registry of all functions known to Drill. These include "built-in" functions, "static" UDFs (given to Drill as jar files) and "dynamic" UDFs (loaded at run time.)
 
 In each case, Drill is given a collection of Java class files. Drill has to sort though them all to find those that implement Drill functions (including UDFs.) To do that, Drill requires that functions include an annotation:
 
@@ -41,13 +41,13 @@ Function names need follow very few rules:
 * _Should_ not duplicate a SQL keyword.
 * Must not duplicate Drill built-in function or UDF you have imported (except that you can declare multiple functions of the same name, but with different argument types.)
 
-You can us an invalid or duplicate identifier, but you must [escape](http://drill.apache.org/docs/lexical-structure/#identifier-quotes) the name. (Quoting does not help, however, if your function name duplicates another.) For example, we can name our function something like `++` as long as we quote it:
+You can us an identifier which is invalid for SQL, but if so, you must [escape](http://drill.apache.org/docs/lexical-structure/#identifier-quotes) the name. For example, we can name our function something like `++` as long as we quote it:
 
 ```
 SELECT `++`(1) FROM VALUES(1);
 ```
 
-Quoting is, however, a nuisance, so instead follow the naming rules to choose a valid, unique name.
+Quoting is, however, a nuisance, so instead follow the naming rules to choose a valid name which does not duplicate an existing function name or SQL keyword.
 
 ### Multiple Names
 
@@ -93,7 +93,7 @@ The relationship between scope and interface is:
 
 In the [[theory|UDF Theory]] section, we discussed the most common rule for handling nulls: "if any input value is null, then the output is also null." The rule is so common that Drill will do the work for you, as shown in the simplified examples on that page. The result is that, if your function follows that rule, your function is called only when all the inputs are non-null. To select this mode, we specify `nulls = NullHandling.NULL_IF_NULL`.
 
-On the other hand, there may be cases were that rule does not apply. For example, suppose we are implementing the Boolean `OR` operation. If the first argument is `TRUE`, then the result is also `TRUE` regardless of the value of the second argument. In this case, we specify `nulls = NullHandling.INTERNAL`.
+On the other hand, there may be cases where that rule does not apply. For example, suppose we are implementing the Boolean `OR` operation. If the first argument is `TRUE`, then the result is `TRUE` regardless of the value of the second argument. In this case, we specify `nulls = NullHandling.INTERNAL`.
 
 ## Declaring Parameters and Return Value
 
