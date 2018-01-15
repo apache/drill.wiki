@@ -2,7 +2,7 @@ As previously mentioned, this project upgraded two readers to test out the vario
 
 ## Requirements
 
-To understand the JSON work, it is best to start with requirements.
+Let's start with requirements.
 
 * Use the Jackson JSON parser to produce a stream of JSON tokens.
 * Create a record batch schema based on the type of the first value.
@@ -81,6 +81,19 @@ The bulk of the actual JSON parsing work resides in the new [`parser`](https://g
 
 Briefly, the semantic parser creates a parse tree to parse each JSON element. Thus, there is a parser for the root object, another for each field, and more for nested maps. The idea is to use a separate class for each JSON element, then combine them into an overall parse tree for the file. This approach contrasts with the flags-and-states approach of the prior version: it kept track of differences by setting a large variety of flags. That approach, however, is very difficult to maintain, enhance and unit tests, hence the revised approach.
 
+### Design Approach
+
+The prior JSON reader has two notable characteristics:
+
+* Much of the JSON structure is represented in the "complex writers".
+* The JSON parser uses a large collection of flags to handle the various parse states.
+
+Unlike the older complex writers, the result set loader makes no assumptions about how a reader wishes to structure its data. As indicated by recent JIRA tickets, we want slightly different rules for Parquet (declare types as required) than we want for JSON (all types must be optional.) With the old approach, we must add flags and modes to get the complex writes to behave differently for different readers.
+
+The revised approach separates concerns. The result set loader simply loads columns, and has no opinion about the structure of the data (other than it be valid for Drill.) Semantic rule about data models are pushed into each reader where they belong.
+
+Thus, for the JSON loader, it is the reader that decides data types, handles complex structures and so on. In particular, the "parse nodes" in the new design do a bit more work than in the old JSON reader, but the result set loader does less work than the old complex writers.
+
 ### JSON Loader Implementation
 
 The [`JsonLoaderImpl`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/store/easy/json/parser/JsonLoaderImpl.java) class is the core of the semantic processor. It:
@@ -104,7 +117,7 @@ Third, the parser cannot handle look-ahead. Look-ahead, however, is often needed
 
 In general, look-ahead is difficult because we have to buffer the value of prior tokens. Fortunately, when parsing JSON, the only tokens that are subject to look-ahead are simple tokens such as `{`, `[`, and so on. So, the token iterator caches only simple tokens, but not token values.
 
-### Parse Node
+## Parse Nodes
 
 The semantic parser is based on the idea of a parse tree. Each node in the tree parses one JSON element, then passes control to child nodes to parse any contained elements. The idea is classic parser theory, but the implementation requires a bit of explanation. As we noted, the Jackson parser does syntax validation. All the semantic parser has to do is handle the meaning of the tokens (hence the name.)
 
@@ -177,16 +190,33 @@ Most of the complexity in the object parser class deals with the ambiguities tha
 | NUMBER_INT | IntParser | BIGINT |
 | NUMBER_FLOAT | FloatParser | FLOAT8 |
 | STRING | StringParser | VARCHAR |
+| Any (text mode) | TextParser | VARCHAR |
 
 Drill provides an "all-text" mode for JSON in which all scalar types are parsed as text. This mode can handle some type variation (10 and 10.1, say), but cannot handle variation from, say a scalar to an object. The `TextParser` class handles this case.
 
 ### Array Parser
 
-JSON allows arrays of any of the JSON types.
+JSON allows arrays of any of the JSON types. All array parsers derive from the [`ArrayParser`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/store/easy/json/parser/ArrayParser.java). Array parsing is built up via composition of a parser for the array as a whole, plus a parser for the specific element type.
 
-JSON also allows hetrogeneous arrays.
+| JSON Element Type | Array Parser Class | Drill Type |
+| ----------------- | ------------------ | ---------- |
+| TRUE, FALSE | ScalarArrayParser + BooleanParser | TINYINT |
+| NUMBER_INT | ScalarArrayParser + IntParser | BIGINT |
+| NUMBER_FLOAT | ScalarArrayParser + FloatParser | FLOAT8 |
+| STRING | ScalarArrayParser + StringParser | VARCHAR |
+| Any (text mode) | ScalarArrayParser + TextParser | VARCHAR |
+| OBJECT | ObjectArrayParser + ObjectParser | MAP |
+| ARRAY | RepeatedListParser + element parser | (repeated) LIST |
+
+JSON also allows hetrogeneous arrays as described in the List Vector section below.
+
+In general, the array parser handles the array as a whole while the element parser parses each value. The array parser can handle `null` in place of the array; this simply translates to an empty array.
 
 ### Multi-Dimensional Arrays
+
+JSON supports arrays to any depth. Drill has the special (and oddly named) `RepeatedListVector` for this case. (The name `Repeated` is, I suppose, in contrast to the "non-repeated" (but still repeated) `List` vector. You'll get used to it...) The repeated list vector is really a "repeated repeated something vector": it provides another layer of offset vector on top of a repeated type that carries its own offset vector. (By the way, Arrow has done a fine job of cleaning up this mess: arrow has just one `LIST` type that can be a list of anything, even other lists.)
+
+So, to handle a multi-dimensional list, we have a `RepeatedListParser` for the outer dimensions, then we have an `ArrayParser` to parse the innermost dimension. This division of labor, while clunky to describe, turned out to be the cleanest implementation.
 
 ## Ambiguous Elements
 
