@@ -127,21 +127,97 @@ This is best illustrated by looking at unit tests. See, for example [`TestFileSc
 
 ## Framework Internals
 
+Let's now examine the internals that comprise the scan framework.
+
+### Scan Operator
+
+We've already discussed the scan operator: [`ScanOperatorExec`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/ScanOperatorExec.java). It has been reduced to a state machine that steps through a set of readers, managing each. We've discussed the classes that assist with this task.
+
 ### Abstract Framework
 
-### 
-### Reader Shim
+The scan operator delegates application-specific tasks to an instance of the [`ScanOperatorEvents`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/ScanOperatorEvents.java) interface.
 
+The scan [`framework`](https://github.com/paul-rogers/drill/tree/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/framework) provides concrete implementation: [`AbstractScanFramework`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/framework/AbstractScanFramework.java). This class acts as a bridge to the projection and result set loader mechanism via a reference to the [`ScanSchemaOrchestrator `]() class. The abstract class also provides a set of configuration options such as:
 
-## Components
+* The default type for null columns
+* Whether to mimic the Drill 1.12 placement of partition columns, or to follow Drill 1.11 practice and put them at the end of the row.
+* Specify batch sizes (row count, byte size).
+* Specify the projection from the physical plan.
 
-### `ScanOperatorExec`
-### `RowBatchReader`
+The [`ManagedReader`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/framework/ManagedReader.java) interface provides an alternative reader interface that is aware of the result set loader via the [`SchemaNegotiator`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/framework/SchemaNegotiator.java) described above.
+
+Various implementation classes glue the pieces together. Of these, the [`ShimBatchReader`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/framework/ShimBatchReader.java) is of interest. It implements the scan operator's reader interface to wrap the managed reader interface. This seems a bit odd, but it allows the scan operator to remain simple, while allowing the managed reader to offer the services we've discussed.
+
+### File Framework
+
+Most readers read from files. The [`file`](https://github.com/paul-rogers/drill/tree/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/file) framework provides file-related services, such as the Drill file system, the "`FileWork`" object that describes the file block to scan, and so on.
+
+### Columns Framework
+
+The [`columns`](https://github.com/paul-rogers/drill/tree/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/columns) framework extends the files framework to handle the `columns[]` column unique to the text (CSV) reader. The semantics of `columns[]` turn out to be surprisingly complex. For example:
+
+* A query can contain either references to the `columns` column, or to named columns, but not both.
+* A query can contain multiple references to columns indexes: `columns[2], columns[4]`, but not multiple references to the top-level `columns` column.
+* If a query references `columns`, but the CSV has headers, ignore the headers.
+* If a query contains the wildcard, then the wildcard is treated as `columns` for files without headers, but the full list of headers for files with columns.
+* The type of `columns` is always repeated VarChar.
+
+Since these rules are really independent of any particular reader, they are implemented in a framework. (This means that a community user could, say, use the columns framework to read a custom log file format.)
 
 ## Schema Fast Path
 
+Multiple references in Drill JIRAs and private conversations exist to a "fast schema path." Presumably the idea is that each operator must return its schema on the first call to `next()` so that Drill can provide the schema to the client. Since Drill has evolved to not write down design decisions, it has been hard to identify if this is, or is not, the current design.
+
+The scan framework assumes that fast schema is desired. As a result, the scan operator provides special handling to ensure that the first batch returns schema, but no data.
+
+* If the first reader plays the "fast schema" game, then it will return an empty batch with only schema. This is passed downstream.
+* If the same reader happens to be the second one in the scan operator, then the empty batch is simply discarded.
+* If the first reader returns a batch with data, then the scan operator sets the data aside and creates an empty batch with only schema.
+
+Unit tests show that the mechanism works as designed.
+
+However, after updating the CSV reader, several system tests failed. It turned out that those tests were anticipating that the test query would return just one batch (with data and schema.) It was at this point that we began to wonder if Drill did, actually, implement a fast schema path. It may be that that work was done only for a `LIMIT 0` query.
+
+In any event, the full functionality exists and the system tests were updated where necessary to account for the schema-only batch. Still, if the "fast schema" is not required, it would be easy to add a setting for the scan operator, normally off, that skips the "fast schema" work.
+
 ## Empty Readers
+
+Jinfeng recently did work on empty batches. A large discussion at the time centered around what to do with readers that return no data. Should the resulting empty batch cause a schema change (and thus fail) the query? A strong case can be made. If a JSON file is empty, then it has no schema, and the correct result is to combine an empty schema with a non-empty one and fail the query.
+
+Another argument was that empty batches should be ignored. An empty JSON file has no data, and so no data should not cause the query to fail.
+
+Still another argument came from the JDBC case. JDBC can provide a schema (as can Parquet.) If one fragment receives a schema of (a, b, c) with no data, but other fragments receive a schema of (a, b) with data, shouldn't we forward the empty batch to the rest of the query, and fail the query with a schema change, so that the user knows he was trying to work with multiple different schemas?
+
+There is no good answer. Well, there is a good answer, but it requires the user to specify their intention by providing a schema that the query should use.
+
+In the mean time, the revised scan operator implements the following rules:
+
+* If the `open()` call for a reader fails, the scan (and thus the query) fails.
+* If the `open()` call for a reader returns `false`, the scan operator interprets this as "I've got nothing for you, Move along. Nothing to see here" and silently skips that reader.
+* If the `open()` call for a reader returns `true`, then the scan operator will consider whether the reader provided an "early schema" when asking for the first batch of data.
+* If the first call to `next()` returns EOF, then the scanner will hold onto the current schema (if there is one) or will silently skip the reader (if no schema.)
+* If the first call to `next()` indicates it has data, then the scan operator uses the reader's schema as the "fast schema" schema for the scan operator, if the is is the first reader.
+* If the scan operator ends up skipping all readers, then the schema for the scan operator is that of the first reader that had a schema. The scan operator returns `OK_NEW_SCHEMA` with that schema, followed by `NONE`.
+* Else, the scan operator skips all readers, and found no schema, then the scan operator returns `NONE` (Jinfeng's "fast NONE.")
+* Else, if at least one reader had data, that is returned as usual (`ON_NEW_SCHEMA`, `OK`\*, `NONE`.)
+
+The above logic is complex, but does seem to be the best compromise available until Drill has an actual schema available.
+
+## Schema Handling
+
+The above discussion alluded to schema handling, at least for the "fast schema" path. In the general case, the scan operator uses new mechanisms to track schema changes.
+
+* Within each reader, the result set loader tracks schema changes by providing a schema version after each "harvest." An increased schema version number is an internal indication of a schema change.
+* The scan operator, as discussed earlier, attempts to perform "schema smoothing" to avoid gratuitous schema changes. (An example discussed earlier is retaining the type of a previous column when a later reader omits that column.)
+* The operator framework tracks the schema of each new output batch by comparing schemas. This mechanism detects schema changes across readers.
+* The operator framework translates schema changes between output batches into the Drill iterator framework `OK` and `OK_NEW_SHEMA` statuses.
+
+Again, the above is complex because Drill claims to be schema-free (on input), but has a rigid schema internally, and has no specified design or rules for handling schemas. Providing the user with an ability to specify a schema would (as has been said several times) go a long way towards simplifying and rationalizing the above mechanisms.
 
 ## Improvements
 
 The scan framework works and satisfies its requirements. However, it feels just a bit clunky. There is an opportunity to streamline it as we gain experience.
+
+And, as has been mentioned over and over, the ability for a user to specify a schema will go a long way to eliminating the confusion and complexity about how Drill should handle schema changes.
+
+Finally, having a written design for how things work will avoid the oscillations and confusions that arise in projects with no written records. (Writing has been generally acknowledged as a much more powerful way to pass information from one generation to the next than older oral traditions.)
