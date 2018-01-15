@@ -224,18 +224,86 @@ All of the above would be really quite simple if JSON were well-behaved. But, JS
 
 * Runs of nulls before seeing a type
 * Runs of empty arrays before seeing a type
+* Runs of nulls, followed by runs of empty arrays, followed by runs of empty 2D arrays, and so on.
 
-## Design Flaws
+First, let's take a step back and understand the problem. JSON is a universal data model. Drill uses a relational model, but claims to support all of JSON. JSON supports features that make no sense in a relational model. Without some kind of external schema, there is no "right" answer for ambiguous scenarios such as the above. All we can do is provide a series of hacks and workaround, then hope that they are sufficient.
 
-## Experimental Workarounds
+### Null Type Parser
 
-### Null Handling
+Suppose our parser is presented with the following:
 
-### Empty List Handling
+```
+{ a: null }
+... 1000 more records ...
+{ a: null }
+{ a: 10 }
+```
 
-### Ambiguous Type Handling
+In general, we have to choose a data type on the first record. But, that record lists column `a` as `null`. `null` what? We don't know, and won't know until we've read the 1000+ records until the `10` finally appears.
 
-* Type negotiator
+The existing JSON reader simply guesses a type (nullable `INT`?). The revised JSON reader uses a trick. It defers deciding on a type until the first non-null value appears. The `NullTypeParser` class handles this case: it accepts `null` values, but as soon as it sees a non-null value, it chooses the proper data type, creates the needed vector, and replaces itself with the proper parser node. This works because JSON types are always nullable, and Drill can "back-fill" null values (because `NULL` is the default state for nullable values.)
+
+### NullArrayParser
+
+Now, suppose instead of the above, we have:
+
+```
+{ a: null }
+... 1000 more records ...
+{ a: [] }
+... 1000 more records ...
+{ a: null }
+{ a: [ 10 ] }
+```
+
+That is, as above, we have a run of nulls. We handle those as above. Then, we discover a record with an empty array. (We can also discover this directly without the preceding nulls.) We know we have an array, but what kind of array? Again, we won't know until we see an actual value.
+
+As with the above case, once we see that the value is an (empty) array, we create an instance of the `NullArrayParser` class. This class accepts either `null` values or empty arrays. Once it sees an element value, it replaces itself with the proper array parser.
+
+Note that we can play this game to any level:
+
+```
+{ a: null }
+{ a: [] }
+{ a: [[]] }
+{ a: [[[]]] }
+{ a: [[[ 10 ]]] }
+```
+
+In each case, we use a `NullArrayParser` for the innermost empty array, replacing it with either a `RepeatedListParser` or the proper array parser as we learn more about the contents.
+
+### End-of-Batch Ambiguities
+
+The above sounds like a complete solution. But, we need to think about one more case. What if we never actually see an actual value? What if the file contains only the following:
+
+```
+{ a: null }
+```
+
+Or
+
+```
+{ a: [ ] }
+```
+
+Or, suppose we read a very large file, and reach the end of the first batch without ever seeing an actual type.
+
+What do we do? We have two choices:
+
+* Ignore the column: pretend it never appeared.
+* Pick some type for the column.
+
+The existing JSON reader, and the new version, choose the second: we pick a type for the column. But, what type? Should we use our traditional `nullable INT`? Well, as it turns out, JSON will *never* produce a `nullable INT` type: the closest it can come is `nullable BIGINT`. So, we know that `nullable INT` is always wrong. Can we do better?
+
+Suppose that this is the second file in a scan operator and the first file did have a non-null value for `a`. We can use that type to resolve the ambiguity. The `TypeNegotiator` mechanism in the new code does exactly this. The problem, of course, is that we can be wrong, especially if a later record in the same file has a different value. Of course, in this case, we'd have end up with a schema change elsewhere in Drill, and Drill does not actually support schema changes very well (nor can it since Drill is relational.)
+
+But, suppose there is no prior file. We can glean hints from the project list. Suppose the projected column is `a[0]`. We know `a` must be an array, though we don't know the type of the array. Or, suppose the project list is `a.b`. We know `a` must be a Map, but we don't know if it is a repeated map. These are very weak hints indeed, but still the code tries to use them.
+
+Finally, suppose we have no information at all? We must guess. Currently the code guesses `nullable VARCHAR`. This will be right in two cases: 1) either the column does turn out to be a string, or 2) the reader is operating in all-text mode and the column turns out to be a scalar.
+
+** *Observation:* ** After writing this, I'm realizing that the original code may have gone down the wrong path. It may actually be better to go with the first option discussed above: simply omit the column and don't create a vector until we actually know the type. We still get a schema change, but of the more benign "a new column appears" form.
+
+The key lesson to take away is that **there is no right answer**. The problem is inherently ambiguous. The only way to resolve this ambiguity is for the user to communicate their intent by providing a schema. The above hacks can reduce the number of schema-related bugs. But, until a schema is provided, the ambiguity is inherent in the design and cannot be resolved with ever-more-clever hacks.
 
 ## Union Support
 
