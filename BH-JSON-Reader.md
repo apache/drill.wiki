@@ -75,13 +75,80 @@ public interface JsonLoader {
 
 Here, `next()` reads one record.
 
-### Semantic Parser
+## Semantic Parser
 
-The bulk of the actual JSON parsing work resides in the new [`parser`](https://github.com/paul-rogers/drill/tree/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/store/easy/json/parser) package. That is complex enough that we'll explain it in it's own section.
+The bulk of the actual JSON parsing work resides in the new [`parser`](https://github.com/paul-rogers/drill/tree/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/store/easy/json/parser) package.
 
 Briefly, the semantic parser creates a parse tree to parse each JSON element. Thus, there is a parser for the root object, another for each field, and more for nested maps. The idea is to use a separate class for each JSON element, then combine them into an overall parse tree for the file. This approach contrasts with the flags-and-states approach of the prior version: it kept track of differences by setting a large variety of flags. That approach, however, is very difficult to maintain, enhance and unit tests, hence the revised approach.
 
-## Semantic Parse
+### JSON Loader Implementation
+
+The [`JsonLoaderImpl`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/store/easy/json/parser/JsonLoaderImpl.java) class is the core of the semantic processor. It:
+
+* Holds onto the JSON parse options provided by the caller (by the `JSONBatchReader`).
+* Reads and returns rows.
+* Maintains the root of the parse tree for the document.
+* Resolves ambiguous types (discussed below).
+* Handles errors.
+* Provides the input error recovery created by a community member.
+
+### Jackson Parser
+
+The Jackson JSON parser does the low-level parsing, providing a series of JSON tokens.
+
+It is worth noting some details of the Jackson parser. First, it maintains its own internal state machine about the syntax of the JSON document. In this way, it is not a simple "tokenizer", it is a full parser in its own right. This behavior means that it is very, very difficult to get the parser to recover from errors. Once the parser gets into an error state, it does not want to come back out.
+
+Second, it means that the semantic layer parser does not have to worry about syntax errors or details. The Jackson parser handles, say, the colons that separate key/value pairs, handles the difference between quoted and unquoted identifiers, and will catch invalid token sequences. The semantic parser just worries about a stream of valid tokens.
+
+Third, the parser cannot handle look-ahead. Look-ahead, however, is often needed, so we must provide our own implementation in the form of the [`TokenIterator`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/store/easy/json/parser/TokenIterator.java) class.
+
+In general, look-ahead is difficult because we have to buffer the value of prior tokens. Fortunately, when parsing JSON, the only tokens that are subject to look-ahead are simple tokens such as `{`, `[`, and so on. So, the token iterator caches only simple tokens, but not token values.
+
+### Parse Node
+
+The semantic parser is based on the idea of a parse tree. Each node in the tree parses one JSON element, then passes control to child nodes to parse any contained elements. The idea is classic parser theory, but the implementation requires a bit of explanation. As we noted, the Jackson parser does syntax validation. All the semantic parser has to do is handle the meaning of the tokens (hence the name.)
+
+Each parse node handles one JSON element: a map, a scalar, an array, etc. It understands the tokens expected in that specific point in the parse. Often this means dealing with a scalar or null, or dealing with a nested structure.
+
+Since each node handles just one task, it is easy to reason about the nodes. Also, it is quite easy to assemble them to handle JSON structures of any depth.
+
+Each parse node implements `JsonElementParser `:
+
+```
+  interface JsonElementParser {
+    String key();
+    JsonLoader loader();
+    JsonElementParser parent();
+    boolean isAnonymous();
+    boolean parse();
+    ColumnMetadata schema();
+  }
+```
+
+Note: many parse node classes appear as classes nested inside other top-level classes. This was simply for convenience when developing as the classes were subject to rapid change. If desired, the classes can be pulled out to be top-level classes now that the structure has settled down.
+
+### Root Parser: JSON as Sequence of Objects
+
+### Root Parser: JSON as a Single Array
+
+### Object as Row
+
+### Object Members
+
+### Scalars
+
+### Arrays
+
+### Maps
+
+### Multi-Dimensional Arrays
+
+### Ambiguous Elements
+
+All of the above would be really quite simple if JSON were well-behaved. But, JSON in the wild is complex (as we'll discuss below.) A whole set of parsers handles the ambiguities inherent in the JSON model:
+
+* Runs of nulls before seeing a type
+* Runs of empty arrays before seeing a type
 
 ## Design Flaws
 
