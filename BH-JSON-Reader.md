@@ -301,11 +301,101 @@ But, suppose there is no prior file. We can glean hints from the project list. S
 
 Finally, suppose we have no information at all? We must guess. Currently the code guesses `nullable VARCHAR`. This will be right in two cases: 1) either the column does turn out to be a string, or 2) the reader is operating in all-text mode and the column turns out to be a scalar.
 
-** *Observation:* ** After writing this, I'm realizing that the original code may have gone down the wrong path. It may actually be better to go with the first option discussed above: simply omit the column and don't create a vector until we actually know the type. We still get a schema change, but of the more benign "a new column appears" form.
+__*Observation:*__ After writing this, I'm realizing that the original code may have gone down the wrong path. It may actually be better to go with the first option discussed above: simply omit the column and don't create a vector until we actually know the type. We still get a schema change, but of the more benign "a new column appears" form.
 
 The key lesson to take away is that **there is no right answer**. The problem is inherently ambiguous. The only way to resolve this ambiguity is for the user to communicate their intent by providing a schema. The above hacks can reduce the number of schema-related bugs. But, until a schema is provided, the ambiguity is inherent in the design and cannot be resolved with ever-more-clever hacks.
 
 ## Union Support
+
+JSON is a universal data model: values can be of any type. The following is perfectly fine JSON:
+
+```
+{ a: 10 }
+{ a: [ 10, 20 ] }
+{ a: { _type: "int", value: 10 } }
+```
+
+In fact, it is common to see the above as schemas evolve:
+
+* What was a scalar becomes an array as developers realize that they must store multiple values.
+* What was a scalar becomes an object so that the file can include metadata, such as the `_type` key above.
+
+### The Union Vector
+
+Drill, on the other hand, is relational. The relational model cannot handle columns that shift from one type to another. Still, Drill tries to provide such support with the Union vector.
+
+The Union vector is like a "C" union, but one that was implemented as a C "struct". Suppose we have an int and a string:
+
+```
+strict myUnion {
+  int type;
+  int int_value;
+  string str_value;
+}
+```
+
+Drill's union vector is similar. It contains:
+
+* A type vector which identifies the type to use for each row (and can mark that row as null.)
+* A collection of vectors, with one vector for each type. (For the above example, we'd have `nullable INT` and `nullable VARCHAR` vectors.)
+
+This is a clever design, but it is absolutely incompatible with the Relational model in which columns are assumed to have a type. Still, Drill has implemented the feature. Only the (prior) JSON reader supports Union vectors. Some operators support the Union vectors, but most do not. JDBC and ODBC do not support unions (though the JDBC driver can convert the union to a Java object.)
+
+The MapR commercial version of Drill does not support the union type, though the Apache version offers it as an (unsupported) option. QA does not test the Union vector, though some Drill unit tests do run simple tests.
+
+Given all this, what do we do when upgrading JSON? Do we:
+
+* Drop union support (since it is barely supported), or
+* Keep union support and make it work (since it is claimed to be supported in open source).
+
+This project tried to do the latter, but ended up with the former.
+
+### Union Vector Support in the Column Accessors
+
+The column readers and writers (together "accessors") were extended to support the union vector as described in the [[Column Accessors|BH Column Accessors]] section. This code is tested and works. (To make it work, we ended up having to fix a number of issues in the Union vector itself.)
+
+The result set loader layer was also enhanced to handle unions. (Unions added quite a bit of complexity. But, since unions are basically maps keyed by type, the work was possible.)
+
+### Union Support in JSON
+
+The challenge arose when adding Union vector support to JSON. The old complex writers handle unions internally. If a writer for an `INT`, say, is asked to store a `VARCHAR`, it will automatically convert itself from an `INT` writer on an `INT` vector to a `Union` writer on a `Union` vector (with the prior `INT` vector as its first subtype.)
+
+Such logic is possible to add to the result set loader, but it would cause a vast increase in complexity. For performance, the result set loader allows clients to cache column writers. If writers can change type at any time, then caching cannot be done and performance suffers. Or, the column writers could provide an internal level of indirection to allow replacement, but this will also cause a performance impact.
+
+This then raises a very difficult dilemma:
+
+* Do we slow performance for all users of the column writers in order to support a barely-supported Union vector feature?
+* Or, do we take a step back and figure out if we are even going in the right direction with Union vector support?
+
+At present, the JSON rework took the second approach. The new code does not support the Union vector. Some issues to consider moving forward.
+
+### The Inherent Ambiguity of JSON
+
+Above we discussed the value of a schema for resolving ambiguous null values. The schema could also provide a rule for handling heterogeneous values. For example, consider the following:
+
+```
+{ a: 10 }
+{ a: 10.1 }
+{ a: "-15" }
+```
+
+Drill fails on the sequence 10 (BIGINT), 10.1 (FLOAT8). But, a schema rule that said, "parse all `a` as `FLOAT8`" would resolve the issue cleanly. Or, suppose we have:
+
+```
+{ a: 10 }
+{ a: -10 }
+{ a: "FOO-10" }
+```
+
+Perhaps the above are part numbers. In this case, a rule that says, "parse `a` as a `VARCHAR`" would be much cleaner than a Union vector solution.
+
+### Schema Hints as the Proper Answer
+
+All the union vector does is kick the can down the road: it tries to get heterogeneous values into Drill so that the user can use complex SQL to map them into a common type. Having a schema allows that conversion to be done at read time. Doing the work at read time is faster (no need to create, then discard, the union values), more memory efficient (one vector rather than one for each of multiple types), and simpler for the user (specify a schema once per table rather than in every query.)
+
+Of course, views are our answer to this. But, for a view to work, the data must be loaded into Drill vectors. And, since the data is ambiguous to Drill, Drill must support union vectors so that the view can work on the data to normalize it. Thus, a view-based solution requires that union vectors work.
+
+These are all serious design issues. The conclusion was to not invest in the time needed to implement union support until the team has a chance to consider these issues, decide if the do need to be addressed, and if so, how they should be addressed.
 
 ## List Support
 
