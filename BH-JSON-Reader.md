@@ -36,7 +36,7 @@ Structurally, the revised JSON reader follows the overall structure of the exist
 | ----- | -------- | ------- |
 | Format Plugin | Derived from Easy plugin | Same, using new framework |
 | Reader | Derived from `RecordReader` | Derived from `Managed Reader |
-| Semantic Parser | `JSONReader` | `JSONParser` |
+| Semantic Parser | `JSONReader` | `JSONLoader` |
 | Vector writer | Complex writers | Result set loader |
 | Token Parser | Jackson parser | Jackson parser |
 
@@ -127,23 +127,68 @@ Each parse node implements `JsonElementParser `:
 
 Note: many parse node classes appear as classes nested inside other top-level classes. This was simply for convenience when developing as the classes were subject to rapid change. If desired, the classes can be pulled out to be top-level classes now that the structure has settled down.
 
-### Root Parser: JSON as Sequence of Objects
+### Root Parser
 
-### Root Parser: JSON as a Single Array
+The top-level of a JSON document can be of two forms. First is the familiar sequence of objects:
 
-### Object as Row
+```
+{ a: ..., b: ... }
+{ a: ..., b: ... }
+```
 
-### Object Members
+The class `RootTupleState` parses this form. This class builds on the convention in the result set loader that rows and maps are both just tuples, and can be handled by the same `TupleReader` mechanism. Thus, the `RootTupleState` derives from `ObjectParser` which also parses JSON objects that represent Drill maps.
 
-### Scalars
+The other form of JSON is as an array of objects:
 
-### Arrays
+```
+[
+  { a: ..., b: ... },
+  { a: ..., b: ... }
+]
+```
 
-### Maps
+The `RootArrayParser` class parses this form. The array form has the slight advantage that it is valid JSON (which the first is not.) But, for all practical purposes, the sequence-of-objects form is easier to write and much more common.
+
+Both parsers must detect EOF. The sequence-of-objects detects actual EOF, the top-level-array form just looks for the closing `]` token.
+
+### Object Parser
+
+The [`ObjectParser`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/store/easy/json/parser/ObjectParser.java) class is the most complex part of the parser as it must handle a number of tasks:
+
+* Recognize the list of name/value pairs that define the columns in a row or members of a map.
+* If the key has not yet been seen before, use the type of the value to create a value vector to hold that value and a parser to parse the value.
+* If the key has been seen before, retrieve the existing parser to parse the value.
+
+The devil, as they say, is in the details. Suppose we see a new key. We must:
+
+* Check if the key is projected. If not, create a `DummyValueParser` that will "free-wheel" over the (possibly complex) tree for the value.
+* Determine the type of the value by looking ahead one (for scalars and objects) or several (arrays) tokens. For example, if the next token is an integer, we define the field to be of type `nullable BIGINT`.
+* If the value is `null` or an empty array (`[ ]`), then create a special "deferred decision" parser as described later.
+
+Most of the complexity in the object parser class deals with the ambiguities that arise from leading nulls or empty arrays. (More below.)
+
+### Scalar Parser
+
+[`ScalarParser`](https://github.com/paul-rogers/drill/blob/RowSetRev3/exec/java-exec/src/main/java/org/apache/drill/exec/store/easy/json/parser/ScalarParser.java) is the base class for the four JSON scalar types:
+
+| JSON Type | Scalar Parser | Drill Type |
+| --------- | ------------- | ---------- |
+| TRUE, FALSE | BooleanParser | TINYINT |
+| NUMBER_INT | IntParser | BIGINT |
+| NUMBER_FLOAT | FloatParser | FLOAT8 |
+| STRING | StringParser | VARCHAR |
+
+Drill provides an "all-text" mode for JSON in which all scalar types are parsed as text. This mode can handle some type variation (10 and 10.1, say), but cannot handle variation from, say a scalar to an object. The `TextParser` class handles this case.
+
+### Array Parser
+
+JSON allows arrays of any of the JSON types.
+
+JSON also allows hetrogeneous arrays.
 
 ### Multi-Dimensional Arrays
 
-### Ambiguous Elements
+## Ambiguous Elements
 
 All of the above would be really quite simple if JSON were well-behaved. But, JSON in the wild is complex (as we'll discuss below.) A whole set of parsers handles the ambiguities inherent in the JSON model:
 
@@ -161,6 +206,10 @@ All of the above would be really quite simple if JSON were well-behaved. But, JS
 ### Ambiguous Type Handling
 
 * Type negotiator
+
+## Union Support
+
+## List Support
 
 ## Components
 
