@@ -133,6 +133,25 @@ Such a memory allocator would be, essentially, lock-free for all but the sender.
 
 Further, the allocator becomes **far** simpler: we no longer need to manage variable-sized blocks at the byte level, no longer need ledgers, no longer need to manage operator allocations. All we need to do is manage the overall fragment memory, which should be driven by the kind of memory management plan discussed at the [[start|BH Conceptual Overview#Fragment Budget]].
 
+## Drive Adoption via Community Reader Contributions
+
+To change topics just a bit, one of Drill's compelling advantages is that it is written in Java and thus can enable community-provided extensions. Drill already enjoys a variety of community-provided readers. However, there seems to be general agreement that it is far harder than necessary to create a reader. Each reader author must:
+
+* Become familiar with Drill internals
+* Learn how value vectors work, including the mutators
+* Learn the scan operator and its mutator
+* Learn how to do projection push-down
+* Learn how the Easy format plugin mechanism works, or start from scratch with the core format plugin mechanism
+* Learn how file extensions work, how plan time operations work, etc.
+* Figure out some way to debug the reader, often within a complete Drill server.
+
+One of the background goals of this project is to make it far easier to create a format plugin. This work can't solve all the issues, but it did attempt to do the following:
+
+* Provide a very simple API for most cases.
+* Allow readers to focus on getting data from the input source and writing it to the result set loader. The scan framework does all the other standard work.
+
+A good task for a community member would be, once the code is available, to create an example reader using the new framework, then publicize that example to encourage new reader contributions.
+
 ## Conclusion
 
 And so we come full circle. We started with a desire to define a memory budget for a fragment (and thus a query) and to avoid one form of memory allocation. We worked out the technical mechanisms to do that. We have now seen how those solutions allow us to move to a fixed-size-block structure that sweeps away the remaining memory fragmentation issues, while resulting in a much simpler, proven memory allocation model.
