@@ -14,14 +14,7 @@ The material here starts with concepts, then provides a tour of the various comp
 * [[Operator Framework|BH Operator Framework]]
 * [[Projection Framework|BH Projection Framework]]
 * [[Scan Framework|BH Scan Framework]]
-* [[Mock Reader|BH Mock Reader]]
 * [[Easy Format Plugin|BH Easy Format Plugin]]
 * [[CSV (Compliant Text) Reader|BH Compliant Text Reader]]
 * [[JSON Reader|BH JSON Reader]]
 * [[Conclusion and Future Work|BH Future Work]]
-
-7. Mock reader. CSV reader. Easy format plugin. Concept of Parquet support.
-
-8. JSON concepts. JSON issues. Revised JSON parser. JSON semantics. Open issues. Possible opportunities.
-
-9. Future opportunities. Code generation. Plugin APIs. Reader retrofits. Fixed-size buffers.
