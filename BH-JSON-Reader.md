@@ -397,15 +397,77 @@ Of course, views are our answer to this. But, for a view to work, the data must 
 
 These are all serious design issues. The conclusion was to not invest in the time needed to implement union support until the team has a chance to consider these issues, decide if the do need to be addressed, and if so, how they should be addressed.
 
+### Unit Test Failures
+
+As mentioned previously, the Drill unit tests do exercise Union Vector support in JSON. Since this support is not added to the new code, these existing unit tests fail. This then creates yet another dilemma:
+
+* Do we disable the tests? (But, what if users rely on those features?)
+* Do we add the very complex code need just to pass the tests? (But, see above for the costs of this approach.)
+* Do we create two readers (as in Parquet): a legacy one for union queries and the new one for all other queries?
+
+There are no good answers unless we get to the core of the issues identified above and resolve them.
+
+For now, the new code will not pass tests that require union support.
+
 ## List Support
 
-## Components
+Drill provides another obscure vector: the "non-repeated" `ListVector`. The list vector is intended to mimic JSON lists:
 
-### Plugin
+* It provides a batch of lists: one list per data row.
+* The list for a row can be null, or can contain values.
+* The list can be of a single type (think of it as, say, a `nullable repeated BIGINT`.)
+* The list can be a `repeated UNION`.
 
-### Semantic Parser
+The list vector is intended to support the following:
 
-### Element Parsers
+```
+{ a: [ 10 ] }
+{ a: null }
+{ a: [ 10, 10.1, "-15" ] }
+{ a: [ [10, 20], [30, 40] }
+{ a: [ { b: 10 }, { b: 20 }, 30 ] }
+```
+
+Very clever indeed!
+
+### State of the List Vector
+
+As we discussed above, the Union vector in drill is barely supported in Apache Drill, but unsupported in MapR Drill. The List vector is even more vague: it appears to be mostly unsupported (and unknown.) But, experiments show that the existing code will create a List vector for the following case:
+
+```
+{ a: [ ] }
+{ a: [ 10 ] }
+```
+
+It seems that the JSON reader creates a list vector to handle an empty array. (As we discussed, the new code solves this issue at the parser level.)
+
+When working with the List vector, it turned out that the code had many, many bugs. This suggests that the vector is not used for anything other than to represent a list of nulls.
+
+Not realizing that the List vector doesn't work, this project proceeded to fix the vector so that it works with the column accessors. The largest source of bugs was in the code that "promotes" a single-type list to union, but other fixes were needed as well. The code works for the column accessors, but failed in the Project record batch when tried for real queries. For the reasons noted above for Union vectors, remaining work was tabled until we resolve the Union vector question.
+
+### List Vector in the Column Accessors
+
+The column accessors were enhanced to support the List vector, including its odd lifecycle:
+
+* The List vector starts as a list of nulls.
+* It then evolves to be a list of some type (`BIGINT`, say).
+* It then is "promoted" to a list of unions upon presentation of a second type (`VARCHAR`, say).
+
+In this case, a "shim" layer was added to make the list always look like a list of Unions (termed "Variants" in the column accessors), with the type magic happening behind the scenes. The mechanisms needed to accomplish the above gymnastics are complex: probably too complex for the marginal value of the List vector given that Drill does not support the Union vector.
+
+__*Recommendation:*__ Solve the schema issue mentioned above, then the need for the List vector disappears. Then, rip out the list vector support from the accessors.
+
+### List Vector Support in JSON
+
+Unlike the Union vector, the List vector *is* supported in the revised JSON reader. Specialized Array classes, the [`ListParser`]() and its associated classes handle the rather complex parsing rules: handling nulls, type transitions and so on.
+
+It is because JSON List support works that we were able to run a query far enough to discover the flaws in other operators. (It is not clear how those tests passed previously -- something to investigate.)
+
+## Test Status
+
+### Revised Unit Tests
+
+### Functional Tests
 
 ## Future Work
 
