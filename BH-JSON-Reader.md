@@ -465,10 +465,46 @@ It is because JSON List support works that we were able to run a query far enoug
 
 ## Test Status
 
+The JSON work was test-driven. Most of the JSON-specific unit tests pass, but status of the functional tests is unclear.
+
 ### Revised Unit Tests
+
+The JSON tests appear to have been written early in the project, and in a hurry. They tend to be rather rough, use obscure mechanisms, and sometimes "verify" results simply by printing results to the console.
+
+The existing 'TestJsonReader` test was heavily rewritten to use more modern mechanisms and to verify results. See the classes in the [JSON test](https://github.com/paul-rogers/drill/tree/RowSetRev3/exec/java-exec/src/test/java/org/apache/drill/exec/vector/complex/writer) package for details.
+
+There is one test that illustrates some of the problems mentioned above: it checks for two entirely different result sets that are produced depending on the (random) order that the test query reads to JSON files. The test almost works, but it is certainly not clear that users benefit from this kind of non-deterministic behavior.
 
 ### Functional Tests
 
-## Future Work
+The JSON reader was subject to several rounds of the functional ("pre-commit") tests. Insufficient time was available to resolve all issues. The best path forward was to:
+
+* Run the tests
+* Identify issues
+* Create a unit test that illustrates the problem
+* Determine if this is just a "plain bug" or if it reveals the need for more digging and additional features
+
+This is the way we discovered some of the type ambiguity issues, List vector issues and so on.
+
+## Summary and Future Work
+
+The discussion above highlighted open issues, especially those related to ambiguities in how Drill handles JSON data structures. If we set aside those issues, the code is solid and has passed most tests as described above.
+
+Some future issues:
+
+* Resolve the Union/List/Schema issues identified above.
+* If we decide to keep Union vector support:
+    * Determine how to do the promotion from simple types to a Union vector.
+    * Determine why the List vector fails in downstream operators and fix the issues.
+* If we decide to go the schema route:
+    * Rip out the List vector and Union support.
+    * Rip out the deferred type parser nodes.
+    * Add a schema metadata layer (the `SchemaNegotiator` points the direction).
+* Finish updating the JSON unit tests, and ensure the code passes.
+* Finish running the pre-commit tests and fixing any issues.
+
+Then, there is one implementation issue:
 
 * Move JSON options from session options to format plugin options to allow per-file (rather than per-session) values.
+
+That is, JSON has many options such as all-text mode. These are set at the session level today. But, this is more of a per-file work-around, so it would be better placed in the plugin properties so it can be passed as a table-function option only in those queries that need it. (Even better would be for this to be part of per-file metadata, but that is a longer-term fix.)
