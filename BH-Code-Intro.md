@@ -16,9 +16,11 @@ The following pull requests have already been merged into master.
 
 [DRILL-5657](https://github.com/apache/drill/pull/914): Size-aware vector writer structure - Provides the basics of the "result set loader" layer, but excludes list, repeated list and union support.
 
+[DRILL-6049](https://github.com/apache/drill/pull/1085): Misc. hygiene and code cleanup changes - Includes all the non-core changes from the project to separate out non-core from core changes.
+
 ## Active PRs
 
-[DRILL-6049](https://github.com/apache/drill/pull/1085): Misc. hygiene and code cleanup changes - Includes all the non-core changes from the project to separate out non-core from core changes.
+None at the moment.
 
 ## Private Branch
 
@@ -35,9 +37,9 @@ Commits between these two represent the work to factor out non-core code into th
 
 The work is large. Experience shows that PRs work best when they are compact. (DRILL-5657, for example, took about five months to review -- far too long because he PR was far too large.) To better match the Drill PR process, the following is one possible PR plan, moving from the bottom up:
 
-* Vector classes
-* Vector accessors, especially the revision of the reader level. This can be split into pieces if needed.
-* Accessors for list, repeated list and union vectors
+* Column writers (minor revisions. Excludes the advanced types.)
+* Advanced column writers. (Union, List, Repeated List.)
+* Column readers. (Major changes: simplified structure, single/SV4 vector accessors.)
 * Revision to the Result Set Loader layer (bug fixes, incorporating the above)
 * Operator framework
 * Scan operator
