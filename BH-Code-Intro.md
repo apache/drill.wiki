@@ -20,7 +20,7 @@ The following pull requests have already been merged into master.
 
 ## Active PRs
 
-None at the moment.
+None at the moment. Work in progress is a rebase, followed by a PR for metadata updates.
 
 ## Private Branch
 
@@ -37,6 +37,7 @@ Commits between these two represent the work to factor out non-core code into th
 
 The work is large. Experience shows that PRs work best when they are compact. (DRILL-5657, for example, took about five months to review -- far too long because he PR was far too large.) To better match the Drill PR process, the following is one possible PR plan, moving from the bottom up:
 
+* Metadata revisions
 * Column writers (minor revisions. Excludes the advanced types.)
 * Advanced column writers. (Union, List, Repeated List.)
 * Column readers. (Major changes: simplified structure, single/SV4 vector accessors.)
