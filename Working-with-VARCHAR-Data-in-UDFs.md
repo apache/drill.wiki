@@ -374,7 +374,7 @@ Looks like everything works.
 
 ## Convenience Functions
 
-The above description does things using just Drill-provided methods and Java. The [GitHub repo](https://github.com/paul-rogers/drill/tree/udf-example) for this article contains a `[UdfUtils](https://github.com/paul-rogers/drill/blob/udf-example/exec/java-exec/src/main/java/org/apache/drill/exec/expr/contrib/udfExample/UdfUtils.java)` class that handles some of the routine work.
+The above description does things using just Drill-provided methods and Java. The [GitHub repo](https://github.com/paul-rogers/drill/tree/udf-example) for this article contains a [`UdfUtils`](https://github.com/paul-rogers/drill/blob/udf-example/exec/java-exec/src/main/java/org/apache/drill/exec/expr/contrib/udfExample/UdfUtils.java) class that handles some of the routine work.
 
 ```
 public static String varCharInput(VarCharHolder input);
