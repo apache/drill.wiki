@@ -304,5 +304,8 @@ A quick summary of (some of the) restrictions on a UDF includes:
 * Do not call methods on the holder objects.
 * Do not pass holder objects to other methods.
 * Function classes cannot extend other classes or interfaces; only the Drill function interfaces described here.
+* No `switch` statements that refer to enum types.
 
 Presumably, all this extra work for the developer pays off in slightly faster runtime because, again presumably, Drill can generate better code than Java can (a highly dubious proposition, but there we have it.)
+
+If you must use a forbidden feature then you can use the workaround which Drill itself uses: move your logic to a `public static` method of another class, and call that method from within your UDF.
