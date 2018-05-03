@@ -8,7 +8,7 @@ If there is only one message you take away from this page, let it be:
 
 ---
 
-**Drill UDFs are a Strict Subset of Java**
+**Drill UDFs are a Very Limited Subset of Java**
 
 ---
 
