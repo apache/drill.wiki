@@ -26,6 +26,7 @@ To avoid excessive duplication, this page assumes you are familiar with the exis
 * [[Simplified UDF Framework]]
 * [[Data Types and Holders for UDFs]]
 * [[Working with VARCHAR Data in UDFs]]
+* [[Field Readers and Complex Writers]]
 * [[Debugging UDFs]]
 * [[Aggregate UDFs]]
 * [[View the Generated Code for a UDF]]
