@@ -1,3 +1,5 @@
+(Submitted as a PR: `/vector/src/main/java/org/apache/drill/exec/vector/accessor/Readers.md`)
+
 The column readers implement the patterns described in the [[Column Accessors|BH Column Accessors]] section. Here we look at the specific details of the readers.
 
 ## Construction
