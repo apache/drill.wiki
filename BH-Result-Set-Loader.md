@@ -1,3 +1,5 @@
+(Submitted as a PR: `/drill-java-exec/src/main/java/org/apache/drill/exec/physical/rowSet/README.md`)
+
 We are finally ready for the main event: the result set loader. This is the component that does the magic: assembles batches, handles projection, allocates batches, creates writers, handles overflow and more.
 
 ## Requirements
