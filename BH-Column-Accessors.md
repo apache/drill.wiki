@@ -1,3 +1,5 @@
+(Submitted as a PR: `/vector/src/main/java/org/apache/drill/exec/vector/accessor/Accessors.md`)
+
 The column accessors implement a (relatively) simple API to work with a collection of vectors. They form the foundation of both the row set reader/writer and the result set loader.
 
 The accessors started with the design of the existing "complex writers", then evolved in a distinct direction as we describe here. Like the complex writers, the column accessors somewhat follow the JSON model. While Drill provides only a complex "writer" (but no reader), the column accessors provide both readers and writers. As much as possible, the API is similar between the two.
