@@ -1,3 +1,5 @@
+(Revised version submitted as a PR: `/vector/src/main/java/org/apache/drill/exec/vector/accessor/Futures.md`)
+
 We've now taken the grand tour though the entire project and we can discuss futures.
 
 ## The Path Forward
