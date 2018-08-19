@@ -1,3 +1,5 @@
+(Submitted as a PR: `/vector/src/main/java/org/apache/drill/exec/vector/accessor/RowSet.md`)
+
 The row set mechanism is a handy, general purpose way to work with a batch of records. It came about from a desire to operator-level unit testing in which we create a batch of data, give it to the operator, and verify the resulting output. At that time, it was very difficult to create a batch of data: it required a large amount of complex code. (In production, this kind of code is generated, so we didn't have need to a simple interface.)
 
 The term "row set" came about because of the overloaded nature of the term "batch" in Drill where it is both a set of rows and the operator that operates on those rows. The term "row set" is meant to invoke the idea of a collection of relational rows. (Also, the term was not previously used.)
