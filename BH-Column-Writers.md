@@ -1,3 +1,5 @@
+(Submitted as a PR: `/vector/src/main/java/org/apache/drill/exec/vector/accessor/Writers.md`)
+
 The sections thus far have set the stage; now lets move to the first act: the column writers. On the surface, the column writers seem quite simple: write a value to a vector and increment an index. The devil, as they say, is in the details.
 
 ## Requirements
