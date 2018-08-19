@@ -1,3 +1,5 @@
+(Submitted as a PR: `/vector/src/main/java/org/apache/drill/exec/vector/accessor/Metadata.md`)
+
 Metadata is the glue that allows the many batch handling components to work together. There are several ways to categorize metadata:
 
 * Descriptive: Describe existing data (that is, existing vectors or an existing table)
