@@ -1,3 +1,5 @@
+(Submitted as a PR: `/vector/src/main/java/org/apache/drill/exec/vector/accessor/Overview.md`)
+
 Memory management is a core service in a query engine. The Batch Handling project came about in support of enhancement memory management in Drill. This page discusses the motivation for the project. A more detailed version of this information can be found in [DRILL-5211](https://issues.apache.org/jira/browse/DRILL-5211).
 
 ## Original Drill Memory Management
