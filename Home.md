@@ -48,3 +48,7 @@ Discussions of Drill internals and architecture.
 * [[The Many Types of Vector Bundles]]
 * [[Memory Allocator]]
 * [[Hash Agg Spilling]] (Thanks to Boaz!)
+
+## Apache Arrow Topics
+
+* [[RowSet Abstractions for Arrow]]
