@@ -45,3 +45,11 @@ The EVF attempts to minimize internal fragmentation, at least for the largest ve
 ## Enforcing Memory Limits
 
 The EVF enforces all these limits automatically. Without the EVF, you'd have to write code that checks vector allocations, tracks memory usage, and deals with variable-width vectors, repeated vectors and so on. With EVF, you simply write rows into the batch until the EVF says it can't take any more. (In case you were wondering, the EVF takes care of the "overflow row": the one that causes the vector to become overly full. The EVF simply saves that row for the next batch. It is all transparent to your code.)
+
+```
+    ResultSetLoader rsl = ...
+    RowSetLoader writer = rsl.writer();
+    while (! writer.isFull()) {
+      // Write data to the row
+    }
+```
