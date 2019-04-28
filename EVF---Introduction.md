@@ -20,3 +20,5 @@ When reading values, Drill can work with a single batch or multiple batches usin
 Without the enhanced vector framework (EVF), when you write code that writes to, or reads from, vectors, you must take care to handle all the above cases. With the EVF, you use a simple JSON-like interface to read or write data, and the framework handles the details of each kind of vector.
 
 The EVF is designed to automatically manage all of the cases above so that you can focus on your task: doing something useful to write data into vectors, read data from vectors or both. For example, when writing a scan operator, you will write data into vectors. (This is an unfortunate aspect of Drill terminology: scan operators read data and write vectors.) If you write a client, you will just read data. If you write an internal operator, you will both read and write data.
+
+_Thanks to the Drill documentation team for the images!_
