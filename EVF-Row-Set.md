@@ -153,7 +153,7 @@ If we want to work with individual values, we can use the [`column readers`](htt
    final RowSetReader reader = rowSet.reader();
    while (reader.next()) {
      print(reader.scalar("id").getInt());
-     print(reader.scalar("string").getString());
+     print(reader.scalar("name").getString());
    }
 ```
 
@@ -194,3 +194,148 @@ When reading, we must first ask if the column is NULL:
 ```
 
 ## Arrays (Repeated Vectors)
+
+Arrays introduce another level of structure, as in JSON: the array writer and reader. You use the array accessor to traverse the array, then a value-specific accessor (typically scalar) to work with each value. First define a schema:
+
+```
+  @Test
+  public void arrayTest() {
+    final TupleMetadata schema = new SchemaBuilder()
+      .add("id", MinorType.INT)
+      .addArray("names", MinorType.VARCHAR)
+      .buildSchema();
+  }
+```
+
+We can use the `RowSetBuilder` with some convenience functions:
+
+```
+      final RowSet rowSet = new RowSetBuilder(allocator, schema)
+        .addRow(1, strArray("apple", "manzana"))
+        .addRow(2, strArray("watermelon", "sandía"))
+        .build();
+```
+
+We can use the column writers:
+
+```
+    RowSetWriter writer = rs.writer();
+    ArrayWriter nameArray = writer.array("names");
+    ScalarWriter nameWriter = nameArray.scalar();
+    writer.scalar("id").setInt(1);
+    nameWriter.setString("apple");
+    arrayWriter.save();
+    nameWriter.setString("manzana");
+    arrayWriter.save();
+    writer.save();
+```
+
+Notes:
+
+* Notice the two-level structure as described earlier: the [`ArrayWriter`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/vector/accessor/ArrayWriter.java) that contains a `ScalarWriter`.        
+* The `ArrayWriter` iterates over the array. The writer starts pointing to the first entry for the current row. Call `save()` to advance to the next position.
+* As before, the writers live for the life of the `RowSetWriter` and can be cached if desired.
+
+To read an array:
+
+```
+   final RowSetReader reader = rowSet.reader();
+   ArrayReader arrayReader = reader.array("names");
+   ScalarReader nameReader = arrayReader.scalar();
+   while (reader.next()) {
+     print(reader.scalar("id").getInt());
+     while (arrayReader.next()) {
+       print(nameReader.getString());
+     }
+   }
+```
+
+## Maps (Structs)
+
+The final type you should now are Drill maps. As we've said multiple times, a Drill "Map" is not a true map: it is closer to a C or Hive "struct". Every row has the same set of columns. (In a true map, each row would have an independent set of name/value pairs.) The map is, in fact, little different from Drill's top-level row: both contain columns indexed by name (and, in the EVF, by position.) As a result, both are created using the mechanisms:
+
+* `TupleSchema` to describe both a row and a struct.
+* `TupleWriter` to write both a row and a struct.
+* `TupleReader` to read both a row and a struct.
+
+In fact, working with maps is nearly identical to working with rows (except that maps don't contain the row-specific methods.)
+
+To define a schema:
+
+```
+  @Test
+  public void mapTest() {
+    final TupleMetadata schema = new SchemaBuilder()
+      .add("id", MinorType.INT)
+      .addMap("names")
+        .addNullable("english", MinorType.VARCHAR)
+        .addNullable("spanish", MinorType.VARCHAR)
+        .resumeSchema()
+      .buildSchema();
+  }
+```
+
+Notes:
+
+* The `addMap()` method creates the map and returns a builder for that map.
+* Build the map just as you built the top-level row.
+* Call the `resumeSchema()` method to mark the map as complete and to return to building the top-level row.
+
+You can build a map using the `RowSetBuilder`:
+
+```
+      final RowSet rowSet = new RowSetBuilder(allocator, schema)
+        .addRow(1, map("apple", "manzana"))
+        .addRow(2, map("watermelon", "sandía"))
+        .build();
+```
+
+Using the column accessors:
+
+```
+    RowSetWriter writer = rs.writer();
+    MapWriter nameMap = writer.map("names");
+    ScalarWriter englishWriter = nameMap.scalar("english");
+    ScalarWriter spanishWriter = nameMap.scalar("spanish");
+    writer.scalar("id").setInt(1);
+    englishWriter .setString("apple");
+    spanishWriter .setString("manzana");
+    writer.save();
+```
+
+Notes:
+
+* You access writers within the map exactly as you do for those in the row.
+* There is no `save()` method to call for the map since there is exactly one map value per row.
+
+To read a map:
+
+```
+   final RowSetReader reader = rowSet.reader();
+   MapReader mapReader= reader.map("names");
+   ScalarReader englishReader = mapReader.scalar("english");
+   ScalarReader spanishReader = mapReader.scalar("spanish");
+   while (reader.next()) {
+     print(reader.scalar("id").getInt());
+     print(englishReader.getString());
+     print(spanishReader .getString());
+   }
+```
+
+## Advanced Accessors
+
+The EVF uses the term "accessor" to include both readers and writers.
+
+Drill provides a number of advanced data types that you can also use:
+
+* Repeated Map: Represented as an array accessor  that contains a map accessor .
+* Repeated List: Represented as an array accessor that contains an array accessor.
+* Union: Represented as a "Variant" accessor which acts like a map accessor, except that the members are indexed by type rather than name.
+* List: Represented as a array accessor that contains a union accessor.
+
+Of these, only Repeated Map is fully supported in Drill. Although the accessors work for all types (some required considerable bug fixes to make the underlying vectors work), most Drill operators do not support these vector types. Unions and Lists are listed as "experimental" in the documentation (and have been for many years.)
+
+The List type is particularly complex since it can act like a Repeated vector if it has just one type, or a Repeated Union if it has multiple types.
+
+The general advice is to stick to scalar types, repeated scalars, maps and repeated maps. Expect considerable work throughout Drill to get the other types to work.
+
