@@ -54,6 +54,10 @@ The [`TupleMetadata`](https://github.com/apache/drill/blob/master/exec/vector/sr
 
 Now that you are familiar with the schema classes, we'll leave it as an exercise for the reader to explore them and learn all that they have to offer.
 
+## Vector Types
+
+Drill's [value vectors](http://drill.apache.org/docs/value-vectors/) are at the core of the Drill execution engine. Vectors are of multiple types. We'll work through each type one-by-one.
+
 ## Create a Record Batch the Easy Way
 
 The next step is to create a record batch using the schema. In tests, the easy way to do this is with the [`RowSetBuilder`](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/java/org/apache/drill/test/rowSet/RowSetBuilder.java) class:
@@ -101,6 +105,30 @@ Some things to note:
 * The returned column writer has many different `set` methods. We use `setInt()` and `setString()` here.
 * The `setString()` method is a convenience method: it converts a Java string into the byte array required by the vector. If you already have a byte array, you can call the `setBytes()` method instead.
 * Every scalar reader supports all the `set` methods. This avoids the need for casting to the correct writer type. Also, as we'll see later, it allows automatic type conversions when configured to do so.
+
+## Scalar Vectors
+
+The term "scalar" above refers to vectors that hold a single value per row.
+
+Non-nullable fixed-width vectors: provide a simple array of values:
+
+![Simple Value Vector](http://drill.apache.org/docs/img/value1.png)
+
+Non-nullable variable-width vectors: a combination of two vectors: a buffer that contains variable-size chunks of data, along with an offset vector that points to the start of each data value:
+
+![Variable-Width Vector](http://drill.apache.org/docs/img/value4.png)
+
+(Thanks to the Drill documentation team for the images!)
+
+In both cases, the call to `set()` (for writing) or `get()` for reading converts the vector value to/from the corresponding Java data type. Typically the data type is obvious (`int`, `String`, `double`, etc.)
+
+The accessors convert most integral types to a Java `int` (TinyInt, SmallInt, Int, UInt1, UInt2). (There is no advantage to having, say, `setShort()` or `setByte()` methods.)
+
+Larger integrals use `long` (BigInt, UInt4).
+
+Floating point values use `double` (Float4, Float8).
+
+Date/time types use the Joda classes. (Limitations of the Java 8 date/time classes prevent their use with Drill's vectors.)
 
 ## Caching Column Writers
 
@@ -168,7 +196,15 @@ Notes:
 
 ## Nullable Columns
 
-Thus far we've shown how to work with non-nullable columns and values. Our `name` column is nullable, however. How do we work with nulls?
+Thus far we've shown how to work with non-nullable columns and values. Our `name` column is nullable, however. How do we work with nulls? Drill defines two kinds of nullable vectors:
+
+Nullable, fixed-width vectors: a combination of a two fixed width vectors: one for the data, another for the "null bits" (really, the is-set bit: the value is 1 if set, 0 if null.)
+
+![Nullable Fixed-width Vector](http://drill.apache.org/docs/img/value2.png)
+
+Note that, in actual practice, the is-set flags are bytes, not bits as suggested by the diagram.
+
+Nullable variable-width vectors: a combination of two vectors (one of which itself contains two vectors): an is-set vector and a variable-width vector.
 
 When writing, we can either set a column to null explicitly:
 
@@ -197,7 +233,7 @@ When reading, we must first ask if the column is NULL:
 
 ## Arrays (Repeated Vectors)
 
-Arrays introduce another level of structure, as in JSON: the array writer and reader. You use the array accessor to traverse the array, then a value-specific accessor (typically scalar) to work with each value. First define a schema:
+Arrays in Drill use an offset vector, similar to variable-width vectors To model this, array accessors introduce another level of structure, as in JSON: the array writer and reader. You use the array accessor to traverse the array, then a value-specific accessor (typically scalar) to work with each value. First define a schema:
 
 ```
   @Test
