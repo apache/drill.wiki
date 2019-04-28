@@ -4,6 +4,8 @@ This is a practical guide, so let's immediately start using the EVF in its simpl
 * No projection, null columns, or type conversion is needed.
 * Batches are "small"; the framework does not enforce memory limits.
 
+While the row set framework is specific to tests, the column accessor mechanism is used throughout the EVF. The easiest way to understand the column accessors is to start with the row set framework. (The EVF uses the term "accessor" to mean either a vector reader or a vector writer.)
+
 In this example, we refer to [this documentation](https://github.com/apache/drill/blob/master/docs/dev/RowSetFramework.md) and the [ExampleTest](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/java/org/apache/drill/test/ExampleTest.java) class.
 
 ## Create a Test File
@@ -323,8 +325,6 @@ To read a map:
 ```
 
 ## Advanced Accessors
-
-The EVF uses the term "accessor" to include both readers and writers.
 
 Drill provides a number of advanced data types that you can also use:
 
