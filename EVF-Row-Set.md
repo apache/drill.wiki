@@ -90,12 +90,12 @@ If you are creating an operator that works in production code, you won't know th
 
 Some things to note:
 
-* Here we saw a number of row set subclasses. [`DirectRowSet`]() holds a writeable row set.
-* [`SingleRowSet`]() holds a readable row set which may or may not have a single-batch (SV2) selection vector. In our case, it has no selection vector.
-* The [`RowSetWriter `]() is a kind of [`TupleWriter`]() that provides extra methods to work with entire rows, such as the `save()` method that says that the row is complete.
+* Here we saw a number of row set subclasses. [`DirectRowSet`](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/java/org/apache/drill/test/rowSet/DirectRowSet.java) holds a writeable row set.
+* [`SingleRowSet`](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/java/org/apache/drill/test/rowSet/RowSet.java#L119) holds a readable row set which may or may not have a single-batch (SV2) selection vector. In our case, it has no selection vector.
+* The [`RowSetWriter `](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/java/org/apache/drill/test/rowSet/RowSetWriter.java) is a kind of [`TupleWriter`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/vector/accessor/TupleWriter.java) that provides extra methods to work with entire rows, such as the `save()` method that says that the row is complete. (`TupleWriter` is also used to write to Map vectors.)
 * The row set writer is always ready to write a row, so there is no "start row" method here. (Note that there is such a method in the result set loader as we'll see later.)
 * If you omit the call to `save()`, the row set writer will happily overwrite any existing value in the current row. This is done deliberately to handle advanced use cases.
-* The `scalar(name)` method looks up a [`ColumnWriter`]() by name.
+* The `scalar(name)` method looks up a [`ColumnWriter`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/vector/accessor/ColumnWriter.java) by name.
 * The returned column writer has many different `set` methods. We use `setInt()` and `setString()` here.
 * The `setString()` method is a convenience method: it converts a Java string into the byte array required by the vector. If you already have a byte array, you can call the `setBytes()` method instead.
 * Every scalar reader supports all the `set` methods. This avoids the need for casting to the correct writer type. Also, as we'll see later, it allows automatic type conversions when configured to do so.
@@ -147,7 +147,50 @@ You can also verify vectors. Suppose we want to verify that the two forms of wri
 
 The above takes the first argument as the "expected" value and the second as the "actual", then compares the schemas and values. This is how we use the row set framework to verify the result of some operation on record batch (including the result of an entire query.)
 
-If we want to work with individual values, we can use the [`column readers`]() which work much like the column writers:
+If we want to work with individual values, we can use the [`column readers`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/vector/accessor/ColumnReader.java) which work much like the column writers. Let's assume we've created a `print()` method that will print a value.
 
 ```
+   final RowSetReader reader = rowSet.reader();
+   while (reader.next()) {
+     print(reader.scalar("id").getInt());
+     print(reader.scalar("string").getString());
+   }
 ```
+
+Notes:
+
+* The [`RowSetReader`](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/java/org/apache/drill/test/rowSet/RowSetReader.java) is a specialized [`TupleReader`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/vector/accessor/TupleReader.java) that iterates over records in a batch by calling the `next()` method.
+* The reader starts positioned before the first record, so you must call `next()` to move to the first record.
+* Access to [`column readers`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/vector/accessor/ColumnReader.java) works very much like the writer example. You can cache the column readers for performance, or access them by column index.
+* For reading, you call `get()` methods of the type appropriate for your column.
+
+## Nullable Columns
+
+Thus far we've shown how to work with non-nullable columns and values. Our `name` column is nullable, however. How do we work with nulls?
+
+When writing, we can either set a column to null explicitly:
+
+```
+      nameWriter.setNull();
+```
+
+Or, we can simply omit writing any value to the column:
+
+```
+    idWriter.setInt(1);
+    // No value set for the `name` column.
+    writer.save();
+```
+
+When reading, we must first ask if the column is NULL:
+
+```
+    ColumnReader nameReader = reader.scalar("name");
+    if (nameReader.isNull()) {
+      print("null");
+    } else {
+      print(nameReader.getString());
+    }
+```
+
+## Arrays (Repeated Vectors)
