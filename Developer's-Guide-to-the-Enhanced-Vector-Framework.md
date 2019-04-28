@@ -2,11 +2,11 @@ The enhanced vector framework provides a complete set of tools to create and rea
 
 Topics
 
-* [[Introduction|EVF - Introduction]]
-* [[Memory Management|EVF - Memory]]
-* [[Writing to, and Reading From Vectors|EVF - IO]]
-* [[Using Row Sets in Tests|EVF - Testing]]
-* [[Memory-Controlled Writes|EVF - ResultSetLoader]]
-* [[Projection|EVF - Projection]]
-* [[Type Conversion|EVF - Type Conversion]]
-* [[Scan Framework|EVF - Scan Framework]]
+* [[Introduction|EVF Introduction]]
+* [[Memory Management|EVF Memory]]
+* [[Writing to, and Reading From Vectors|EVF IO]]
+* [[Using Row Sets in Tests|EVF Testing]]
+* [[Memory-Controlled Writes|EVF ResultSetLoader]]
+* [[Projection|EVF Projection]]
+* [[Type Conversion|EVF Type Conversion]]
+* [[Scan Framework|EVF Scan Framework]]
