@@ -73,7 +73,7 @@ Arrays in Drill use an offset vector, similar to variable-width vectors To model
 
 ```
   @Test
-  public void arrayTest() {
+  public void arrayExample() {
     final TupleMetadata schema = new SchemaBuilder()
       .add("id", MinorType.INT)
       .addArray("names", MinorType.VARCHAR)
@@ -84,7 +84,9 @@ Arrays in Drill use an offset vector, similar to variable-width vectors To model
 We can use the `RowSetBuilder` with some convenience functions:
 
 ```
-      final RowSet rowSet = new RowSetBuilder(allocator, schema)
+import static org.apache.drill.test.rowSet.RowSetUtilities.strArray;
+...
+      final RowSet rowSet = new RowSetBuilder(fixture.allocator(), schema)
         .addRow(1, strArray("apple", "manzana"))
         .addRow(2, strArray("watermelon", "sandía"))
         .build();
@@ -95,7 +97,7 @@ We can use the column writers:
 ```
     RowSetWriter writer = rs.writer();
     ArrayWriter nameArray = writer.array("names");
-    ScalarWriter nameWriter = nameArray.scalar();
+    ScalarWriter arrayWriter = arrayWriter.scalar();
     writer.scalar("id").setInt(1);
     nameWriter.setString("apple");
     arrayWriter.save();
@@ -138,7 +140,7 @@ To define a schema:
 
 ```
   @Test
-  public void mapTest() {
+  public void mapExample() {
     final TupleMetadata schema = new SchemaBuilder()
       .add("id", MinorType.INT)
       .addMap("names")
@@ -158,9 +160,11 @@ Notes:
 You can build a map using the `RowSetBuilder`:
 
 ```
-      final RowSet rowSet = new RowSetBuilder(allocator, schema)
-        .addRow(1, map("apple", "manzana"))
-        .addRow(2, map("watermelon", "sandía"))
+import static org.apache.drill.test.rowSet.RowSetUtilities.mapValue;
+...
+      final RowSet rowSet = new RowSetBuilder(fixture.allocator(), schema)
+        .addRow(1, mapValue("apple", "manzana"))
+        .addRow(2, mapValue("watermelon", "sandía"))
         .build();
 ```
 
@@ -168,7 +172,7 @@ Using the column accessors:
 
 ```
     RowSetWriter writer = rs.writer();
-    MapWriter nameMap = writer.map("names");
+    TupleWriter nameMap = writer.tuple("names");
     ScalarWriter englishWriter = nameMap.scalar("english");
     ScalarWriter spanishWriter = nameMap.scalar("spanish");
     writer.scalar("id").setInt(1);
@@ -186,7 +190,7 @@ To read a map:
 
 ```
    final RowSetReader reader = rowSet.reader();
-   MapReader mapReader= reader.map("names");
+   TupleReader mapReader= reader.tuple("names");
    ScalarReader englishReader = mapReader.scalar("english");
    ScalarReader spanishReader = mapReader.scalar("spanish");
    while (reader.next()) {
