@@ -10,6 +10,8 @@ In this example, we refer to [this documentation](https://github.com/apache/dril
 
 This page focuses on the overall process. See the next page for the details for each vector type.
 
+The examples here also appear in the [`ExampleOperatorTest`](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/java/org/apache/drill/test/ExampleOperatorTest.java) file.
+
 ## Create a Test File
 
 Since the row set framework is typically used in a test, our example will work in that context. Find a handy spot within Drill to define your temporary test file. (Unfortunately, Drill is not designed to allow you to create these files as a separate project outside of Drill.) You can create the file [in the test package](https://github.com/apache/drill/tree/master/exec/java-exec/src/test/java/org/apache/drill/test) if you like.
@@ -18,7 +20,7 @@ Since the row set framework is typically used in a test, our example will work i
 public class ExampleTest extends SubOperatorTest {
 
   @Test
-  public void myTest() {
+  public void rowSetExample() {
   }
 }
 ```
@@ -35,7 +37,7 @@ import org.apache.drill.common.types.TypeProtos.MinorType;
 ...
 
   @Test
-  public void myTest() {
+  public void rowSetExample() {
     final TupleMetadata schema = new SchemaBuilder()
       .add("id", MinorType.INT)
       .addNullable("name", MinorType.VARCHAR)
@@ -61,7 +63,7 @@ Now that you are familiar with the schema classes, we'll leave it as an exercise
 The next step is to create a record batch using the schema. In tests, the easy way to do this is with the [`RowSetBuilder`](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/java/org/apache/drill/test/rowSet/RowSetBuilder.java) class:
 
 ```
-      final RowSet rowSet = new RowSetBuilder(allocator, schema)
+      final RowSet rowSet = new RowSetBuilder(fixture.allocator(), schema)
         .addRow(1, "kiwi")
         .addRow(2, "watermelon")
         .build();
@@ -83,7 +85,7 @@ The above technique is often all you need when writing tests to verify some oper
 If you are creating an operator that works in production code, you won't know the data at compile time. Instead, you must work with each column one-by-one using the [`column writer`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/vector/accessor/ColumnWriter.java) classes.
 
 ```
-    DirectRowSet rs = DirectRowSet.fromSchema(allocator, schema);
+    DirectRowSet rs = DirectRowSet.fromSchema(fixture.allocator(), schema);
     RowSetWriter writer = rs.writer();
     writer.scalar("id").setInt(1);
     writer.scalar("name").setString("kiwi");
@@ -138,18 +140,27 @@ Now that you have a record batch, the next step is to do something with it. The 
 Output:
 
 ```
+#: id, name
+0: 1, "kiwi"
+1: 2, "watermelon"
+```
+
+Once you are done with the row set, you must clear it to release the memory held by value vectors:
+
+```
+    rowSet.clear();
 ```
 
 You can also verify vectors. Suppose we want to verify that the two forms of writing to vectors above produces the same record batch:
 
 ```
-   RowSet rs1 = // Build using RowSetBuilder
-   RowSet rs2 = // Build using column writers
+   RowSet expected = // Build using RowSetBuilder
+   RowSet actual = // Build using column writers
 
-   RowSetUtilities.verify(rs1, rs2);
+   RowSetUtilities.verify(expected, actual);
 ```
 
-The above takes the first argument as the "expected" value and the second as the "actual", then compares the schemas and values. This is how we use the row set framework to verify the result of some operation on record batch (including the result of an entire query.)
+The above takes the first argument as the "expected" value and the second as the "actual", then compares the schemas and values. This is how we use the row set framework to verify the result of some operation on record batch (including the result of an entire query.) No need to clear the vector: the `verify()` function clears both batches for us.
 
 If we want to work with individual values, we can use the [`column readers`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/vector/accessor/ColumnReader.java) which work much like the column writers. Let's assume we've created a `print()` method that will print a value.
 
@@ -181,4 +192,3 @@ Here is how single-batch indirection works (courtesy of the [Drill documentation
 ![Selection Vector](http://drill.apache.org/docs/img/value6.png)
 
 We've not discussed the use of offset vectors since these are not used in the scan operator or in record readers.
-
