@@ -2,11 +2,11 @@ This tutorial shows how to use the Extended Vector Framework to create a simple 
 
 ## The Log Plugin
 
-The Drill log plugin is the focus of this tutorial. A simplified version of this plugin is explained in the [Learning Apache Drill|https://www.amazon.com/Learning-Apache-Drill-Analyze-Distributed/dp/1492032794] book. The version used here is [the one which ships with Drill|https://github.com/apache/drill/tree/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/log].
+The Drill log plugin is the focus of this tutorial. A simplified version of this plugin is explained in the [Learning Apache Drill](https://www.amazon.com/Learning-Apache-Drill-Analyze-Distributed/dp/1492032794) book. The version used here is [the one which ships with Drill|https://github.com/apache/drill/tree/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/log].
 
 # Current Design
 
-In Drill 1.16 and earlier, the [`LogRecordReader`|https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/log/LogRecordReader.java] uses a typical method to write to value vectors using the associated {{Mutator}} class. For example, for a nullable VarChar vector:
+In Drill 1.16 and earlier, the [`LogRecordReader`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/log/LogRecordReader.java) uses a typical method to write to value vectors using the associated {{Mutator}} class. For example, for a nullable VarChar vector:
 
 ```
   private static class VarCharDefn extends ColumnDefn {
