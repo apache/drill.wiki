@@ -2,6 +2,7 @@ The Enhanced Vector Framework (EVF) provides a complete set of tools to create a
 
 Topics
 
+* [[Tutorial|EVF Tutorial]] - Skip the details, let's hack come code!
 * [[Introduction|EVF Introduction]]
 * [[Creating and Reading Record Batches|EVF Row Set]]
 * [[Reading and Writing Value Vectors|EVF Value Vectors]]
