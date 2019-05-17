@@ -7,10 +7,3 @@ The tutorial is split into chunks for easier reading.
 * [[Row Batch Reader|EVF Tutorial Row Batch Reader]]
 * [[Special Columns|EVF Tutorial Special Columns]]
 * [[Batch Creator|EVF Tutorial Batch Creator]]
-
-
-## Next Steps
-
-We've now completed a "bare bones" conversion to the new framework. We'd be fine if we stopped here.
-
-The new framework offers additional features that can further simplify the log format plugin. We'll look at those topics in the next section. 
