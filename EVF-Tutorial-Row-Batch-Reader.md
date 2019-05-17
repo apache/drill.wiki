@@ -412,12 +412,9 @@ After we've implemented the needed changes (and introduced a flag we'll describe
 
       // Load matched row into vectors.
 
-      if (hasMatchedCols) {
-        rowWriter.start();
-        rawColWriter.setString(line);
-        loadVectors(lineMatcher);
-        rowWriter.save();
-      }
+      rowWriter.start();
+      loadVectors(lineMatcher);
+      rowWriter.save();
       return true;
     }
 
@@ -427,20 +424,12 @@ After we've implemented the needed changes (and introduced a flag we'll describe
     } else {
       throw ...
     }
-
-    // For unmatched columns, create an output row only if the
-    // user asked for the unmatched values.
-
-    if (unmatchedColWriter.isProjected()) {
-      rowWriter.start();
-      unmatchedColWriter.setString(line);
-      rowWriter.save();
-    }
+    ... // TBD later
     return true;
   }
 ```
 
-We'll explain the `rawColWriter` and `unmatchedColWriter` parts after we've covered the other basics.
+This is not quite done: we've ignored the two special columns for now.
 
 ### Writing to Vectors
 
