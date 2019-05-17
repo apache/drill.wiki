@@ -1,5 +1,13 @@
 This tutorial shows how to use the Extended Vector Framework to create a simple format plugin. The EVF framework has also been called the "row set framework" and the "new scan framework". Here we focus on using the framework. Other pages in this section provide background information for when you need features beyond those shown here.
 
+The tutorial is split into chunks for easier reading.
+
+* [Overview|EVF Tutorial Overview]
+* [Plugin Revisions|EVF Tutorial Plugin]
+* [Row Batch Reader|EVF Tutorial Row Batch Reader]
+* [Special Columns|EVF Tutorial Special Columns]
+* [Batch Creator|EVF Tutorial Batch Creator]
+
 ## The Log Plugin
 
 The Drill log plugin is the focus of this tutorial. A simplified version of this plugin is explained in the [Learning Apache Drill](https://www.amazon.com/Learning-Apache-Drill-Analyze-Distributed/dp/1492032794) book. The version used here is [the one which ships with Drill](https://github.com/apache/drill/tree/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/log).
