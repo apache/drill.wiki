@@ -4,6 +4,10 @@ Our first-cut implementation used a "late schema" approach: we created columns o
 
 ((Need code))
 
+## Enhance Error Messages
+
+((TO DO))
+
 ## Support an External Schema
 
 The log format plugin was created prior to the EVF. As a result, the only way it could provide a schema was via the plugin configuration. Starting in 1.16, Drill provides a [*schema provisioning*](need link) mechanism so we can decouple our file schema from the plugin configuration: we don't have to define a new config for each new kind of file: we can associate the schema with the file.
