@@ -114,3 +114,9 @@ Here `TextScanBatchCreator` is the text version of the one we just created. `Cla
 ## Test
 
 With this method in place, our new version is "live". You should use your unit tests to step through the new code to make sure it works -- and to ensure you understand the EVF, or at least the parts you need. 
+
+## Next Steps
+
+We've now completed a "bare bones" conversion to the new framework. We'd be fine if we stopped here.
+
+The new framework offers additional features that can further simplify the log format plugin. We'll look at those topics in the next section. 
