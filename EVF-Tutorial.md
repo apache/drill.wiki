@@ -116,6 +116,267 @@ to
 @JsonTypeName(LogFormatPlugin.PLUGIN_NAME)
 ```
 
+## Create the Row Batch Reader
+
+The next step is to create the actual new reader. We'll do so as an "orphan" class so that the plugin continues to use the old record reader. We'll then swap in the new one when we're read. Let's first review how the existing reader works.
+
+### Current Implementation
+
+The log reader code uses a `ColumnDefn` class to convert from the String value provided by the regex parser to the Java type needed by the `Mutator`.
+
+For example, for a nullable VarChar vector:
+
+```
+  private static class VarCharDefn extends ColumnDefn {
+
+    private NullableVarCharVector.Mutator mutator;
+
+    public VarCharDefn(String name, int index) {
+      super(name, index);
+    }
+
+    @Override
+    public void define(OutputMutator outputMutator) throws SchemaChangeException {
+      MaterializedField field = MaterializedField.create(getName(),
+          Types.optional(MinorType.VARCHAR));
+      mutator = outputMutator.addField(field, NullableVarCharVector.class).getMutator();
+    }
+
+    @Override
+    public void load(int rowIndex, String value) {
+      byte[] bytes = value.getBytes();
+      mutator.setSafe(rowIndex, bytes, 0, bytes.length);
+    }
+  }
+```
+
+### Create the Shell Row Batch Reader
+
+Create a new class:
+
+```
+public class LogBatchReader implements ManagedReader<FileSchemaNegotiator> {
+
+}
+```
+
+Now might be a good time to check out the [`ManagedReader`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/framework/ManagedReader.java) interface. There are only three methods to implement and doing so will be easier if we are familiar with the interface.
+
+### The Open Method
+
+First, let's implement the `open()` method. Create a stub:
+
+```
+  @Override
+  public boolean open(FileSchemaNegotiator negotiator) {
+    return false;
+  }
+```
+
+The caller gives us a "schema negotiator" which we'll discuss later. The method returns `true` if there is data to read, `false` if we can tell immediately that there is no data available. Errors are indicated by unchecked exceptions, preferably in the form of a [`UserException`](https://github.com/apache/drill/blob/master/common/src/main/java/org/apache/drill/common/exceptions/UserException.java) that Drill can forward to the user with a clear description of the issue.
+
+To figure out what we need to do, let's look at the existing `LogRecordReader` implementation:
+
+```
+  @Override
+  public void setup(final OperatorContext context, final OutputMutator output) {
+    this.outputMutator = output;
+
+    setupPattern();
+    openFile();
+    setupProjection();
+    defineVectors();
+  }
+```
+
+Of the above, we only need the first two methods, so let's copy them over, along with the variables that they require.
+
+```
+  @Override
+  public boolean open(FileSchemaNegotiator negotiator) {
+    setupPattern();
+    openFile();
+    return true;
+  }
+```
+
+### Projection
+
+We omitted the `setupProjection()` and `defineVectors()` methods from the old version. This gets us to the key difference between "old school" and EVF: EVF handles projection and vector creation for us; we just have to tell it what we want. Here'w how the old code handled the wildcard (*, project all) case:
+
+```
+  private void projectAll() {
+    List<String> fields = formatConfig.getFieldNames();
+    for (int i = fields.size(); i < capturingGroups; i++) {
+      fields.add("field_" + i);
+    }
+    columns = new ColumnDefn[capturingGroups];
+
+    for (int i = 0; i < capturingGroups; i++) {
+      columns[i] = makeColumn(fields.get(i), i);
+    }
+  }
+```
+
+Under EVF, the framework itself handles projection, but we need to tell it the columns we can provide. We can reuse the above logic to help us. We must:
+
+* Create a [`TupleMetadata`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/record/metadata/TupleMetadata.java) schema of the available columns. We can use the [`SchemaBuilder`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/record/metadata/SchemaBuilder.java) to help. (There are two classes of that name, be sure to use the correct one.)
+* Adjust the `ColumnDefn` to use the EVF `ColumnWriter` objects.
+
+### Revise the Column Definition
+
+The log reader uses a `ColumnDefn` class to define a column. We'll reuse these classes with minor changes. Let's start by changing how we define columns:
+
+```
+  private abstract static class ColumnDefn {
+    ...
+    public abstract void define(OutputMutator outputMutator) throws SchemaChangeException;
+}
+```
+Replace the above method with:
+
+```
+    public abstract ColumnMetadata getSchema();
+```
+
+Here is how we define the "reader schema" (the schema that the reader can provide):
+
+```
+  @Override
+  public boolean open(FileSchemaNegotiator negotiator) {
+    ...
+    negotiator.setTableSchema(defineSchema(), true);
+    return true;
+  }
+
+  private TupleMetadata defineSchema() {
+    ...
+    columns = new ColumnDefn[capturingGroups];
+    SchemaBuilder builder = new SchemaBuilder();
+    for (int i = 0; i < capturingGroups; i++) {
+      columns[i] = makeColumn(fields.get(i), i);
+      builder.addColumn(columns[i].getSchema());
+    }
+    return builder.buildSchema();
+  }
+```
+
+The `true` argument to `setTableSchema()` says that the schema is "complete": we won't be discovering any new columns as the read proceeds. (Other readers might know of no columns at open time and discover all at read time, others may do a combination.)
+
+We can reuse the existing `makeColumn()` method as-is, so let's just copy it across. The IDE will complain that none of the column definition classes exist; we'll fix that later.
+
+### Bind the Column Definitions to Column Writers
+
+We've told the schema negotiator our schema. We can now as the EVF to build the result set loader that will handle all the grunt tasks of creating batches:
+
+```
+  private ResultSetLoader loader;
+
+  @Override
+  public boolean open(FileSchemaNegotiator negotiator) {
+    ...
+    negotiator.setTableSchema(defineSchema(), true);
+    loader = negotiator.build();
+```
+
+Now we can modify the column definition to hold onto the column writer instead of a mutator:
+
+```
+  private abstract static class ColumnDefn {
+    ...
+    private ScalarWriter colWriter;
+    ...
+    
+    public void bind(TupleWriter rowWriter) {
+      colWriter = rowWriter.scalar(index);
+    }
+```
+
+The EVF uses a set of JSON-like writers. [`TupleWriter`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/vector/accessor/TupleWriter.java) manages the entire row. (The same writer handles maps, which is why it is called a "tuple" writer.)
+
+From a tuple we can reference column writers by either name or position. Since the `ColumnDefn` knows its column index, we just use that value.
+
+The log writer only works with "scalars": strings, numbers, dates. We store the scalar column writer on the `ColumnDefn` base class for convenience.
+
+We now need something to call our new `bind()` method:
+
+```
+  @Override
+  public boolean open(FileSchemaNegotiator negotiator) {
+    ...
+    loader = negotiator.build();
+    bindColumns(loader.writer());
+    ...
+
+  private void bindColumns(RowSetLoader writer) {
+    for (int i = 0; i < capturingGroups; i++) {
+      columns[i].bind(writer);
+    }
+  }
+```
+
+### Revised Column Definition Implementation
+
+We are now ready to tackle the changes to the concrete column definition classes. Let's start with the `VarCharDefn` class. Here is the existing implementation:
+
+```
+  private static class VarCharDefn extends ColumnDefn {
+
+    private NullableVarCharVector.Mutator mutator;
+
+    public VarCharDefn(String name, int index) {
+      super(name, index);
+    }
+
+    @Override
+    public void define(OutputMutator outputMutator) throws SchemaChangeException {
+      MaterializedField field = MaterializedField.create(getName(),
+          Types.optional(MinorType.VARCHAR));
+      mutator = outputMutator.addField(field, NullableVarCharVector.class).getMutator();
+    }
+
+    @Override
+    public void load(int rowIndex, String value) {
+      byte[] bytes = value.getBytes();
+      mutator.setSafe(rowIndex, bytes, 0, bytes.length);
+    }
+  }
+```
+
+Changes:
+
+* Remove the `define()` method.
+* Add the new `getSchema()` method.
+* Change `load()` to use the column writer.
+* Remove the unused mutator.
+
+Here is the new version:
+
+```
+  private static class VarCharDefn extends ColumnDefn {
+
+    public VarCharDefn(String name, int index) {
+      super(name, index);
+    }
+
+    @Override
+    public void define(SchemaBuilder builder) {
+      builder.addNullable(getName(), MinorType.VARCHAR);
+    }
+
+    @Override
+    public void load(int rowIndex, String value) {
+      colWriter.setString(value);
+    }
+  }
+```
+
+We use the `setString()` method of the writer to set the string. Note that we no longer need to specify the row position; the EVF tracks that for us. Later, we can go ahead and remove the `rowIndex` argument.
+
+The class is getting to be pretty light-weight. We could even remove it completely. But, to keep things simple, let's just keep it for now.
+
+Next, we make the same changes for the other column defns; not shown here for brevity. You can see the new form in [this branch](need link) *NEED LINK*.
+
 ### Define the Record Batch Creator
 
 We'll now start making some breaking changes; the code won't build during the next several steps.
@@ -156,69 +417,6 @@ public class LogBatchReader extends ManagedReader<FileSchemaNegotiator> {
 
 The [`FileSchemaNegotiator`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/file/FileScanFramework.java#L75) is a new concept: we will use it to define the schema of our file as we learn the schema on read.
 
-
-## Convert to Use Column Writers
-
-### Current Implementation
-
-The simplest way to convert this reader is to continue to use the `ColumnDefn` structure shown earlier, but replace the implementation to use the row set mechanisms:
-
-The log reader code uses a `ColumnDefn` class to convert from the String value provided by the regex parser to the Java type needed by the `Mutator`.
-
-For example, for a nullable VarChar vector:
-
-```
-  private static class VarCharDefn extends ColumnDefn {
-
-    private NullableVarCharVector.Mutator mutator;
-
-    public VarCharDefn(String name, int index) {
-      super(name, index);
-    }
-
-    @Override
-    public void define(OutputMutator outputMutator) throws SchemaChangeException {
-      MaterializedField field = MaterializedField.create(getName(),
-          Types.optional(MinorType.VARCHAR));
-      mutator = outputMutator.addField(field, NullableVarCharVector.class).getMutator();
-    }
-
-    @Override
-    public void load(int rowIndex, String value) {
-      byte[] bytes = value.getBytes();
-      mutator.setSafe(rowIndex, bytes, 0, bytes.length);
-    }
-  }
-```
-```
-private static class VarCharDefn extends ColumnDefn {
-
-    private ScalarWriter colWriter;
-
-    public VarCharDefn(String name, int index) {
-      super(name, index);
-    }
-
-    @Override
-    public void define(ResultSetLoader loader) {
-      int colIndex = loader.addColumn(getName(), Types.optional(MinorType.VARCHAR));
-      colWriter = loader.writer().scalar(colIndex);
-    }
-
-    @Override
-    public void load(int rowIndex, String value) {
-      colWriter.setString(value);
-    }
-  }
-```
-
-Some things to note:
-
-* We use a [`ScalarWriter`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/vector/accessor/ScalarWriter.java) in place of the `Mutator`. (There are various kinds of writers for arrays, for maps and so on. Here, we only need simple scalars.)
-* We use the [`ResultSetLoader`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/rowSet/ResultSetLoader.java) to define a new column on the fly and to obtain the writer for that column.
-* We use the `setString()` method of the writer to set the string. Note that we no longer need to specify the row position; the EVF tracks that for us.
-
-Next, we make the same changes for the other column defns; not shown here for brevity. You can see the new form in [this branch](need link) *NEED LINK*.
 
 ## Test
 
