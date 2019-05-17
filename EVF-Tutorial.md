@@ -120,51 +120,54 @@ to
 
 The next step is to create the actual new reader. We'll do so as an "orphan" class so that the plugin continues to use the old record reader. We'll then swap in the new one when we're read. Let's first review how the existing reader works.
 
-### Current Implementation
-
-The log reader code uses a `ColumnDefn` class to convert from the String value provided by the regex parser to the Java type needed by the `Mutator`.
-
-For example, for a nullable VarChar vector:
-
-```
-  private static class VarCharDefn extends ColumnDefn {
-
-    private NullableVarCharVector.Mutator mutator;
-
-    public VarCharDefn(String name, int index) {
-      super(name, index);
-    }
-
-    @Override
-    public void define(OutputMutator outputMutator) throws SchemaChangeException {
-      MaterializedField field = MaterializedField.create(getName(),
-          Types.optional(MinorType.VARCHAR));
-      mutator = outputMutator.addField(field, NullableVarCharVector.class).getMutator();
-    }
-
-    @Override
-    public void load(int rowIndex, String value) {
-      byte[] bytes = value.getBytes();
-      mutator.setSafe(rowIndex, bytes, 0, bytes.length);
-    }
-  }
-```
-
 ### Create the Shell Row Batch Reader
 
 Create a new class:
 
 ```
 public class LogBatchReader implements ManagedReader<FileSchemaNegotiator> {
-
 }
 ```
 
 Now might be a good time to check out the [`ManagedReader`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/framework/ManagedReader.java) interface. There are only three methods to implement and doing so will be easier if we are familiar with the interface.
 
+### Create a Constructor
+
+Copy the existing constructor:
+
+```
+  public LogRecordReader(FragmentContext context, DrillFileSystem dfs,
+                         FileWork fileWork, List<SchemaPath> columns, String userName,
+                         LogFormatConfig formatConfig) {
+```
+
+Modify it to remove the arguments not needed with the EVF:
+
+```
+  public LogBatchReader(DrillFileSystem dfs,
+                         FileWork fileWork, String userName,
+                         LogFormatConfig formatConfig) {
+    this.dfs = dfs;
+    this.fileWork = fileWork;
+    this.userName = userName;
+    this.formatConfig = formatConfig;
+    this.unmatchedColumnIndex = -1;
+    this.maxErrors = formatConfig.getMaxErrors();
+
+    if (maxErrors < 0) {
+      throw UserException
+          .validationError()
+          .message("Max Errors must be a positive integer greater than zero.")
+          .build(logger);
+    }
+  }
+```
+
+The `context` and `columns` are handled by EVF for us.
+
 ### The Open Method
 
-First, let's implement the `open()` method. Create a stub:
+Next, let's implement the `open()` method. Create a stub:
 
 ```
   @Override
@@ -223,7 +226,7 @@ Under EVF, the framework itself handles projection, but we need to tell it the c
 * Create a [`TupleMetadata`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/record/metadata/TupleMetadata.java) schema of the available columns. We can use the [`SchemaBuilder`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/record/metadata/SchemaBuilder.java) to help. (There are two classes of that name, be sure to use the correct one.)
 * Adjust the `ColumnDefn` to use the EVF `ColumnWriter` objects.
 
-### Revise the Column Definition
+## Revise the Column Definition
 
 The log reader uses a `ColumnDefn` class to define a column. We'll reuse these classes with minor changes. Let's start by changing how we define columns:
 
@@ -236,7 +239,7 @@ The log reader uses a `ColumnDefn` class to define a column. We'll reuse these c
 Replace the above method with:
 
 ```
-    public abstract ColumnMetadata getSchema();
+    public abstract void define(SchemaBuilder builder);
 ```
 
 Here is how we define the "reader schema" (the schema that the reader can provide):
@@ -255,8 +258,8 @@ Here is how we define the "reader schema" (the schema that the reader can provid
     SchemaBuilder builder = new SchemaBuilder();
     for (int i = 0; i < capturingGroups; i++) {
       columns[i] = makeColumn(fields.get(i), i);
-      builder.addColumn(columns[i].getSchema());
-    }
+      columns[i].define(builder);
+     }
     return builder.buildSchema();
   }
 ```
@@ -375,7 +378,13 @@ We use the `setString()` method of the writer to set the string. Note that we no
 
 The class is getting to be pretty light-weight. We could even remove it completely. But, to keep things simple, let's just keep it for now.
 
-Next, we make the same changes for the other column defns; not shown here for brevity. You can see the new form in [this branch](need link) *NEED LINK*.
+Next, we make the same changes for the other column defns; not shown here for brevity. You can see the new form in [this branch](need link) *NEED LINK*. Some things to note:
+
+* The `TINYINT`, `SMALLINT` and `INT` types all use the `setInt()` method to set values.
+* The `FLOAT4` and `FLOAT8` types use the `setDouble()` method to set values.
+* `DATE`, `TIME` and `TIMESTAMP` can use Joda (not Java 8 date/time) objects or `setLong()` to set values.
+
+Regardless of the Java type used to set the value, the underlying vector type is the one you request.
 
 ### Define the Record Batch Creator
 
