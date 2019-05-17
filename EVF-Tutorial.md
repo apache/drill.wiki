@@ -18,10 +18,6 @@ With the EVF, we'll replace the `Mutator` with a [`ColumnWriter`](https://github
 
 Let's work though the needed changes one-by-one.
 
-## Revise the Plugin Definition
-
-Prior to the EVF, Easy format plugins were based on the original [`ScanBatch`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/ScanBatch.java). At the start of execution, the plugin creates a set of record readers which are passed to the scan batch. With EVF, we use the new scan framework. The new framework focuses on batches, and uses a new type of reader called a "batch reader." We provide a factory method to create batch readers on the fly. The batch reader itself does what the old record reader used to do, but using the EVF.
-
 ### Simplify the Plugin Definition
 
 Without the EVF, plugins must pass a bunch of options to the [`EasyFormatPlugin`]() base class, and must define a number of method to further define behavior. Here is the Drill 1.16 [`LogFormatPlugin`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/log/LogFormatPlugin.java) version:
@@ -61,7 +57,7 @@ public LogFormatPlugin(String name, DrillbitContext context,
   }
 ```
 
-So, first step is to convert this to the EVF version:
+So, first step is to convert this to the EVF version which uses a "config" object (different than the JSON-serialized format config) to specify the properties of the Easy format plugin:
 
 ```
   public LogFormatPlugin(String name, DrillbitContext context,
@@ -88,39 +84,11 @@ The other methods shown earlier (and a few more "boilerplate methods") can be re
 
 This change is orthogonal to the other changes: we should now be able to compile and run the [unit tests](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/java/org/apache/drill/exec/store/log/TestLogReader.java) for the plugin.
 
-### Tidy Up the Plugin Class
-
-For this plugin, we can also remove the `formatConfig` member, since the base class already tracks that for us.
-
-This is also a good time to tidy up the plugin name. In `LogFormatPlugin` change
-
-```
-  public static final String DEFAULT_NAME = "logRegex";
-```
-
-to
-
-```
-  public static final String PLUGIN_NAME = "logRegex";
-```
-
-Then, in `LogFormatConfig`, change
-
-```
-@JsonTypeName("logRegex")
-```
-
-to
-
-```
-@JsonTypeName(LogFormatPlugin.PLUGIN_NAME)
-```
-
 ## Create the Row Batch Reader
 
-The next step is to create the actual new reader. We'll do so as an "orphan" class so that the plugin continues to use the old record reader. We'll then swap in the new one when we're read. Let's first review how the existing reader works.
+Prior to the EVF, Easy format plugins were based on the original [`ScanBatch`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/ScanBatch.java). At the start of execution, the plugin creates a set of record readers which are passed to the scan batch. With EVF, we use the new scan framework. The new framework focuses on batches, and uses a new type of reader called a "batch reader."
 
-### Create the Shell Row Batch Reader
+The next step is to create the new batch reader. We'll do so as an "orphan" class so that the plugin continues to use the old record reader. We'll then swap in the new one when we're read. Let's first review how the existing reader works. The tutorial assumes you create a new file and copy over methods and fields as needed. Of course, you could also simply copy the old reader to create the new one, though that can be a bit more confusing.
 
 Create a new class:
 
@@ -203,7 +171,7 @@ Of the above, we only need the first two methods, so let's copy them over, along
   }
 ```
 
-### Projection
+### Define the Reader Schema
 
 We omitted the `setupProjection()` and `defineVectors()` methods from the old version. This gets us to the key difference between "old school" and EVF: EVF handles projection and vector creation for us; we just have to tell it what we want. Here'w how the old code handled the wildcard (*, project all) case:
 
@@ -225,8 +193,6 @@ Under EVF, the framework itself handles projection, but we need to tell it the c
 
 * Create a [`TupleMetadata`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/record/metadata/TupleMetadata.java) schema of the available columns. We can use the [`SchemaBuilder`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/record/metadata/SchemaBuilder.java) to help. (There are two classes of that name, be sure to use the correct one.)
 * Adjust the `ColumnDefn` to use the EVF `ColumnWriter` objects.
-
-## Revise the Column Definition
 
 The log reader uses a `ColumnDefn` class to define a column. We'll reuse these classes with minor changes. Let's start by changing how we define columns:
 
@@ -386,7 +352,157 @@ Next, we make the same changes for the other column defns; not shown here for br
 
 Regardless of the Java type used to set the value, the underlying vector type is the one you request.
 
-### Define the Record Batch Creator
+With this, we've handled the tasks needed to open our batch reader (and have jumped ahead on a few others.)
+
+## Define the `next()` Method
+
+Our next step is to convert the code that handles each batch. The `next()` method on the batch reader asks us to read the next *batch*.
+
+
+
+Here is the old version:
+
+```
+  @Override
+  public int next() {
+    rowIndex = 0;
+    while (nextLine()) {
+    }
+    return rowIndex;
+  }
+```
+
+The new version must add a number of items:
+
+* Use the row writer to start and end each row (so that the column writers know where to write their values within the underlying vectors.)
+* Ask the result set loader if we can add more rows. (The result set loader will detect when the batch is full, so we don't have to maintain our own count-based batch size.)
+* Return `true` if there is more to read, `false` if no more rows are available. The return value is forward looking: it tells the EVF whether to call the `next()` method again. On the last batch, we'll typically load rows into the batch, then return `false` to indicate that, after this batch, we have nothing more to offer.
+
+Here is the revised version:
+
+```
+  @Override
+  public boolean next() {
+    RowSetLoader rowWriter = loader.writer();
+    while (! rowWriter.isFull()) {
+      rowWriter.start();
+      if (! nextLine()) {
+        return false;
+      }
+      rowWriter.save();
+    }
+    return true;
+  }
+```
+
+The existing `nextLine()` method is reused, with the key change that the method returns `true` if it read a row, `false` if it hit EOF. We remove the existing logic to count rows against a maximum. That is, change logic like this:
+
+```
+        rowIndex++;
+        return rowIndex < BATCH_SIZE;
+```
+
+to
+
+```
+        return true;
+```
+
+There is no need to maintain a row index; EVF does that for us. The log reader benefits from a `lineNumber` counter, however, for use in error messages since the presence of non-matching lines means that the row count, maintained by EVF, is not the same as the line number.
+
+The existing `loadVectors()` method is also reused, but is simplified. Previously, the record writer had to handle projection: create vectors only for the projected columns, and save values only to those columns. With EVF, all this is hidden: the EVF creates column writers for all of the columns we declare in the schema (and only for those columns.) If a column is unprojected, the EVF gives us a "dummy" writer that we use just as if it were a real witer. The EVF handles projection of any columns not defined in our schema.
+
+Here is the revised implementation:
+
+```
+  private void loadVectors(Matcher m) {
+    for (int i = 0; i < columns.length; i++) {
+      String value = m.group(columns[i].index + 1);
+      if (value != null) {
+        columns[i].load(0, value);
+      }
+    }
+  }
+```
+
+The log reader has a number of special columns; we'll handle those later.
+
+### Define the `close()` Method
+
+Finally, we round out the core of our batch reader by copying the close method from the record reader. As in prior versions, ensure that all resources are released in close. After this call, the EVF will forget about your batch reader, allowing the JVM to garbage collect it.
+
+### Handling Special Columns
+
+The log reader handles two special columns:
+
+* `_unmatched_rows`: Value of any unmatched row.
+* `_raw`: The entire unparsed row.
+
+Prior logic had to fit these into the array of columns, which was a bit awkward. We can revise this logic to exploit the EVF. We simply always define our "special" columns, storing their writers directly:
+
+```
+  private static final String RAW_LINE_COL_NAME = "_raw";
+  private static final String UNMATCHED_LINE_COL_NAME = "_unmatched_rows";
+  ...
+  private ScalarWriter rawColWriter;
+  private ScalarWriter unmatchedColWriter;
+  ...
+  private TupleMetadata defineSchema() {
+    ...
+    SchemaBuilder builder = new SchemaBuilder();
+    ...
+    builder.addNullable(RAW_LINE_COL_NAME, MinorType.VARCHAR);
+    builder.addNullable(UNMATCHED_LINE_COL_NAME, MinorType.VARCHAR);
+    return builder.buildSchema();
+  }
+
+  private void bindColumns(RowSetLoader writer) {
+    ...
+    rawColWriter = writer.scalar(RAW_LINE_COL_NAME);
+    unmatchedColWriter = writer.scalar(UNMATCHED_LINE_COL_NAME);
+  }
+```
+
+Some things to note:
+
+* We add the special columns to the schema builder *after* the regex columns. This ensures that the column indexes for those columns are the same for both the `columns` array and the schema.
+* We define the special columns all the time; relying on EVF projection to materialize them only when needed.
+* We obtain the column writers for the special columns by name. We could do this on every row, but caching the writers is slightly faster.
+
+Now, we need only modify the per-row logic to use the new writers. Recall that EVF will give us dummy writers if the columns are not projected, so we don't need any special logic:
+
+```
+  private boolean nextLine() {
+    String line;
+    try {
+      line = reader.readLine();
+    }...
+    rawColWriter.setString(line);
+    lineNumber++;
+    Matcher lineMatcher = pattern.matcher(line);
+    if (lineMatcher.matches()) {
+      loadVectors(lineMatcher);
+      return true;
+    }
+    ...    
+    unmatchedColWriter.setString(line);
+    return true;
+  }
+
+```
+
+Again, we could have written the following instead:
+
+```
+    writer.scalar(UNMATCHED_LINE_COL_NAME).setString(line);
+```
+
+The above form is handy if you must work with columns by name rather than position, for example if working with JSON.
+
+## Define the Record Batch Creator
+
+The above should give us a working, converted log batch reader. There are many improvements we can make. But, first let's actually try out our creation.
+
 
 We'll now start making some breaking changes; the code won't build during the next several steps.
 
@@ -410,6 +526,7 @@ The EVF uses batch readers, created using a batch reader creator:
 
 The `LogBatchReader` doesn't exist yet; so our next step is to create it from our record reader.
 
+### 
 ## Convert the Record Reader to a Batch Reader
 
 Rename the existing record reader from `LogRecordReader` to `LogBatchReader`. Then, change the base class:
@@ -426,6 +543,9 @@ public class LogBatchReader extends ManagedReader<FileSchemaNegotiator> {
 
 The [`FileSchemaNegotiator`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/file/FileScanFramework.java#L75) is a new concept: we will use it to define the schema of our file as we learn the schema on read.
 
+## Revise the Plugin Definition
+
+Prior to the EVF, Easy format plugins were based on the original [`ScanBatch`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/ScanBatch.java). At the start of execution, the plugin creates a set of record readers which are passed to the scan batch. With EVF, we use the new scan framework. The new framework focuses on batches, and uses a new type of reader called a "batch reader." We provide a factory method to create batch readers on the fly. The batch reader itself does what the old record reader used to do, but using the EVF.
 
 ## Test
 
