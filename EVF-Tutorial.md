@@ -2,11 +2,11 @@ This tutorial shows how to use the Extended Vector Framework to create a simple 
 
 The tutorial is split into chunks for easier reading.
 
-* [Overview|EVF Tutorial Overview]
-* [Plugin Revisions|EVF Tutorial Plugin]
-* [Row Batch Reader|EVF Tutorial Row Batch Reader]
-* [Special Columns|EVF Tutorial Special Columns]
-* [Batch Creator|EVF Tutorial Batch Creator]
+* [[Overview|EVF Tutorial Overview]]
+* [[Plugin Revisions|EVF Tutorial Plugin]]
+* [[Row Batch Reader|EVF Tutorial Row Batch Reader]]
+* [[Special Columns|EVF Tutorial Special Columns]]
+* [[Batch Creator|EVF Tutorial Batch Creator]]
 
 ## The Log Plugin
 
