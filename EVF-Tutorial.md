@@ -2,45 +2,21 @@ This tutorial shows how to use the Extended Vector Framework to create a simple 
 
 ## The Log Plugin
 
-The Drill log plugin is the focus of this tutorial. A simplified version of this plugin is explained in the [Learning Apache Drill](https://www.amazon.com/Learning-Apache-Drill-Analyze-Distributed/dp/1492032794) book. The version used here is [the one which ships with Drill|https://github.com/apache/drill/tree/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/log].
+The Drill log plugin is the focus of this tutorial. A simplified version of this plugin is explained in the [Learning Apache Drill](https://www.amazon.com/Learning-Apache-Drill-Analyze-Distributed/dp/1492032794) book. The version used here is [the one which ships with Drill](https://github.com/apache/drill/tree/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/log).
 
-## Current Design
+## Plugin Design
 
-In Drill 1.16 and earlier, the [`LogRecordReader`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/log/LogRecordReader.java) uses a typical method to write to value vectors using the associated {{Mutator}} class. For example, for a nullable VarChar vector:
+Most format plugins are based on the ["easy" framework](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/dfs/easy/EasyFormatPlugin.java). EVF still uses the "easy" framework, but the implementation differs.
 
-```
-  private static class VarCharDefn extends ColumnDefn {
+"Legacy" plugins are based on the idea of a ["record reader"](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/RecordReader.java) (a concept borrowed from Hive.) Unlike the hive record readers, Drill's never read a single record: they all read a batch of records. In EVF, the reader changes to be a ["row batch reader"](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/RowBatchReader.java) which implements a new interface.
 
-    private NullableVarCharVector.Mutator mutator;
-
-    public VarCharDefn(String name, int index) {
-      super(name, index);
-    }
-
-    @Override
-    public void define(OutputMutator outputMutator) throws SchemaChangeException {
-      MaterializedField field = MaterializedField.create(getName(),
-          Types.optional(MinorType.VARCHAR));
-      mutator = outputMutator.addField(field, NullableVarCharVector.class).getMutator();
-    }
-
-    @Override
-    public void load(int rowIndex, String value) {
-      byte[] bytes = value.getBytes();
-      mutator.setSafe(rowIndex, bytes, 0, bytes.length);
-    }
-  }
-```
+In Drill 1.16 and earlier, the [`LogRecordReader`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/log/LogRecordReader.java) uses a typical method to write to value vectors using the associated `Mutator` class. 
 
 Other readers are more clever: the "V2" text reader (Drill 1.16 and earlier) worked with direct memory itself, handling its own buffer allocation, offset vector calculations and so on.
 
-The log reader code uses a {{ColumnDefn}} class to convert from the String value provided by the regex parser to the Java type needed by the {{Mutator}}.
+With the EVF, we'll replace the `Mutator` with a [`ColumnWriter`](https://github.com/apache/drill/blob/master/exec/vector/src/main/java/org/apache/drill/exec/vector/accessor/ColumnWriter.java). We'll first do the simplest possible conversion, then look at how to use advanced features, such as type conversions, schema and table properties.
 
-## Revised Design
-
-With the EVF, we'll replace the {{Mutator}} with a {{ColumnWriter}}. We'll first do the simplest possible conversion, then look at how to use advanced features, such as type conversions, schemas and table properties.
-
-In order to use the EVF, we must also change the way that the plugin is structured, using the new version of the "easy" plugin implementation to define the reader using the new scan framework.
+Let's work though the needed changes one-by-one.
 
 ## Revise the Plugin Definition
 
@@ -70,6 +46,16 @@ public LogFormatPlugin(String name, DrillbitContext context,
   }
 
   @Override
+  public int getReaderOperatorType() {
+    return UserBitShared.CoreOperatorType.REGEX_SUB_SCAN_VALUE;
+  }
+
+  @Override
+  public int getWriterOperatorType() {
+    throw new UnsupportedOperationException("unimplemented");
+  }
+
+  @Override
   public boolean supportsStatistics() {
     return false;
   }
@@ -78,12 +64,61 @@ public LogFormatPlugin(String name, DrillbitContext context,
 So, first step is to convert this to the EVF version:
 
 ```
-((Insert code here))
+  public LogFormatPlugin(String name, DrillbitContext context,
+                         Configuration fsConf, StoragePluginConfig storageConfig,
+                         LogFormatConfig formatConfig) {
+    super(name, easyConfig(fsConf, formatConfig), context, storageConfig, formatConfig);
+  }
+
+  private static EasyFormatConfig easyConfig(Configuration fsConf, LogFormatConfig pluginConfig) {
+    EasyFormatConfig config = new EasyFormatConfig();
+    config.readable = true;
+    config.writable = false;
+    config.blockSplittable = true;
+    config.compressible = true;
+    config.supportsProjectPushdown = true;
+    config.extensions = Lists.newArrayList(pluginConfig.getExtension());
+    config.fsConf = fsConf;
+    config.defaultName = DEFAULT_NAME;
+    config.readerOperatorType = CoreOperatorType.REGEX_SUB_SCAN_VALUE;
+    return config;
+  }
+```
+The other methods shown earlier (and a few more "boilerplate methods") can be removed as they're now handled by the base class based on the "config" created above. The only other method that should still exist is `getRecordReader()`.
+
+This change is orthogonal to the other changes: we should now be able to compile and run the [unit tests](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/java/org/apache/drill/exec/store/log/TestLogReader.java) for the plugin.
+
+### Tidy Up the Plugin Class
+
+For this plugin, we can also remove the `formatConfig` member, since the base class already tracks that for us.
+
+This is also a good time to tidy up the plugin name. In `LogFormatPlugin` change
+
+```
+  public static final String DEFAULT_NAME = "logRegex";
 ```
 
-Note that the code won't compile yet; we need to do the other conversion steps as well.
+to
+
+```
+  public static final String PLUGIN_NAME = "logRegex";
+```
+
+Then, in `LogFormatConfig`, change
+
+```
+@JsonTypeName("logRegex")
+```
+
+to
+
+```
+@JsonTypeName(LogFormatPlugin.PLUGIN_NAME)
+```
 
 ### Define the Record Batch Creator
+
+We'll now start making some breaking changes; the code won't build during the next several steps.
 
 The Drill 1.16 plugin creates record readers as follows:
 
@@ -124,8 +159,37 @@ The [`FileSchemaNegotiator`](https://github.com/apache/drill/blob/master/exec/ja
 
 ## Convert to Use Column Writers
 
-The simplest way to convert this reader is to continue to use the {{ColumnDefn}} structure shown earlier, but replace the implementation to use the row set mechanisms:
+### Current Implementation
 
+The simplest way to convert this reader is to continue to use the `ColumnDefn` structure shown earlier, but replace the implementation to use the row set mechanisms:
+
+The log reader code uses a `ColumnDefn` class to convert from the String value provided by the regex parser to the Java type needed by the `Mutator`.
+
+For example, for a nullable VarChar vector:
+
+```
+  private static class VarCharDefn extends ColumnDefn {
+
+    private NullableVarCharVector.Mutator mutator;
+
+    public VarCharDefn(String name, int index) {
+      super(name, index);
+    }
+
+    @Override
+    public void define(OutputMutator outputMutator) throws SchemaChangeException {
+      MaterializedField field = MaterializedField.create(getName(),
+          Types.optional(MinorType.VARCHAR));
+      mutator = outputMutator.addField(field, NullableVarCharVector.class).getMutator();
+    }
+
+    @Override
+    public void load(int rowIndex, String value) {
+      byte[] bytes = value.getBytes();
+      mutator.setSafe(rowIndex, bytes, 0, bytes.length);
+    }
+  }
+```
 ```
 private static class VarCharDefn extends ColumnDefn {
 
