@@ -107,6 +107,10 @@ The first three columns ask if the user asked for at least one field, or for the
 
 To record our decision, we add a flag, `saveMatchedRows`. The exact logic is specific to the log reader, we just want to see how we can use EVF features to implement our rules.
 
+### Normal Empty Projection Case
+
+If we did not have these complex rules, we could find out if we are in a `COUNT(*)` case by calling the `isProjectionEmpty()` method on the `SchemaNegotiator` passed to the batch reader `open()` method. When projection is empty, we just need to pass along a row count, we don't need to actually write any values. We might want to know that if we have some shortcut way to get the row count, such as from a file header or footer. See the [`isProjectionEmpty()`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/framework/SchemaNegotiator.java#L100) Javadoc for details.
+
 ## Determine When to Save Matched Rows
 
 We can extend our `bindColumns()` function to use `isProjected()` to compute `saveMatchedRows`:
