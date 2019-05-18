@@ -119,4 +119,8 @@ With this method in place, our new version is "live". You should use your unit t
 
 We've now completed a "bare bones" conversion to the new framework. We'd be fine if we stopped here.
 
-The new framework offers additional features that can further simplify the log format plugin. We'll look at those topics in the next section. 
+The new framework offers additional features that can further simplify the log format plugin. We'll look at those topics in the next section.
+
+***
+
+Next: [[Discover Schema While Reading|EVF Tutorial Late Schema]]
