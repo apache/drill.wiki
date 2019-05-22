@@ -1,8 +1,10 @@
 # Build the Row Batch Reader
 
-Prior to the EVF, Easy format plugins were based on the original [`ScanBatch`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/ScanBatch.java). At the start of execution, the plugin creates a set of record readers which are passed to the scan batch. With EVF, we use the new scan framework. The new framework focuses on batches, and uses a new type of reader called a "batch reader."
+Prior to the EVF, Easy format plugins were based on the original scan operator called (confusingly) [`ScanBatch`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/ScanBatch.java). Traditional plugins and record readers were structured around the design of `ScanBatch`. For example, at the start of execution, the plugin creates a set of record readers which are passed to the scan batch. 
 
-The next step is to create the new batch reader. We'll do so as an "orphan" class so that the plugin continues to use the old record reader. We'll then swap in the new one when we're read. Let's first review how the existing reader works. The tutorial assumes you create a new file and copy over methods and fields as needed. Of course, you could also simply copy the old reader to create the new one, though that can be a bit more confusing.
+EVF introduced a new scan operator framework based on the idea of composition: rather than having a single complex `ScanBatch` class, EVF is made up of a collection of smaller classes each of which focuses on one task. Your plugin simply configures EVF to do what you want. Just as `ScanBatch` guided the construction of traditional format plugins, so does EVF guide the structure of new plugins; but, we hope, in a simpler, more flexible way. (And, in a way that supports control of memory and the use of a provided schema.)
+
+The next step is to create the new batch reader discussed previously. We'll do so as an "orphan" class so that the plugin continues to use the old record reader. We'll then swap in the new one when we're read. The tutorial assumes you create a new file and copy over methods and fields as needed. In the end, you'll have both a traditional and an EVF reader: you can even add an option to choose one or the other at runtime.
 
 ## Create the Batch Reader Class
 
@@ -15,7 +17,7 @@ public class LogBatchReader implements ManagedReader<FileSchemaNegotiator> {
 
 Now might be a good time to check out the [`ManagedReader`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/framework/ManagedReader.java) interface. There are only three methods to implement and doing so will be easier if we are familiar with the interface.
 
-The [`FileSchemaNegotiator`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/file/FileScanFramework.java#L75) is a new concept: we will use it to define the schema of our file as we learn the schema on read.
+The [`FileSchemaNegotiator`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/file/FileScanFramework.java#L75) is a new concept: we will use it to learn about the file we are to scan, and to define the schema of our file as we learn the schema on read.
 
 ## Create a Constructor
 
