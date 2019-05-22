@@ -1,6 +1,6 @@
 # Simplifying the Format Plugin
 
-Without the EVF, plugins must pass a bunch of options to the [`EasyFormatPlugin`]() base class, and must define a number of method to further define behavior. Here is the Drill 1.16 [`LogFormatPlugin`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/log/LogFormatPlugin.java) version:
+Without the EVF, plugins must pass a bunch of options to the [`EasyFormatPlugin`]() base class constuctor, and must define a number of methods to further define behaviour. Here is the Drill 1.16 [`LogFormatPlugin`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/store/log/LogFormatPlugin.java) version:
 
 ```
 public LogFormatPlugin(String name, DrillbitContext context,
