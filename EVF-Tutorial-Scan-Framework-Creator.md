@@ -2,8 +2,9 @@
 
 We've created a batch reader for the log plugin. But, thus far been an "orphan": nothing calls it. Let's fix that.
 
-
 EVF is a general-purpose framework: it handles many kinds of scans. We must customize it for each specific reader. Rather than doing so by creating subclasses, we instead assemble the pieces we needed through composition by providing a framework builder class. This builder class is what allows the Easy framework to operator with both "legacy" and EVF-based readers.
+
+**Note:** The description here depends on the PR for DRILL-7261, which has not yet been merged into master.
 
 ## Define the Row Batch Reader Creator
 
@@ -21,16 +22,15 @@ With EVF, we use the record batch reader we just created. Instead of creating al
     }
 
     @Override
-    public ManagedReader<? extends FileSchemaNegotiator> newReader(
-        FileSplit split) {
-       return new LogBatchReader(split, plugin.getConfig());
+    public ManagedReader<? extends FileSchemaNegotiator> newReader() {
+       return new LogBatchReader(plugin.getConfig());
     }
   }
 ```
 
-This is simple enough: EVF calls the `newReader()` method when it is ready to read the next file split. (The split names a file and, if we said the plugin is block splitable, it also names a block offset and length.)
+This is simple enough: EVF calls the `newReader()` method when it is ready to read the next file split. The split itself is obtained as shown previously.
 
-We are free to create the log batch reader any way we like: the constructor is up to us. We already trimmed it down earlier, so we simply use that constructor here.
+We are free to create the log batch reader any way we like: the constructor is up to us. We already trimmed it down earlier, so we simply use that constructor here. We could, if we wanted, add the physical plan or the value of query options to our reader factory.
 
 In an advanced case, we could even create a different reader depending on some interesting condition. For example, the Parquet reader has both a "new" and "old" version with different capabilities.
 
@@ -39,8 +39,6 @@ This class is not called anywhere, so the plugin should still run using the old 
 ## Create the Scan Framework Builder
 
 EVF supports a number of "scan frameworks" and a wide variety of options. We use the "builder" pattern to specify how we want the scan to work: we create a builder, pass it options to configure the framework, then let the Easy scan framework do the actual building for us. Here's how we configure the file scan framework by adding a method to the plugin class:
-
-*_Note:_* This material describes a revised code structure that is proposed in a PR. This page will be updated once that code is in the master branch.
 
 ```
   @Override
