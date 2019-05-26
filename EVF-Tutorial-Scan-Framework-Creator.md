@@ -36,7 +36,7 @@ In an advanced case, we could even create a different reader depending on some i
 
 This class is not called anywhere, so the plugin should still run using the old reader.
 
-## Create the Scan Framework
+## Create the Scan Framework Builder
 
 EVF supports a number of "scan frameworks" and a wide variety of options. We use the "builder" pattern to specify how we want the scan to work: we create a builder, pass it options to configure the framework, then let the Easy scan framework do the actual building for us. Here's how we configure the file scan framework by adding a method to the plugin class:
 
