@@ -150,4 +150,4 @@ At this point, the special columns should work, and we should save rows per our 
 
 ***
 
-Next: [[Batch Creator|EVF Tutorial Batch Creator]]
+Next: [[Row Batch Reader|EVF Tutorial Row Batch Reader]]
