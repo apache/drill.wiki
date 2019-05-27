@@ -19,8 +19,6 @@ EVF provides several additional features to improve your plugin:
 * [[Enhanced Error Reporting|EVF Tutorial Errors]]
 * [[Support an External Schema|EVF Tutorial External Schema]]
 * [[Support File-Specific Properties|EVF Tutorial File Properties]]
-* [[Tutorial|EVF Tutorial]] - Skip the details, let's hack come code!
-* [[Advanced Tutorial|EVF Advanced Tutorial]] - Now that it works, let's make it fancy.
 
 ## Reference Information
 
