@@ -2,7 +2,7 @@ The Enhanced Vector Framework (EVF) provides a complete set of tools to create a
 
 ## Basics Tutorial
 
-Read this section to get going in a hurry. The tutorial is split into chunks for easier reading. The first sections discuss the bare minimum to do:
+Read this section to get going in a hurry. The tutorial is split into chunks for easier reading. The first sections discuss the bare minimum to convert a plugin to EVF:
 
 * [[Overview|EVF Tutorial Overview]]
 * [[Plugin Revisions|EVF Tutorial Plugin]]
