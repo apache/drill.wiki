@@ -8,7 +8,7 @@ Read this section to get going in a hurry. The tutorial is split into chunks for
 * [[Plugin Revisions|EVF Tutorial Plugin]]
 * [[Row Batch Reader|EVF Tutorial Row Batch Reader]]
 * [[Special Columns|EVF Tutorial Special Columns]]
-* [[Batch Creator|EVF Tutorial Batch Creator]]
+* [[Define the Scan Framework|EVF Tutorial Scan Framework Creator]]
 
 ## Extended Tutorial
 
