@@ -6,11 +6,55 @@ EVF is a general-purpose framework: it handles many kinds of scans. We must cust
 
 **Note:** The description here depends on the PR for DRILL-7261, which has not yet been merged into master.
 
-## Define the Row Batch Reader Creator
+## Create Row Batch Reader
 
 Prior to the EVF, Easy format plugins were based on the original [`ScanBatch`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/ScanBatch.java). At the start of execution, the Easy framework calls `getRecordReader()` in your plugin class to create a record reader for each file split. The Easy framework then passes all the readers to the scan batch.
 
-With EVF, we use the record batch reader we just created. Instead of creating all readers up-front, EVF creates them on-the-fly as needed. It does so by calling a method on a "reader creator" class which you provide. Let's go ahead and create that class, again as a nested class within `LogFormatPlugin`:
+With EVF, we use the record batch reader we just created. Instead of creating all readers up-front, EVF creates them on-the-fly as needed. EVF will create a separate instance for each file split. The easiest way to do so is to override the following method in your plugin class:
+
+**TODO:** Replace with code for log reader.
+
+```
+  @Override
+  public ManagedReader<? extends FileSchemaNegotiator> newBatchReader(
+      EasySubScan scan, OptionManager options) throws ExecutionSetupException {
+    TextParsingSettingsV3 settings = new TextParsingSettingsV3();
+    settings.set(getConfig());
+    return new CompliantTextBatchReader(settings);
+  }
+```
+
+In an advanced case, we could even create a different reader depending on some interesting condition. For example, the Parquet reader has both a "new" and "old" version with different capabilities. We have access to the scan, options, and the format config (via the `getConfig()` method). 
+
+This method is not yet called anywhere, so the plugin should still run using the old reader.
+
+## Create the Scan Framework Builder
+
+EVF supports a number of "scan frameworks" and a wide variety of options. We use the "builder" pattern to specify how we want the scan to work: we create a builder, pass it options to configure the framework, then let the Easy scan framework do the actual building for us. Here's how we configure the file scan framework by adding a method to the plugin class:
+
+```
+  @Override
+  protected FileScanBuilder frameworkBuilder(
+      FragmentContext context, EasySubScan scan) throws ExecutionSetupException {
+    FileScanBuilder builder = new FileScanBuilder();
+ 
+    // The default type of regex columns is nullable VarChar,
+    // so let's use that as the missing column type.
+
+    builder.setNullType(Types.optional(MinorType.VARCHAR));
+    return builder;
+  }
+```
+
+The log reader reads from a file, so we use the [`FileScanBuilder`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/file/FileScanFramework.java#L96) class. We could support the `columns` column to read into an array, like CSV, if we wanted.
+
+We call `setNullType()` to define a type to use for missing columns rather than the traditional nullable INT. We observe that the native type of a regex column is nullable Varchar. So, if the user asked for a column that we don't have, we should use that same type so that types remain unchanged when the user later decides to define that column.
+
+After you add this method, the log reader will still use the old version of the reader because we've not told the Easy framework to call the method we just created.
+
+## Alternative: Define the Row Batch Reader Creator
+
+The above method handles typical cases. If you find you have a special case (such as in the text reader), you can create a gain more control by defining "reader creator" class. (The Easy framework provides a default version that calls the above method.) Here's an example, defined as a nested class within `LogFormatPlugin`:
 
 ```
   private static class LogReaderFactory extends FileReaderFactory {
@@ -28,17 +72,9 @@ With EVF, we use the record batch reader we just created. Instead of creating al
   }
 ```
 
-This is simple enough: EVF calls the `newReader()` method when it is ready to read the next file split. The split itself is obtained as shown previously.
+This is simple enough: EVF calls the `newReader()` method when it is ready to read the next file split. The split itself is obtained as shown previously. The advantage of this technique is that we an pass additional information from our plugin into the batch reader if we need more than that provided by the Easy framework.
 
-We are free to create the log batch reader any way we like: the constructor is up to us. We already trimmed it down earlier, so we simply use that constructor here. We could, if we wanted, add the physical plan or the value of query options to our reader factory.
-
-In an advanced case, we could even create a different reader depending on some interesting condition. For example, the Parquet reader has both a "new" and "old" version with different capabilities.
-
-This class is not called anywhere, so the plugin should still run using the old reader.
-
-## Create the Scan Framework Builder
-
-EVF supports a number of "scan frameworks" and a wide variety of options. We use the "builder" pattern to specify how we want the scan to work: we create a builder, pass it options to configure the framework, then let the Easy scan framework do the actual building for us. Here's how we configure the file scan framework by adding a method to the plugin class:
+We then use our class as follows:
 
 ```
   @Override
@@ -46,26 +82,12 @@ EVF supports a number of "scan frameworks" and a wide variety of options. We use
       FragmentContext context, EasySubScan scan) throws ExecutionSetupException {
     FileScanBuilder builder = new FileScanBuilder();
     builder.setReaderFactory(new LogReaderFactory(this));
-
-    // The default type of regex columns is nullable VarChar,
-    // so let's use that as the missing column type.
-
-    builder.setNullType(Types.optional(MinorType.VARCHAR));
-
-    // Pass along the output schema, if any
-
-    builder.typeConverterBuilder().providedSchema(scan.getSchema());
-    return builder;
-  }
+    ...
 ```
 
-The log reader reads from a file, so we use the [`FileScanBuilder`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/scan/file/FileScanFramework.java#L96) class. We could support the `columns` column to read into an array, like CSV, if we wanted.
+We specify the builder for our batch readers by calling `setReaderFactory()` with an instance of our reader creator.
 
-We specify the builder for our batch readers by calling `setReaderFactory()` with an instance of the reader creator we defined earlier.
-
-Next we call `setNullType()` to define a type to use for missing columns rather than the traditional nullable INT. We observe that the native type of a regex column is nullable Varchar. So, if the user asked for a column that we don't have, we should use that same type so that types remain unchanged when the user later decides to define that column.
-
-After you add this method, the log reader will still use the old version of the reader because we've not told the Easy framework to call the method we just created.
+If you use this method, then you don't need to implement the `newReader()` method on the plugin as we did earlier.
 
 ## Select the Traditional or Enhanced Scan Framework
 
