@@ -458,4 +458,4 @@ Finally, we round out the core of our batch reader by copying the close method f
 
 ***
 
-Next: [[Special Columns|EVF Tutorial Special Columns]]
+Next: [[Define the Scan Framework|EVF Tutorial Scan Framework Creator]]
