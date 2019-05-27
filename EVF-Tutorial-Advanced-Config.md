@@ -108,4 +108,4 @@ If you don't provide an error context, the Easy framework provides a very simple
 
 ***
 
-Next: [[Discover Schema While Reading|EVF Tutorial Late Schema]]
+Next: [[Special Columns|EVF Tutorial Special Columns]]
