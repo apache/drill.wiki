@@ -7,7 +7,6 @@ Read this section to get going in a hurry. The tutorial is split into chunks for
 * [[Overview|EVF Tutorial Overview]]
 * [[Plugin Revisions|EVF Tutorial Plugin]]
 * [[Row Batch Reader|EVF Tutorial Row Batch Reader]]
-* [[Special Columns|EVF Tutorial Special Columns]]
 * [[Define the Scan Framework|EVF Tutorial Scan Framework Creator]]
 
 ## Extended Tutorial
@@ -15,6 +14,7 @@ Read this section to get going in a hurry. The tutorial is split into chunks for
 EVF provides several additional features to improve your plugin:
 
 * [[Advanced Configuration|EVF Tutorial Advanced Config]]
+* [[Special Columns|EVF Tutorial Special Columns]]
 * [[Discover Schema While Reading|EVF Tutorial Late Schema]]
 * [[Enhanced Error Reporting|EVF Tutorial Errors]]
 * [[Support an External Schema|EVF Tutorial External Schema]]
