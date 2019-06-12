@@ -1,0 +1,55 @@
+# Updates to "Learning Apache Drill"
+
+Charles Givre and I wrote the book ["Learning Apache Drill"](https://www.amazon.com/Learning-Apache-Drill-Analyze-Distributed/dp/1492032794), published by O'Reilly based on the then-current Drill 1.13 version. Since then the amazing Drill team has continued to advance the project. Recorded below are a few of the most important changes since the book was published. See the official [Drill release notes](http://drill.apache.org/blog/) for details.
+
+## Table Schema
+
+Chapter 8, "Data Engineering with Drill" explains how to work with messy data (which, unfortunately, often turns out to be what is actually available.) The chapter points out some caveats when working with Drill's "schema on read" approach to data files. Many of these deal with how Drill handles (or does not handle) ambiguities in your data files, and how you can work around these issues.
+
+We are happy to report that the Drill community has responded with a wonderful new feature called (awkwardly) a "provided schema", created by the [`CREATE OR REPLACE SCHEMA`](https://drill.apache.org/docs/create-or-replace-schema/) command. Drill 1.16 introduced the feature, in experimental fashion, for the text (CSV) reader. Drill 1.17 promises to make the feature available more widely.
+
+In a nutshell, provided schema:
+
+* Allows you to create a special ".drill.schema" file in your table directory that tells Drill explicitly how to handle the schema for that table, resolving ambiguities that otherwise might occur.
+* Provides a solution for schema evolution: you can identify columns that appear in some (newer or older) files, but not in other (older or newer) files. Drill will automatically fill in a default value you provide.
+* Provides automatic type conversion from the text in a text file to one of Drill's other types. For structured fields (dates, times, etc.) you can provide a format to describe how the data appears in your file.
+* "Strict" or "lenient" mode that lets you tell Drill to either ignore all column except those in the schema ("strict" mode) or to start with the provided columns and add any additional columns that may appear in the file (the default "lenient" mode.)
+
+Drill 1.17 will add additional features (currently available for preview if you build Drill from the `master` branch):
+
+* Table properties that let you customize storage plugin properties directly in the schema file.
+
+Normally Drill uses file extensions to locate a storage plugin config, and uses properties of the storage plugin config to determine how to handle that particular file type. (See ???). Provided schema table properties add another level of control: you can override storage config properties. For example, you might have ".csv" files both with and without headers. In Drill 1.16 and before, you had to rename the files with headers to ".csvh" so that they would trigger the proper storage plugin config. Starting in Drill 1.17, you can leave the files named ".csv", but use provided schema table properties to tell Drill that these particular files have headers. You can do the same with all text file properties (delimiters, quote characters, comment character, etc.)
+
+### Specific Revisions
+
+Provided schema allows us to revise certain passages in Chapter 8.
+
+#### File Format Variations
+
+> However, because CSV has so much variation, you might find a situation in which some of your CSV files have headers whereas others do not, yet both variations end with .csv.
+
+Describes how to create storage plugin configs for each variation. Starting in Drill 1.17, you can also use "provided schema" table properties to handle the variation.
+
+The new rule is:
+
+* Drill uses the file extension to obtain the storage plugin config.
+* Drill obtains text format properties from the storage plugin config.
+* Drill will override text format properties with those defined specifically for that table using the `CREATE or REPLACE SCHEMA` command.
+* Drill will override all the above properties with those provided in the query if you use the table properties within your query. (Yes, at present, you cannot override the above properties, you replace all of them. This is seen more as a but than a feature.)
+
+#### Schema Inference Overview
+
+The *Schema Inference Overview* section explains how Drill works out the schema for each file within your table.
+
+> The conclusion is that Drill as a whole is very flexible in dealing with multiple schemas per table, but various operators (such as the sort operator discussed earlier) and clients (such as JDBC and ODBC) have inherent restrictions that limit your ability to exploit divergent schemas. If your tables have a single, consistent schema, everything just works—but if your schema varies or is ambiguous, you need to know some tricks to make things work. We explore those tricks a bit later.
+
+One of the tricks you now have available is the provided schema, which resolves the schema ambiguities described in this section. Think of this section as an explanation of the issues you can now use provided schemas to solve.
+
+> At the time of this writing, the Drill community was beginning to discuss adding a schema mechanism to Drill.
+
+Indeed, the mechanism hinted at in the above passage is now starting to become available.
+
+#### Schema Inference for Delimited Data, CSV with header
+
+In addition to the standard inference described in this section, the provided schema adds additional control. The provided schema is matched to the file schema via column names. The column name in the provided schema must match (ignoring case) the name that appears in the file header. When a match occurs, Drill uses the data type from the provided schema. If the column appears in the file, Drill converts the file data to the desired type. If the file *does not* appear in the file, Drill still uses the desired type, and fills the column with the optional default value.
