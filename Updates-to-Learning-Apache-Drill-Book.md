@@ -53,3 +53,21 @@ Indeed, the mechanism hinted at in the above passage is now starting to become a
 #### Schema Inference for Delimited Data, CSV with header
 
 In addition to the standard inference described in this section, the provided schema adds additional control. The provided schema is matched to the file schema via column names. The column name in the provided schema must match (ignoring case) the name that appears in the file header. When a match occurs, Drill uses the data type from the provided schema. If the column appears in the file, Drill converts the file data to the desired type. If the file *does not* appear in the file, Drill still uses the desired type, and fills the column with the optional default value.
+
+#### Explicit projection
+
+Drill allows you to request columns that don't actually appear in your table or file which occurs if your table schema evolves over time. Prior to Drill 1.17, a "missing" column in the text reader was create with type `nullable INT`. Starting in Drill 1.17 (and in Drill 1.16 with `exec.storage.enable_v3_text_reader` set to `true`), Drill creates "missing" text columns with type `non-nullable VARCHAR`. When using a provided schema, Drill creates missing columns using the type provided in the schema, along with the default value defined in the schema.
+
+#### Casts to specify types
+
+The provided schema mechanism is an alternative to using explicit `CAST` operators in your query, and is an alternative to defining a view that contains the casts. The provided schema performs the conversion at data read time, which (when supported in the JSON reader), can resolve type conflicts that are otherwise not resolvable with the `CAST` operator.
+
+#### CSV without a header row
+
+This section describes how Drill uses the `columns` array column to hold data when your CSV file has no headers. With provided schema support, you now have a new option: define your columns in the schema. When you do this, Drill no longer uses the `columns` column, but instead splits your data into individual columns, just as if your file had column headers. See [DRILL-7279](https://issues.apache.org/jira/browse/DRILL-7279) for details.
+
+Using the provided schema makes your queries easier to read because you use column names rather than indexes. It also makes your queries more robust: you don't have to change them if column order changes.
+
+#### Schema Inference for JSON
+
+Provided schema support is not (yet) available for JSON. Once it is, this section will be updated to show how to use the feature to resolve the schema issues discussed in this section.
