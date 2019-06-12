@@ -77,3 +77,11 @@ Provided schema support is not (yet) available for JSON. Once it is, this sectio
 #### Aligning Schemas Across Files
 
 The provided schema mechanism is the preferred solution to align schemas across files. It is the only reliable way to share information across distributed readers so that all readers produce a consistent schema.
+
+## Writing a Format Plug-in
+
+Chapter 12, *Writing a Format Plug-in*, explains how to write a plugin to read a custom data file format. The chapter uses the regex "log" reader as an example. Since the chapter was written, the Drill team has introduced significant new functionality to help you write better storage plugins. The information in the chapter still works, but is not considered a bit "old school." The same mechanisms that allowed the text reader to support schemas (as described above), is available to you for your own plugins.
+
+Much of this work is still being completed and will be final in Drill 1.17. You can find the tutorial for the new "Enhanced Vector Framework" (EVF) [[right here in this wiki|Chapter 12. Writing a Format Plug-in]]. The tutorial section, in particular, is written from the perspective of someone who has read Chapter 12, has built a plugin using that material, and now wants to convert that plugin to use EVF. The tutorial also focuses on the regex plugin.
+
+If you are writing a new plugin, you can follow along in both Chapter 12 and the tutorial to see how to use EVF. Not idea, but the best available until Chapter 12 itself can be updated.
