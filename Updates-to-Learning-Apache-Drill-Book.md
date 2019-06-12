@@ -15,6 +15,8 @@ In a nutshell, provided schema:
 * Provides automatic type conversion from the text in a text file to one of Drill's other types. For structured fields (dates, times, etc.) you can provide a format to describe how the data appears in your file.
 * "Strict" or "lenient" mode that lets you tell Drill to either ignore all column except those in the schema ("strict" mode) or to start with the provided columns and add any additional columns that may appear in the file (the default "lenient" mode.)
 
+The Drill provided schema works a bit like the Hive metastore (HMS) used by Hive, Impala and Presto (and optionally by Drill.) With HMS, you must install and maintain an HMS server and you must define a schema for every file before you query it. Drill's provided schema is optional, and is stored in the file system. This makes provided schemas light-weight; you add them only when they provide value, otherwise you simply point Drill at your file and run a query as in previous Drill versions.
+
 Drill 1.17 will add additional features (currently available for preview if you build Drill from the `master` branch):
 
 * Table properties that let you customize storage plugin properties directly in the schema file.
@@ -71,3 +73,7 @@ Using the provided schema makes your queries easier to read because you use colu
 #### Schema Inference for JSON
 
 Provided schema support is not (yet) available for JSON. Once it is, this section will be updated to show how to use the feature to resolve the schema issues discussed in this section.
+
+#### Aligning Schemas Across Files
+
+The provided schema mechanism is the preferred solution to align schemas across files. It is the only reliable way to share information across distributed readers so that all readers produce a consistent schema.
