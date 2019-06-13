@@ -54,7 +54,7 @@ We are now ready to switch over to the new, enhanced (EVF-based) reader. To do s
 
 With this change, the EVF-based version is now live.
 
-## Conditionally Selecting the Original and EVF-Based Readers
+## Conditionally Select the Original and EVF-Based Readers
 
 If you are especially cautious, you can leverage the framework builder mechanism to offer both the new and old versions of your reader. Just override the `useEnhancedScan()` method. By default, the method just returns the option we set above:
 
