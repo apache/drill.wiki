@@ -150,4 +150,4 @@ At this point, the special columns should work, and we should save rows per our 
 
 ***
 
-Next: [[Define the Scan Framework|EVF Tutorial Scan Framework Creator]]
+Next: [[Type Conversion|EVF Tutorial Type Conversion]]
