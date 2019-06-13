@@ -154,3 +154,7 @@ The important change is that we now write each regex group directly to a scalar 
 ## Test it!
 
 Run the [log reader unit tests](https://github.com/apache/drill/blob/master/exec/java-exec/src/test/java/org/apache/drill/exec/store/log/TestLogReader.java) unit test to verify that everything still works, including type conversion.
+
+***
+
+Next: [[Discover Schema While Reading|EVF Tutorial Late Schema]]
