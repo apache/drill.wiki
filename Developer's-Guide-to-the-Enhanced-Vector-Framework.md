@@ -1,6 +1,6 @@
 The Enhanced Vector Framework (EVF) provides a complete set of tools to create and read from batches of vectors. This guide explains how to use the framework to create scan operators and file format readers. See [[Batch Handling Upgrades]] for the design and internal details.
 
-## Basics Tutorial
+## Basic Tutorial
 
 Read this section to get going in a hurry. The tutorial is split into chunks for easier reading. The first sections discuss the bare minimum to convert a plugin to EVF:
 
