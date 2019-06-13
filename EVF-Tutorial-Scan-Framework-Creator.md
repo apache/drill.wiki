@@ -4,8 +4,6 @@ We've created a batch reader for the log plugin. But, thus far been an "orphan":
 
 EVF is a general-purpose framework: it handles many kinds of scans. We must customize it for each specific reader. Rather than doing so by creating subclasses, we instead assemble the pieces we needed through composition by providing a framework builder class. This builder class is what allows the Easy framework to operator with both "legacy" and EVF-based readers.
 
-**Note:** The description here depends on the PR for DRILL-7261, which has not yet been merged into master.
-
 ## Create Row Batch Reader
 
 Prior to the EVF, Easy format plugins were based on the original [`ScanBatch`](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/physical/impl/ScanBatch.java). At the start of execution, the Easy framework calls `getRecordReader()` in your plugin class to create a record reader for each file split. The Easy framework then passes all the readers to the scan batch.
