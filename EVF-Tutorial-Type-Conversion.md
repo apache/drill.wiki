@@ -157,4 +157,4 @@ Run the [log reader unit tests](https://github.com/apache/drill/blob/master/exec
 
 ***
 
-Next: [[Discover Schema While Reading|EVF Tutorial Late Schema]]
+Next: [[Support an External Schema|EVF Tutorial External Schema]]
