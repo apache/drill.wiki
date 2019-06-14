@@ -98,4 +98,4 @@ As noted in the code, because of the unique way that the log format plugin works
 
 ***
 
-Next: [[Discover Schema While Reading|EVF Tutorial Late Schema]]
+Next: [[Override Plugin Config Properties with Table Schema|EVF Tutorial Table Properties]]
