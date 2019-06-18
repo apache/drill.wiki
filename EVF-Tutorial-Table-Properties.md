@@ -74,4 +74,4 @@ You can see this example in action in [`TestLogReader`](https://github.com/apach
 
 ***
 
-Next: [[Discover Schema While Reading|EVF Tutorial Late Schema]]
+Next: [[Enhanced Error Reporting|EVF Tutorial Errors]]
