@@ -4,6 +4,7 @@ This is an informal set of notes describing Drill internals. The purpose is to s
 
 * [[Drill Within the Big Data Ecosystem]]
 * [[Updates to "Learning Apache Drill"|Updates to Learning Apache Drill Book]]
+* [[Install Drill from a Local Build]]
 
 ## Development Topics
 
