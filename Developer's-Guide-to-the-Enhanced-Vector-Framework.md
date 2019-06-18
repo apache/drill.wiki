@@ -19,7 +19,6 @@ EVF provides several additional features to improve your plugin:
 * [[Support an External Schema|EVF Tutorial External Schema]]
 * [[Override Plugin Config Properties with Table Schema|EVF Tutorial Table Properties]]
 * [[Enhanced Error Reporting|EVF Tutorial Errors]]
-* [[Support File-Specific Properties|EVF Tutorial File Properties]]
 * [[Discover Schema While Reading|EVF Tutorial Late Schema]]
 
 ## Reference Information
