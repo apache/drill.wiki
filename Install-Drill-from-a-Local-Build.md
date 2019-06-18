@@ -8,7 +8,7 @@ Every so often I need to run the Drill server from a local build, and each time 
 export DRILL_GIT=~/eclipse-workspace/drill
 # Current Drill version, from Maven
 export DRILL_VERS=1.17.0-SNAPSHOT
-# Location of the locally-build Drill
+# Location of the locally-built Drill
 export DRILL_HOME=$DRILL_GIT/distribution/target/apache-drill-$DRILL_VERS/apache-drill-$DRILL_VERS
 # Location of config files OUTSIDE of the above directory
 export DRILL_SITE=~/site
