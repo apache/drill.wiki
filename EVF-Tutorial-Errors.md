@@ -26,36 +26,77 @@ The log reader we looked at earlier has some nice examples:
 
 The `addContext()` methods are key: they allow you to fill in additional information to tell the user what went wrong.
 
-## Adding EVF Context
+## Adding a Custom Error Context
 
-EVF maintains additional context, such as the name of the plugin and the name of the table. You can use that context as follows. (This feature is currently in a [pull request](https://github.com/apache/drill/pull/1789), you can use it once the code finds its way into master.) First, in the `open()` method, obtain the error context:
+EVF maintains additional context, such as the name of the plugin and the name of the table. You can use that context as follows. Once you've created a `ResultSetLoader`, you can obtain the error context from the loader:
+
+```
+      throw UserException
+          .dataReadError(e)
+          .message("Failed to open input file")
+          .addContext("File path:", split.getPath())
+          .addContext(loader.context())
+          .build(logger);
+```
+
+The `ResultSetLoader.context()` provides context for the plugin as a whole, and for the file currently being read. It will fill in information such as the plugin name, the plugin class name, the file name, the user name and so on.
+
+## Errors Found Before the Loader is Built
+
+The log format plugin first parses the config, then creates the `ResultSetLoader`. In this case, we can use the parent error context: the one that provides just the plugin context. For example:
+
+```
+  @Override
+  public boolean open(FileSchemaNegotiator negotiator) {
+    split = negotiator.split();
+    setupPattern(negotiator.parentErrorContext());
+    ...
+  }
+
+  private void setupPattern(CustomErrorContext errorContext) {
+    try {
+      // Turns out the only way to learn the capturing group count
+      // is to create a matcher. We do so with a dummy string.
+
+      Matcher m = pattern.matcher("dummy");
+      capturingGroups = m.groupCount();
+    } catch (PatternSyntaxException e) {
+      throw UserException
+          .validationError(e)
+          .message("Failed to parse regex: \"%s\"", formatConfig.getRegex())
+          .addContext(errorContext)
+          .build(logger);
+    }
+  }
+```
+
+(Note: you won't see the above in actual source code: pattern parsing moved into the plugin for other reasons. The above however, illustrates the parent context idea.)
+
+## Customize the Error Context
+
+You can customize the context with more information about your plugin or reader. You create an error context object which you pass to the `SchemaNegotiator` object in your `open()` method:
+
 
 ```
 RowSetContext errorContext;
 
   @Override
   public boolean open(FileSchemaNegotiator negotiator) {
-    errorContext = negotiator.parentErrorContext();
+    CustomErrorContext myContext = new ChildErrorContext(negotiator.parentErrorContext()) {
+
+    @Override
+    public void addContext(UserException.Builder builder) {
+      super.addContext(builder);
+      builder.addContext("Your field", yourValue);
+    }
+    negotiator.setErrorContext(myContext)
+    ...
 ```
 
-This is the `parentErrorContext` because it knows about the scan operator and plugin.
+The context you just built will be the one that the `ResultSetLoader` returns from its `context()` method.
 
-Then, use the error context to add more context to your `UserException` objects:
-
-```
-        UserException.Builder ueb = UserException
-          .validationError()
-          .message("`columns`[%d] index out of bounds, max supported size is %d",
-              maxIndex, TextReader.MAXIMUM_NUMBER_COLUMNS)
-          .addContext("Column:", inCol.name())
-          .addContext("Maximum index:", TextReader.MAXIMUM_NUMBER_COLUMNS)
-          .addContext("Actual index:", maxIndex);
-        errorContext.addContext(ueb);
-        throw ueb.build(logger);
-```
-
-You can customize the context with more information about your plugin or reader. This is a bit of an advanced topic; ask on the dev list if you want the details.
+This is a bit of an advanced topic; ask on the dev list if you want the details.
 
 ***
 
-Next: [[Support an External Schema|EVF Tutorial External Schema]]
+Next: [[Discover Schema While Reading|EVF Tutorial Late Schema]]
