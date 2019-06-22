@@ -1,24 +1,21 @@
-Below are some highly personal observations after a 3-1/2 year association with Apache Drill: two years as an engineer at MapR, 1-1/2 years as a community contributor, and as a co-author of "Learning Apache Drill." An unusual perspective came from a six-month stint working on Apache Impala at Cloudera. In the Summer of '19, my focus has shifted away from Drill and big data. Here is my own, very limited, opinions on where things stand.
+Below are some highly personal observations after a 3-1/2 year association with Apache Drill: two years as an engineer at MapR, 1-1/2 years as a community contributor, and as a co-author of "Learning Apache Drill." An unusual perspective came from a six-month stint working on Apache Impala at Cloudera. In the Summer of '19, my focus has shifted away from Drill and big data. Here is my own, very limited, opinions on where things stand. My view is from the limited perspective of a tools developer; the user or analyst view is likely much different.
 
 ## Fading of On-Prem Big Data
 
-There have been [multiple articles](https://www.jesse-anderson.com/2019/06/i-come-not-to-bury-cloudera-but-to-praise-it/)
-of late about the fate of Hadoop. In short, on-prem Hadoop is too complex and costly for all but the largest players
-such as FaceBook or Twitter. Couple that with the low return on investment reported by several sources and the
-future of on-prem big data appears to be dimming, at least for the data warehouse use case.
+There have been [multiple articles](https://www.jesse-anderson.com/2019/06/i-come-not-to-bury-cloudera-but-to-praise-it/) of late about the [fate of Hadoop](https://medium.com/@amine.hallam.uk/is-hadoop-market-on-the-decline-a37264a07a1a) and of [MapR and Cloudera](https://digitizingpolaris.com/big-data-problems-at-cloudera-and-mapr-36a71cfc7afe). In short, on-prem Hadoop may have proven too complex and costly for all but the largest players such as FaceBook or Twitter. Couple that with the low return on investment reported by several sources and the future of on-prem big data appears to be dimming, at least for the data warehouse use case.
 
-Instead, the cloud appears to be better solution. Whether it be EMR, Google's equivalent, DataBricks, SnowFlake or
+Instead, the cloud appears to be better solution. Whether it be EMR, Google's equivalent, DataBricks, Snowflake or
 other offerings, it is far easier to simply let someone else manage the complexity.
 
 ## Economies of Scale
 
-An unsurprising result is the rise of the proprietary solutions such as Athena, RedShift, BigQuery, SnowFlake and more. My experience showed that creating a good distributed query engine is hard. Both Drill and Impala simplified
+An unsurprising result is the rise of the proprietary solutions such as Athena, RedShift, BigQuery, Snowflake and more. My experience showed that creating a good distributed query engine is hard. Both Drill and Impala simplified
 the task by focusing on read-only applications. Hive has tried to add ACID support for updates, with the resulting
-Frankenstein hode-podge of technologies.
+Frankenstein hodge-podge of technologies.
 
 Open source turns out to be a poor venue for tackling these complex challenges: there are too many solutions (Drill, Impala, Presto, Hive, Spark SQL) with too little support for most. The result is that Drill is good, but has many dark corners that are of dubious quality. Neither Drill nor Impala can add updates (ACID) without major architectural changes (or without adopting the Frankenstein approach of Hive.)
 
-A successful proprietary solution can tackle the challenges if revenues are sufficient to fund the development staff needed to tackle the complex problems. Oracle's been at it for 40 years. Databases are very complex, with many systems that must work well together. These cannot be built well by an understaffed community. Presto and Spark seem to have critical mass, Impala was loosing critical mass, Drill never really had it.
+A successful proprietary solution can tackle the challenges if revenues are sufficient to fund the development staff needed to solve the complex problems. Oracle's been at it for 40 years. Databases are very complex, with many systems that must work well together. These cannot be built well by an understaffed community. Presto and Spark seem to have critical mass, Impala was loosing critical mass, Drill never really had it. Of course, critical mass is far easier for the cloud vendors: one can guess that Google's Big Query, for example, has far more paying users than any open source equivalent and can thus afford the investments needed to build a solid product.
 
 Companies large enough to do on-prem big data tend to self-support. It appears Presto has emerged as the preferred query solution because it is not dominated by one of the major Hadoop vendors. During a recent job search, I came across Presto and Hive, but few folks had ever heard of Drill. The unfortunate conclusion is that, without MapR sponsorship, Drill probably cannot remain a healthy open source project.
 
@@ -40,7 +37,7 @@ Perhaps the single largest flaw in Drill is the one thing that is supposed to di
 
 The problem is, the very concept has been wrong from the beginning. (Yes, these are fighting words.)
 
-We just suggested that performance is the most important feature of a SQL engine. Yet, Schema-on-read requires lots of run-time complexity to interpret data. A schema-based approach (such as Impala uses) makes such decisions during planning time (where they are done once) rather than run time where they must be done over and over, in each operator running in each distributed thread (minor fragment). That is, schema-on-read is the enemy of performance for the same reason that Python is convenient, but not fast, and C is fast, but not convenient.
+We just suggested that performance is the most important feature of a SQL engine. Yet, Schema-on-read requires lots of run-time complexity to interpret data. A schema-based approach (such as Impala uses) makes such decisions during planning time (where they are done once) rather than run time where they must be done over and over, in each operator running in each distributed thread (minor fragment). That is, schema-on-read is the enemy of performance for the same reason that Python is not fast: Python is dynamic, doing type work over and over. C, on the other hand, is fast: type checking is done at compile time (at the cost of convenience.)
 
 Stability is perhaps the second most important feature of a SQL engine. But, schema-on-read is vastly complex. Drill's first-generation support was already quite complex, but had the problems described in Chapter 8 of the "Learning Apache Drill" book. The recent schema-provisioning (EVF) feature added run-time schema support, which seems to work well, but is very, very complex. Given the lack of development resources, it is not clear that EVF can be rolled out to all data sources and to other operators. The result is that to achieve workable schema-on-read, Drill becomes too complex to maintain.
 
@@ -66,7 +63,7 @@ The fundamental conclusion is that table scans on large on-prem are *not* the wa
 
 Table scans are fine for scheduled large batch jobs (classic Hadoop use case), but are usable only in very limited cases for interactive queries (such as when data is actually small and concurrency is actually low.)
 
-It will be interesting to see how the industry ultimately solves this very difficult and challenging problem.
+It will be interesting to see how the industry ultimately solves this very difficult and challenging problem. The original Drill developers, who founded Dremio and created Apache Arrow, are pursuing one vision and we wish them success.
 
 ## Final Thoughts
 
