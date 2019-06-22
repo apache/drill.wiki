@@ -2,9 +2,8 @@ This is an informal set of notes describing Drill internals. The purpose is to s
 
 ## General
 
-* [[Drill Within the Big Data Ecosystem]]
 * [[Updates to "Learning Apache Drill"|Updates to Learning Apache Drill Book]]
-* [[Install Drill from a Local Build]]
+* [[Parting Thoughts]]
 
 ## Development Topics
 
@@ -19,6 +18,8 @@ General tips and tricks for working with Drill development.
 * [[Batch Handling Upgrades]]
 * [[Developer's Guide to the Enhanced Vector Framework]]
 * [[Drill Commit Guidelines]]
+* [[Drill Within the Big Data Ecosystem]]
+* [[Install Drill from a Local Build]]
 
 ## Development Findings
 
