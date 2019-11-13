@@ -20,6 +20,7 @@ General tips and tricks for working with Drill development.
 * [[Drill Commit Guidelines]]
 * [[Drill Within the Big Data Ecosystem]]
 * [[Install Drill from a Local Build]]
+* [[Build Drill in a Corporate Environment]]
 
 ## Development Findings
 
