@@ -21,18 +21,28 @@ cd ~/.m2
 vi settings.xml
 ```
 
-Drill stores a fork of Calcite in an [ad-hoc repo](http://mail-archives.apache.org/mod_mbox/drill-dev/201906.mbox/%3CCAHFToO2GGfq0Nxh3XBWRjVbmUmhG6ZcyCDg1o+MKwW6X5iMhPA@mail.gmail.com%3E). If we look in `drill-logical/pom.xml`, we see that  `jitpack.io` is the repo where Drill stores its Calcite fork.
+Drill stores a fork of Calcite in an [ad-hoc repo](http://mail-archives.apache.org/mod_mbox/drill-dev/201906.mbox/%3CCAHFToO2GGfq0Nxh3XBWRjVbmUmhG6ZcyCDg1o+MKwW6X5iMhPA@mail.gmail.com%3E). If we look in `drill-root/pom.xml`, we see that  `jitpack.io` is the repo where Drill stores its Calcite fork.
 
-Change the following to exclude `jitpack.io`:
+A Google search for `org.kohsuke:libpam4j:jar:1.8-rev2` reveals that it is hosted in the MapR public repo, defined as:
+
+```
+    <repository>
+      <id>mapr-releases</id>
+      <url>http://repository.mapr.com/maven/</url>
+    </repository>
+```
+
+Change the following to exclude `jitpack.io` and `mapr-releases`:
 
 ```
   <mirrors>
     <mirror>
-      <mirrorOf>!jitpack.io,*</mirrorOf>
+      <mirrorOf>!jitpack.io,!mapr-releases,*</mirrorOf>
       <name>repo</name>
       <url>https://mycompany.jfrog.io/mycompany/repo</url>
       <id>repo</id>
     </mirror>
   </mirrors>
 ```
+
 
