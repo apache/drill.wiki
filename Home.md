@@ -21,6 +21,7 @@ General tips and tricks for working with Drill development.
 * [[Drill Within the Big Data Ecosystem]]
 * [[Install Drill from a Local Build]]
 * [[Build Drill in a Corporate Environment]]
+* [[Create a Storage Plugin]]
 
 ## Development Findings
 
