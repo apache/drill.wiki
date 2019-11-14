@@ -192,36 +192,49 @@ To test, set a breakpoint in the constructor of your storage plugin. Run your te
 
 ## Define a Schema
 
-The storage plugin operates at both plan and run times. The first step is to define one or more schemas that define the tables available to users. The details of the schema are unique to your plugin; here we'll cover the generalities.
+The storage plugin operates at both plan and run times. The first step is to define one or more schemas that define the tables available to users. The details of the schema are unique to your plugin; here we'll cover the generalities. (Note that the term "schema" here is in the sense of a collection of tables, not in the sense of the set of columns within a table.)
 
 Drill uses [Apache Calcite](https://calcite.apache.org/) as its planner. Calcite is a bit of a black art, but here are some basics.
 
-Calcite uses the plugin config name to find the config, then uses the plugin class to find your plugin. Next, Calcite need to resolve the schema that contains your tables. Each plugin defines a "default" schema so we can say something like:
+Calcite defines a "default" schema for each storage plugin which is the one used if you simply use the plugin name itself followed by a table name:
 
 ```
-SELECT * FROM example.aTable
+SELECT * FROM examplePlugin.aTable
 ```
 
 In this case, Calcite will look up the table `aTable` in our default schema.
 
-In other cases, we may want our plugin to have nested schemas. For example, if we are connecting to MySQL, we must first specify a database, then a table within the database:
+Calcite also allows you to define nested schemas. For example, if we are connecting to MySQL, we must first specify a database, then a table within the database: 
 
 ```
-SELECT * FROM example.aSchema.aTable
+SELECT * FROM examplePlugin.aSchema.aTable
 ```
 
 Here, Calcite will first resolve the schema name (`aSchema`) within the default schema, then will resolve the table name within the nested schema.
 
-Calcite uses a schema factory class to create your schemas as needed. One note of caution: Calcite recreates your schema classes over and over when planning each query. If schema and/or table creation is costly, consider implementing a cache.
+To keep this example simple, we assume our tables reside in the default schema.
 
-For our example, we'll create a nested schema called "mySchema" that contains a single table, "myTable". We pass along the plugin because a real implementation will likely obtain the list of schemas or tables from an external system.
+### How Calcite Finds your Schema
+
+At this point, it is worth knowing how all the pieces fit together.
+
+* Drill Uses the plugin config name to find the storage plugin config
+* Drill Uses the plugin config class to find your plugin.
+* Calcite asks the plugin for a schema factory to provide the default schema for your plugin.
+* Calcite asks the default schema to resolve the nested schema name (if any).
+* Calcite asks the schema to resolve the table name.
+
+### Schema Factory
+
+Calcite uses a schema factory class to create your schemas as needed. For our example, we'll create a default schema that contains a single table, "myTable". We pass along the plugin because a real implementation will likely obtain the list of schemas or tables from an external system.
+
+One note of caution: Calcite recreates your schema classes over and over when planning each query. If schema and/or table creation is costly, consider implementing a cache.
 
 Create the Schema Factory class:
 
 ```
 public class ExampleSchemaFactory extends AbstractSchemaFactory {
 
-  public static final String MY_SCHEMA_NAME = "mySchema";
   public static final String MY_TABLE = "myTable";
 
   private final ExampleStoragePlugin plugin;
@@ -244,30 +257,11 @@ public class ExampleSchemaFactory extends AbstractSchemaFactory {
     }
 
     @Override
-    public String getTypeName() {
-      return ExampleStoragePluginConfig.NAME;
-    }
-
-    @Override
-    public AbstractSchema getSubSchema(String name) {
-      switch (name) {
-      case MY_SCHEMA_NAME:
-        return new MySchema(getSchemaPath());
-      default:
-        return null;
-      }
-    }
-  }
-
-  class MySchema extends AbstractSchema {
-
-    SumoLogSchema(List<String> parentPath) {
-      super(parentPath, LOG_SCHEMA_NAME);
-    }
-
-    @Override
     public Table getTable(String name) {
-      return null; // TODO
+      if (MY_TABLE.contentEquals(name)) {
+        return null; // TODO
+      }
+      return null; // Unknown table
     }
 
     @Override
@@ -283,7 +277,7 @@ public class ExampleSchemaFactory extends AbstractSchemaFactory {
 }
 ```
 
-## Create the Schema Factory
+## Create the Schema Factory Instance
 
 Create the schema factory in the storage plugin:
 
@@ -303,8 +297,6 @@ Create the schema factory in the storage plugin:
   }
 ```
 
-Note that, for the nested schema, we must pass along the full path to that schema. We obtain the path from the parent (default) schema.
-
 ### Test Schema Resolution
 
 We can now test that the schema resolution works. Add the following test:
@@ -320,8 +312,7 @@ We can now test that the schema resolution works. Add the following test:
 Set breakpoints in the following methods:
 
 * `ExampleStoragePlugin.registerSchemas`
-* `DefaultSchema.getSubSchema`
-* `MySchema.getTable`
+* `DefaultSchema.getTable`
 
 Run the test. You should see the debugger stop in each method (multiple times.) If so, then the name resolution works and we are ready to move on to creating tables.
 
@@ -330,7 +321,7 @@ If not, then double-check that the naming works correctly:
 * Register schemas in the storage plugin.
 * Give the default schema the same name as given to your plugin in its constructor (not necessarily the name defined in your config class.)
 * Give the default schema no parent path.
-* Define the nested schemas in the default schema `getSubSchema` method. Give it the sub-schema name and the path of its parent (the default schema.)
+* If you include a nested schema, in the default schema `getSubSchema` method, be sure to give it the sub-schema name and the path of its parent (the default schema.)
 * Provide the `getTable` method (which does nothing yet.)
 
 Debugging though Calcite is a bit tricky; best to sort out any issues using the hints above.
