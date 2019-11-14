@@ -49,7 +49,12 @@ public class SumoStoragePlugin extends AbstractStoragePlugin {
 }
 ```
 
-We'll fill in each of these as we go.
+We'll fill in each of these as we go. We'll start with a boilerplate method that says our plugin can read data:
+
+```
+  @Override
+  public boolean supportsRead() { return true; }
+```
 
 Create the plugin's config file:
 
