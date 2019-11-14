@@ -153,7 +153,8 @@ public class TestExamplePlugin extends ClusterTest {
   public static void setup() throws Exception {
     ClusterFixtureBuilder builder = new ClusterFixtureBuilder(dirTestWatcher);
     startCluster(builder);
-    final StoragePluginRegistry pluginRegistry = cluster.drillbit().getContext().getStorage();
+
+    StoragePluginRegistry pluginRegistry = cluster.drillbit().getContext().getStorage();
     ExampleStoragePluginConfig config =
         new ExampleStoragePluginConfig(/* Your fields here */);
     config.setEnabled(true);
@@ -178,3 +179,147 @@ To test, set a breakpoint in the constructor of your storage plugin. Run your te
 * The `drill-module.conf` file exists and adds the correct package to the class path.
 * The test code is correct.
 
+## Define a Schema
+
+The storage plugin operates at both plan and run times. The first step is to define one or more schemas that define the tables available to users. The details of the schema are unique to your plugin; here we'll cover the generalities.
+
+Drill uses [Apache Calcite](https://calcite.apache.org/) as its planner. Calcite is a bit of a black art, but here are some basics.
+
+Calcite uses the plugin config name to find the config, then uses the plugin class to find your plugin. Next, Calcite need to resolve the schema that contains your tables. Each plugin defines a "default" schema so we can say something like:
+
+```
+SELECT * FROM example.aTable
+```
+
+In this case, Calcite will look up the table `aTable` in our default schema.
+
+In other cases, we may want our plugin to have nested schemas. For example, if we are connecting to MySQL, we must first specify a database, then a table within the database:
+
+```
+SELECT * FROM example.aSchema.aTable
+```
+
+Here, Calcite will first resolve the schema name (`aSchema`) within the default schema, then will resolve the table name within the nested schema.
+
+Calcite uses a schema factory class to create your schemas as needed. One note of caution: Calcite recreates your schema classes over and over when planning each query. If schema and/or table creation is costly, consider implementing a cache.
+
+For our example, we'll create a nested schema called "mySchema" that contains a single table, "myTable". We pass along the plugin because a real implementation will likely obtain the list of schemas or tables from an external system.
+
+Create the Schema Factory class:
+
+```
+public class ExampleSchemaFactory extends AbstractSchemaFactory {
+
+  public static final String MY_SCHEMA_NAME = "mySchema";
+  public static final String MY_TABLE = "myTable";
+
+  private final ExampleStoragePlugin plugin;
+
+  public ExampleSchemaFactory(ExampleStoragePlugin plugin) {
+    super(plugin.getName());
+    this.plugin = plugin;
+  }
+
+  @Override
+  public void registerSchemas(SchemaConfig schemaConfig, SchemaPlus parent)
+      throws IOException {
+    parent.add(getName(), new DefaultSchema(getName()));
+  }
+
+  class DefaultSchema extends AbstractSchema {
+
+    DefaultSchema(String name) {
+      super(Collections.emptyList(), name);
+    }
+
+    @Override
+    public String getTypeName() {
+      return ExampleStoragePluginConfig.NAME;
+    }
+
+    @Override
+    public AbstractSchema getSubSchema(String name) {
+      switch (name) {
+      case MY_SCHEMA_NAME:
+        return new MySchema(getSchemaPath());
+      default:
+        return null;
+      }
+    }
+  }
+
+  class MySchema extends AbstractSchema {
+
+    SumoLogSchema(List<String> parentPath) {
+      super(parentPath, LOG_SCHEMA_NAME);
+    }
+
+    @Override
+    public Table getTable(String name) {
+      return null; // TODO
+    }
+
+    @Override
+    public Set<String> getTableNames() {
+      return Sets.newHashSet(MY_TABLE);
+    }
+
+    @Override
+    public String getTypeName() {
+      return ExampleStoragePluginConfig.NAME;
+    }
+  }
+}
+```
+
+## Create the Schema Factory
+
+Create the schema factory in the storage plugin:
+
+```
+  private final ExampleSchemaFactory schemaFactory;
+
+  public ExampleStoragePlugin(ExampleStoragePluginConfig config,
+      DrillbitContext context, String name) throws IOException {
+    super(context, name);
+    this.config = config;
+    schemaFactory = new ExampleSchemaFactory(this);
+  }
+
+  @Override
+  public void registerSchemas(SchemaConfig schemaConfig, SchemaPlus parent) throws IOException {
+    schemaFactory.registerSchemas(schemaConfig, parent);
+  }
+```
+
+Note that, for the nested schema, we must pass along the full path to that schema. We obtain the path from the parent (default) schema.
+
+## Test Schemas
+
+We can now test that the schema resolution works. Add the following test:
+
+```
+  @Test
+  public void test() throws Exception {
+    String sql = "SELECT * FROM sumo.logs.all";
+    queryBuilder().sql(sql).run();
+  }
+```
+
+Set breakpoints in the following methods:
+
+* `ExampleStoragePlugin.registerSchemas`
+* `DefaultSchema.getSubSchema`
+* `MySchema.getTable`
+
+Run the test. You should see the debugger stop in each method (multiple times.) If so, then the name resolution works and we are ready to move on to creating tables.
+
+If not, then double-check that the naming works correctly:
+
+* Register schemas in the storage plugin.
+* Give the default schema the same name as given to your plugin in its constructor (not necessarily the name defined in your config class.)
+* Give the default schema no parent path.
+* Define the nested schemas in the default schema `getSubSchema` method. Give it the sub-schema name and the path of its parent (the default schema.)
+* Provide the `getTable` method (which does nothing yet.)
+
+Debugging though Calcite is a bit tricky; best to sort out any issues using the hints above.
