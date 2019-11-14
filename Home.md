@@ -22,6 +22,7 @@ General tips and tricks for working with Drill development.
 * [[Install Drill from a Local Build]]
 * [[Build Drill in a Corporate Environment]]
 * [[Create a Storage Plugin]]
+* [[Import Drill into Eclipse]]
 
 ## Development Findings
 
