@@ -56,6 +56,8 @@ We'll fill in each of these as we go. We'll start with a boilerplate method that
   public boolean supportsRead() { return true; }
 ```
 
+### Drill Config File
+
 Create the plugin's config file:
 
 * Under your `src` folder, create a `resources` subfolder.
@@ -70,7 +72,7 @@ drill.classpath.scanning: {
 
 The above tells Drill about your storage plugin.
 
-## Config Class
+## Storage Plugin Config Class
 
 The config class provides all configuration information needed to execute your plugin, except the query-specific information.
 
@@ -112,6 +114,8 @@ Add the config fields needed by your plugin. You will need:
 * Create a public `getFoo` method for each field.
 * Add the field to the `hashCode`, `equals` and `toString` methods.
 
+### Update the Storage Plugin Class
+
 Add your config to the storage plugin class:
 
 ```
@@ -129,9 +133,48 @@ Add your config to the storage plugin class:
 
 The constructor has special meaning to Drill: Drill uses the type of the first argument (here `ExampleStoragePluginConfig `) to match a storage plugin class with a storage plugin config class.
 
-Finally, create the default config, if any, you want for a newly-installed Drill. These defaults are also available to unit tests.
+### Bootstrap Config
+
+Optionally create the default config, if any, you want for a newly-installed Drill. These defaults are also available to unit tests.
 
 * Create the file `bootstrap-storage-plugins.json` in your `resources` folder.
 * Put into the file the JSON-encoded version of your default configuration.
 
 Or, if there is no good default, just omit this file. In this case, users will have to how to enter the JSON by hand in the Drill web console.
+
+### First Test
+
+Create a test for your plugin:
+
+```
+public class TestExamplePlugin extends ClusterTest {
+
+  @BeforeClass
+  public static void setup() throws Exception {
+    ClusterFixtureBuilder builder = new ClusterFixtureBuilder(dirTestWatcher);
+    startCluster(builder);
+    final StoragePluginRegistry pluginRegistry = cluster.drillbit().getContext().getStorage();
+    ExampleStoragePluginConfig config =
+        new ExampleStoragePluginConfig(/* Your fields here */);
+    config.setEnabled(true);
+    pluginRegistry.createOrUpdate(ExampleStoragePluginConfig.NAME, config, true);
+  }
+
+  @Test
+  public void test() {
+    fail("Not yet implemented");
+  }
+}
+```
+
+The `setup()` method does some "magic" to start an in-process Drill "cluster" (really, one Drillbit), create an instance of your plugin config, and register that config in Drill.
+
+Notice that the test case does nothing yet.
+
+To test, set a breakpoint in the constructor of your storage plugin. Run your test. If Eclipse hits the breakpoint, then you've got everything wired up correctly. If not, go back and review the above steps:
+
+* The config class is marked as Jackson serializable.
+* The storage plugin takes the config as its first option as shown above.
+* The `drill-module.conf` file exists and adds the correct package to the class path.
+* The test code is correct.
+
