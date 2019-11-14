@@ -20,3 +20,15 @@ To create the project in Eclipse:
     ...
   </modules>
 ```
+
+* (Review this part.) Get Eclipse to know about your project. Use File &rarr; Import &rarr; Existing Maven Projects. Select the Drill root. Your project should now appear in the Package Explorer as `storage-example`. (If this does not work, try selecting `drill` and Maven &rarr; Update Project.
+* Eclipse named your new package `org.storage.example`. Rename this package to `org.apache.drill.exec.store.example`.
+* Do the same for the test package.
+* Run the Maven-provided 'App' class to ensure everything works. Select the class name, then Debug as &rarr; Java Application from the context menu.
+* Delete the example `App` and `AppTest` classes.
+
+## Storage Plugin Class
+
+The storage plugin class is Drill's main entry point to your plugin.
+
+* 
