@@ -1,4 +1,15 @@
 
+## Overview
+
+To create a storage plugin, you must create a collection of classes that work in the planner and runtime:
+
+* Storage plugin
+* Storage plugin config
+* Default and optional nested schema definitions
+* Table definitions
+* Scan definitions, including one passed from the planner to the execution engine
+* Run-time record reader
+
 ## Create the Project
 
 Choose a name for your project. Let's call ours "example". Storage plugins typically go in the `contrib` module, in a subdirectory named `storage-example`.
