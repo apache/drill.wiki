@@ -334,3 +334,26 @@ If not, then double-check that the naming works correctly:
 * Provide the `getTable` method (which does nothing yet.)
 
 Debugging though Calcite is a bit tricky; best to sort out any issues using the hints above.
+
+## Table Definitions
+
+The next step in the name resolution process is to resolve the table name in a query:
+
+```
+SELECT * example.mySchema.myTable;
+```
+
+Drill allows you complete flexibility: you can match existing tables, you can have a fixed set of tables, or you can even create tables on the fly (as the "mock" storage plugin does.) You can also store as little or as much information as you want in your table definition.
+
+For our example, we will support any table name (we assume the name will be resolved in an external system), and the only information we need is the schema and table names.
+
+- Scan spec
+- Dynamic table
+- Test
+
+
+## Group Scan Definition
+
+- What it represents
+- Create
+- Hold onto scan spec
