@@ -326,26 +326,26 @@ If not, then double-check that the naming works correctly:
 
 Debugging though Calcite is a bit tricky; best to sort out any issues using the hints above.
 
-## Table Definitions
+## Table Definition
 
-The next step in the name resolution process is to resolve the table name in a query:
+The next step in the name resolution process is to provide the class that represents the resolved table name in a query:
 
 ```
-SELECT * example.mySchema.myTable;
+SELECT * example.myTable;
 ```
 
-Drill allows you complete flexibility: you can match existing tables, you can have a fixed set of tables, or you can even create tables on the fly (as the "mock" storage plugin does.) You can also store as little or as much information as you want in your table definition.
+Drill gives you complete flexibility: you can match existing tables, you can have a fixed set of tables, or you can even create tables on the fly (as the "mock" storage plugin does.) You can also store as little or as much information as you want in your table definition.
 
-For our example, we will support any table name (we assume the name will be resolved in an external system), and the only information we need is the schema and table names. As a result, we can use Drill's table class directly. However, if we needed more table information or logic, we could create our own table class.
+For our example, we will support a single table name, and the only information we need is the table names. As a result, we can use Drill's table class directly. However, if we needed more table information or logic, we could create our own table class.
 
 In our nested schema we will resolve our one and only table name:
 
 ```
   class LogSchema extends AbstractSchema {
     @Override
-    public Table getTable(String name) {
-      if (MY_TABLE.contentEquals(name)) {
-        return new DynamicDrillTable(plugin, plugin.getName(), new ExampleScanSpec(MY_SCHEMA_NAME, name));
+    public Table getTable(String tableName) {
+      if (MY_TABLE.contentEquals(tableName)) {
+        return new DynamicDrillTable(plugin, plugin.getName(), new ExampleScanSpec(tableName));
       }
       return null;
     }
@@ -355,28 +355,25 @@ In our nested schema we will resolve our one and only table name:
 
 We have now helped Calcite resolve a table name. Next we begin to define what we will do with the table, which is to scan (read) it. Some systems are fancier than others: some read a single, contiguous data source, some read "splits" of a data source (such as file blocks in HDFS), some arbitrarily break up a scan into chunks, others "push" the scan to an external system, and so forth. Calcite provides a great deal of flexibility to define these cases. For our needs, we assume we scan a single data source from start to end.
 
-We start by defining a "scan specification": a description of the overall logical scan, before we've started worrying about the details. Our class just needs the schema and table name:
+We start by defining a "scan specification": a description of the overall logical scan, before we've started worrying about the details. Our class just needs the table name:
 
 ```
+@JsonTypeName("example-scan-spec")
 public class ExampleScanSpec {
 
-  private final String schemaName;
   private final String tableName;
 
   @JsonCreator
   public ExampleScanSpec(
-      @JsonProperty("schemaName") String schemaName,
       @JsonProperty("tableName") String tableName) {
-    this.schemaName = schemaName;
     this.tableName = tableName;
   }
 
-  public String getSchemaName() { return schemaName; }
   public String getTableName() { return tableName; }
 }
 ```
 
-For reasons that are not entirely clear, Drill (or Calcite) wants this class in Jackson-serializable form. (This is confusing because this part of the work never leaves the Foreman node; there is no reason to serialize this class. This is a mystery.)
+We've defined this class as Jackson-serializable so that we can pass it along to the execution engine. (We could have chosen a different format, but this approach is simplest.)
 
 ### Test the Scan Spec
 
@@ -386,33 +383,60 @@ We can now repeat our test, stepping through the code to verify that the scan sp
 
 Drill is a member of the Hadoop ecosystem, and so supports the idea that a table may be represented by a directory of files, where each file consists of blocks distributed across storage nodes. A "group scan" is the term for the logical scan of the pieces that make up a table, and represents one additional layer of refinement from the scan specification.
 
-In our case, our table consists of a single chunk of data, so the "group" consists of a single physical scan. So, the group scan just passes along the schema and table names, by passing along our scan spec.
+As we have noted, Drill uses Calcite for query planning, and so the scan objects fit into the Calcite structure. As a result, the group (and later, "sub") scans are a bit complex.
+
+In our case, our table consists of a single chunk of data, so the "group" consists of a single physical scan.
+
+The group scan brings together three layers of information:
+
+* The configuration of the storage plugin (the "storage engine"),
+* The (optional schema) and table,
+* The set of columns.
+
+That is, the group scan extends the scan spec by providing a list of columns from our query:
+
+```
+SELECT * FROM example.myTable
+
+SELECT a, b, c FROM example.myTable
+```
+
+Drill uses schema-on-read, so we will assume that we can figure out the table names and types at runtime. However, if we know the available columns and types at plan time, we can tell Calcite to use that information. See the existing storage plugins to see how that is done.
 
 ```
 public class ExampleGroupScan extends AbstractGroupScan {
 
+  private final ExampleStoragePluginConfig config;
   private final ExampleScanSpec scanSpec;
+  private final List<SchemaPath> columns;
 
   public ExampleGroupScan(ExampleGroupScan that) {
     super(that);
+    this.config = that.config;
     this.scanSpec = that.scanSpec;
+    this.columns = that.columns;
   }
 
-  public ExampleGroupScan(ExampleStoragePlugin sumoStoragePlugin,
-      ExampleScanSpec scanSpec) {
-    super("example"); // No real user for this service
+  public ExampleGroupScan(
+      ExampleStoragePluginConfig config,
+      ExampleScanSpec scanSpec,
+      List<SchemaPath> columns) {
+    super("dummy-user"); // No real user for this service
+    this.config = config;
     this.scanSpec = scanSpec;
+    this.columns = columns == null || columns.size() == 0 ? ALL_COLUMNS : columns;
   }
 ```
+
+This class is not serialized, so no Jackson serialization is needed. (Some of the existing Drill plugins do make the class serializable, but it appears this is actually unnecessary.)
 
 We need both a copy constructor and a "normal" constructor. We accept the storage plugin, though this implementation does not really need it.
 
-This class needs a number of obscure methods. First, we have to tell Drill how to assign the scan to nodes. By default, we do no assignments and let Drill decide:
+This class needs a number of methods to help with planning. First, we have to tell Drill how to assign the scan to nodes. By default, we do no assignments and let Drill decide:
 
 ```
   @Override
-  public void applyAssignments(List<DrillbitEndpoint> endpoints)
-      throws PhysicalOperatorSetupException { }
+  public void applyAssignments(List<DrillbitEndpoint> endpoints) { }
 ```
 
 Next we tell Drill how much it can parallelize the scan. We assume we are calling an external service, so we allow only one thread of execution per query:
@@ -422,12 +446,11 @@ Next we tell Drill how much it can parallelize the scan. We assume we are callin
   public int getMaxParallelizationWidth() { return 1; }
 ```
 
-We will need to implement the next step in the planning process: creating specific scans, but we'll stub this part out for now:
+This class implements the next step in the planning process: creating specific scans, but we'll stub this part out for now:
 
 ```
   @Override
-  public SubScan getSpecificScan(int minorFragmentId)
-      throws ExecutionSetupException {
+  public SubScan getSpecificScan(int minorFragmentId) {
     // TODO Auto-generated method stub
     return null;
   }
@@ -437,8 +460,7 @@ Finally, we need some boilerplate required by Drill:
 
 ```
   @Override
-  public PhysicalOperator getNewWithChildren(List<PhysicalOperator> children)
-      throws ExecutionSetupException {
+  public PhysicalOperator getNewWithChildren(List<PhysicalOperator> children) {
     Preconditions.checkArgument(children.isEmpty());
     return new ExampleGroupScan(this);
   }
