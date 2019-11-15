@@ -8,7 +8,17 @@ To create a storage plugin, you must create a collection of classes that work in
 * Default and optional nested schema definitions
 * Table definitions
 * Scan definitions, including one passed from the planner to the execution engine
-* Run-time record reader
+* Run-time scan operator
+
+The example here is for the simplest possible storage plugin, implemented at runtime using the EVF framework.
+
+## Steps
+
+* [Storage - Project|Create the Project]
+* [Storage - Plugin|Create the Plugin]
+* [Storage - Schema|Create the Schema and Table]
+* [Storage - Scan|Create the Group and Sub Scans]
+* [Storage - Execution|Create the Reader]
 
 ## Create the Project
 
