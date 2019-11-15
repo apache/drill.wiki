@@ -1,3 +1,5 @@
+# Create the Storage Plugin
+
 In this section we create the skeleton of our storage plugin:
 
 * The Maven module
