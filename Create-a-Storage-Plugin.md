@@ -14,11 +14,11 @@ The example here is for the simplest possible storage plugin, implemented at run
 
 ## Steps
 
-* [Storage - Project|Create the Project]
-* [Storage - Plugin|Create the Plugin]
-* [Storage - Schema|Create the Schema and Table]
-* [Storage - Scan|Create the Group and Sub Scans]
-* [Storage - Execution|Create the Reader]
+* [[Storage - Project|Create the Project]]
+* [[Storage - Plugin|Create the Plugin]]
+* [[Storage - Schema|Create the Schema and Table]]
+* [[Storage - Scan|Create the Group and Sub Scans]]
+* [[Storage - Execution|Create the Reader]]
 
 ## Create the Project
 
