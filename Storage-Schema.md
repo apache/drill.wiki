@@ -1,3 +1,13 @@
+# Create the Storage Plugin Schema and Table
+
+A storage plugin represents a storage engine: a collection of one or more tables, possibly organized into one or more schemas. This forms a three-part hierarchy:
+
+* Storage engine (plugin)
+* Schema (to any depth)
+* Tables
+
+We've defined the plugin. Now we need to define the schema and tables.
+
 ## Define a Schema
 
 The storage plugin operates at both plan and run times. The first step is to define one or more schemas that define the tables available to users. The details of the schema are unique to your plugin; here we'll cover the generalities. (Note that the term "schema" here is in the sense of a collection of tables, not in the sense of the set of columns within a table.)
