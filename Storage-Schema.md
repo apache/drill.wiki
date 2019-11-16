@@ -8,6 +8,12 @@ A storage plugin represents a storage engine: a collection of one or more tables
 
 We've defined the plugin. Now we need to define the schema and tables.
 
+To put these classes in perspective, it helps to understand how your classes work in the Calcite planner.
+
+* Calcite asks the storage plugin for a default schema. Calcite will ask for the schema once per query; the schema is assumed to be scoped to that one query.
+* Calcite uses the schema to resolve tables (multiple times). Calcite expects that, each time it asks the schema for a table, that it gets the same table object. (This is important given how Drill "dynamically" creates columns as Calcite asks about them.)
+* Calcite asks the table for an object to represent a scan of that table, which will discuss further in the next section.
+
 ## Define a Schema
 
 The storage plugin operates at both plan and run times. The first step is to define one or more schemas that define the tables available to users. The details of the schema are unique to your plugin; here we'll cover the generalities. (Note that the term "schema" here is in the sense of a collection of tables, not in the sense of the set of columns within a table.)
@@ -46,8 +52,6 @@ At this point, it is worth knowing how all the pieces fit together.
 
 Calcite uses a schema factory class to create your schemas as needed. For our example, we'll create a default schema that contains a single table, "myTable". We pass along the plugin because a real implementation will likely obtain the list of schemas or tables from an external system.
 
-One note of caution: Calcite recreates your schema classes over and over when planning each query. If schema and/or table creation is costly, consider implementing a cache.
-
 Create the Schema Factory class:
 
 ```
@@ -67,8 +71,20 @@ public class ExampleSchemaFactory extends AbstractSchemaFactory {
       throws IOException {
     parent.add(getName(), new DefaultSchema(getName()));
   }
+}
+```
+
+### Default Schema
+
+The schema must hold onto any planning-time tables it creates and return those same tables on each request.
+
+Create the default schema. Here we assume that the class is a nested class in the same file as the schema factory. If you put the class in its own file, perhaps change the class name to `ExampleDefaultSchema`.
+
+```
 
   class DefaultSchema extends AbstractSchema {
+
+    private final Map<String, DynamicDrillTable> activeTables = new HashMap<>();
 
     DefaultSchema(String name) {
       super(Collections.emptyList(), name);
@@ -76,10 +92,19 @@ public class ExampleSchemaFactory extends AbstractSchemaFactory {
 
     @Override
     public Table getTable(String name) {
+      DynamicDrillTable table = activeTables.get(name);
+      if (table != null) {
+        return table;
+      }
       if (MY_TABLE.contentEquals(name)) {
         return null; // TODO
       }
       return null; // Unknown table
+    }
+
+    private DynamicDrillTable registerTable(String name, DynamicDrillTable table) {
+      activeTables.put(name, table);
+      return table;
     }
 
     @Override
@@ -162,9 +187,44 @@ In our nested schema we will resolve our one and only table name:
   class LogSchema extends AbstractSchema {
     @Override
     public Table getTable(String tableName) {
+      DynamicDrillTable table = activeTables.get(name);
+      if (table != null) {
+        return table;
+      }
       if (MY_TABLE.contentEquals(tableName)) {
-        return new DynamicDrillTable(plugin, plugin.getName(), new ExampleScanSpec(tableName));
+        return registerTable(name,
+            new DynamicDrillTable(plugin, plugin.getName(), new ExampleScanSpec(tableName));
       }
       return null;
     }
 ```
+
+### Dynamic Table Schema
+
+Note that the logic to cache tables is essential (this author found that out the hard way.) It us useful to understand why.
+
+In most databases, a table carries a known, fixed schema: the set of columns in a table is independent of any observer (query) on that table.
+
+Drill, however, supports a dynamic schema: columns don't exist until we look at them. (There is some deep philosophical tangent we could go onto here, but we'll resist.) Said another way, since Drill does not know the schema of, say, your JSON file, Drill uses "hints" to infer the schema. One of those hints is the fact that you asked for a set of columns:
+
+```
+SELECT a, b FROM myTable WHERE c > 10
+```
+
+The above tells us that, very likely, the table does have columns `a`, `b` and `c`. Drill's `DynamicDrillTable` uses that fact to create columns on read. When Calcite resolves a column, it asks the table for a description of the table's row structure as a `RelDataType`. The dynamic table provides a `RelDataTypeHolder` which, in its `getField()` method, adds the column to the row schema if it does not exist, thus materializing the column when we look for it.
+
+This magic works as long as you return the same table object each time that Calcite asks for that table, hence the caching above.  If you do not cache, but instead create a new `DynamicDrillTable` each time, then you will get obscure errors at plan time from Calcite as columns seemingly appear and disappear.
+
+The above makes one wonder: what if the query performs a self join?
+
+```
+SELECT t1.a, t1.b, t2.c FROM myTable t1, myTable t2 WHERE t1.a = t2.a
+```
+
+In this case, we have two references to the same table. Alias `t1` references refers to columns `a` and `b`, while alias `t2` refers to columns `a` and `c`. How will we know which columns are needed from each alias?
+
+As it turns out, the columns-per-scan question is answered later (via the scan object.) Here, we simply infer that if both aliases refer to the same underlying table, then that table must have all three columns.
+
+Note also that, because of the way we infer the existence of columns, we don't know the column's data type. There may be a way to infer that from the information in the query, but that is beyond the scope of this post.
+
+Finally, you may be building a plugin in which you know the schema. In this case, you would not use `DrillDynamicTable`, but would instead create your own class that extends `DrillTable` which would hold your pre-defined schema. Consider the Hive storage plugin as an example.
