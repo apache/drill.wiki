@@ -1,8 +1,18 @@
 # Advanced Storage Plugin Topics
 
+As you move beyond the basics of your storage plugin, you will run into a number of additional topics. Don't worry about these at first (to keep things simple).
+
 ## JSON Serialization
 
-## ToString and EXPLAIN PLAN
+Drill serializes your `GroupScan` and `SubScan` to JSON using the Jackson library. Jackson will serialize everything within your classes. If your classes include just simple types, then everything will work smoothly. However, if you include more complex types (such as your own classes, or references to Drill classes for schema or so on), then you may run into issues.
+
+It turns out that `GroupScan` is deserialized in two ways. One is using Drill's logical plan deserializer which adds custom deserializers for some objects. The other is the `getPhysicalScan()` method in your plugin. The examples of that show using a "plain" `ObjectMapper` without the custom deserializers.
+
+The result is that sometimes deserialization seems to work, other times it does not. As you get into custom storage plugins, you may find yourself also hitting some of these same issues. Not sure if this is the issue you are hitting at present, but it might shed some light.
+
+So, if you use any of the custom types (such as `MajorType`), you need to add these deseralizers to your object mapper. See `PhysicalPlanReader` for where we set up the custom deserializers for the logical plan.
+
+## `toString()` and EXPLAIN PLAN
 
 Drill provides the `EXPLAIN PLAN FOR` syntax which shows the "logical plan" in a textual tree-like form. This form also appears in the Drill web console. Drill creates the plan by calling the `toString()` method on each object in the plan. The logical play shows your `GroupScan` class, so you must implement your `toString()` correctly.
 
