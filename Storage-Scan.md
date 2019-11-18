@@ -101,6 +101,15 @@ Next we tell Drill how much it can parallelize the scan. We assume we are callin
   public int getMaxParallelizationWidth() { return 1; }
 ```
 
+If you use EVF to implement your reader (and you probably should), then your reader can handle projection:
+
+```
+  @Override
+  public boolean canPushdownProjects(List<SchemaPath> columns) {
+    return true;
+  }
+```
+
 This class implements the next step in the planning process: creating specific scans, but we'll stub this part out for now:
 
 ```
