@@ -19,3 +19,4 @@ The example here is for the simplest possible storage plugin, implemented at run
 * [[Create the Group and Sub Scans|Storage Scan]]
 * [[Create the Reader|Storage Execution]]
 * [[Advanced Topics|Storage Advanced]]
+* [[Create a Filter Pushdown|Storage Filter Pushdown]]
