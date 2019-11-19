@@ -77,7 +77,50 @@ expression(AND)
 
 So, our goal is to walk the tree, find all the conjunctive terms, decide which we can rewrite, and create a new tree that includes all the terms we cannot rewrite (which could be the entire tree, part of the tree, or nothing.)
 
+## Create the Push-Down Rule
+
+Drill uses Calcite to perform planning. Calcite is an extremely complex system with, alas, limited documentation. Calcite works by applying *rules*. The first step is to create a push-down rule:
+
+```
+public class ExampleFilterPushDownRule extends StoragePluginOptimizerRule {
+
+  public static final StoragePluginOptimizerRule INSTANCE = new ExampleFilterPushDownRule();
+
+  private ExampleFilterPushDownRule() {
+    super(RelOptHelper.some(FilterPrel.class, RelOptHelper.any(ScanPrel.class)),
+          "ExampleFilterPushDown:Filter_On_Scan");
+  }
+
+  @Override
+  public boolean matches(RelOptRuleCall call) {
+    if (!super.matches(call)) {
+      return false;
+    }
+    final ScanPrel scan = (ScanPrel) call.rel(1);
+    return scan.getGroupScan() instanceof ExampleGroupScan;
+  }
+
+  @Override
+  public void onMatch(RelOptRuleCall call) {
+    final ScanPrel scan = call.rel(1);
+    final FilterPrel filter = call.rel(0);
+    final RexNode condition = filter.getCondition();
+
+    LogicalExpression conditionExp =
+        DrillOptiq.toDrill(new DrillParseContext(PrelUtil.getPlannerSettings(call.getPlanner())), scan, condition);
+  }
+}
+```
+
+All of the above is boilerplate:
+
+* The rule is stateless so we create a single global `INSTANCE`.
+* The `super` constructor call says that this rule applies to filters (`FilterPrel`, which is "filter physical relational element") within a scan (`ScanPrel`).
+* The `matches()` method further refines the rule application: it says the rule applies only where the scan is for our particular storage plugin.
+* The `onMatch()` call is where we will do our work. Drill's existing storage plugin rules do not actually work directly on the Calcite structures so the code converts Calcite to Drill structures. ("Optiq" is the former name of Calcite.)
+
 ## References
 
 * [How to push down project/filter/aggregation to TableScan in Calcite](http://mail-archives.apache.org/mod_mbox/calcite-dev/201610.mbox/%3C96745466-0BFB-49B4-8396-70A992CAE0D1@apache.org%3E)
-* [Cassandra rewrite rule example](https://github.com/apache/calcite/blob/master/cassandra/src/main/java/org/apache/calcite/adapter/cassandra/CassandraRules.java)
+* [Cassandra rewrite rule example from Calcite](https://github.com/apache/calcite/blob/master/cassandra/src/main/java/org/apache/calcite/adapter/cassandra/CassandraRules.java)
+* [Kafka filter push down implementation in Drill](https://github.com/apache/drill/blob/master/contrib/storage-kafka/src/main/java/org/apache/drill/exec/store/kafka/KafkaPushDownFilterIntoScan.java) and its [implementation](https://github.com/apache/drill/blob/master/contrib/storage-kafka/src/main/java/org/apache/drill/exec/store/kafka/KafkaPartitionScanSpecBuilder.java).
