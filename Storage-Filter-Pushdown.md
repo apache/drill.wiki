@@ -96,7 +96,7 @@ public class ExampleFilterPushDownRule extends StoragePluginOptimizerRule {
     if (!super.matches(call)) {
       return false;
     }
-    final ScanPrel scan = (ScanPrel) call.rel(1);
+    final ScanPrel scan = call.rel(1);
     return scan.getGroupScan() instanceof ExampleGroupScan;
   }
 
