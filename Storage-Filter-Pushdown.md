@@ -119,6 +119,20 @@ All of the above is boilerplate:
 * The `matches()` method further refines the rule application: it says the rule applies only where the scan is for our particular storage plugin.
 * The `onMatch()` call is where we will do our work. Drill's existing storage plugin rules do not actually work directly on the Calcite structures so the code converts Calcite to Drill structures. ("Optiq" is the former name of Calcite.)
 
+### Pass the Rule to Calcite
+
+We tell Calcite to use our new rule by adding a method to our storage plugin:
+
+```
+  @Override
+  public Set<StoragePluginOptimizerRule> getPhysicalOptimizerRules(
+                        OptimizerRulesContext optimizerRulesContext) {
+    return ImmutableSet.of(ExampleFilterPushDownRule.INSTANCE);
+  }
+```
+
+At this point, Calcite will call our rule (you can set a breakpoint in the methods and run your test), but the rule itself does nothing yet.
+
 ## References
 
 * [How to push down project/filter/aggregation to TableScan in Calcite](http://mail-archives.apache.org/mod_mbox/calcite-dev/201610.mbox/%3C96745466-0BFB-49B4-8396-70A992CAE0D1@apache.org%3E)
