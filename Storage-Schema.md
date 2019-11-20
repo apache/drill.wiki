@@ -193,7 +193,7 @@ In our nested schema we will resolve our one and only table name:
       }
       if (MY_TABLE.contentEquals(tableName)) {
         return registerTable(name,
-            new DynamicDrillTable(plugin, plugin.getName(), new ExampleScanSpec(tableName));
+            new DynamicDrillTable(plugin, plugin.getName(), new ExampleScanSpec(name)));
       }
       return null;
     }
@@ -201,7 +201,7 @@ In our nested schema we will resolve our one and only table name:
 
 ### Dynamic Table Schema
 
-Note that the logic to cache tables is essential (this author found that out the hard way.) It us useful to understand why.
+Note that the logic to cache tables is essential (this author found that out the hard way.) It is useful to understand why.
 
 In most databases, a table carries a known, fixed schema: the set of columns in a table is independent of any observer (query) on that table.
 
