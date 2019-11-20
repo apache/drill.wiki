@@ -162,7 +162,7 @@ public class ExampleSubScan extends AbstractSubScan {
       @JsonProperty("config") ExampleStoragePluginConfig config,
       @JsonProperty("tableSpec") ExampleScanSpec tableSpec,
       @JsonProperty("columns") List<SchemaPath> columns) {
-    super("sumo"); // No real user for Sumo REST
+    super("user-if-needed");
     this.pluginConfig = config;
     this.tableSpec = tableSpec;
     this.columns = columns;
