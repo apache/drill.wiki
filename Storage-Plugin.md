@@ -34,51 +34,6 @@ To create the project in Eclipse:
 * Run the Maven-provided 'App' class to ensure everything works. Select the class name, then Debug as &rarr; Java Application from the context menu.
 * Delete the example `App` and `AppTest` classes.
 
-## Storage Plugin Class
-
-The storage plugin class is Drill's main entry point to your plugin.
-
-* Create the storage plugin class in Eclipse. The initial file should look like this:
-
-```
-public class SumoStoragePlugin extends AbstractStoragePlugin {
-  @Override
-  public StoragePluginConfig getConfig() {
-    // TODO Auto-generated method stub
-    return null;
-  }
-
-  @Override
-  public void registerSchemas(SchemaConfig schemaConfig, SchemaPlus parent)
-      throws IOException {
-    // TODO Auto-generated method stub
-  }
-}
-```
-
-We'll fill in each of these as we go. We'll start with a boilerplate method that says our plugin can read data:
-
-```
-  @Override
-  public boolean supportsRead() { return true; }
-```
-
-### Drill Config File
-
-Create the plugin's config file:
-
-* Under your `src` folder, create a `resources` subfolder.
-* Select the `resources` folder in the Package Explorer, then, from the context menu: Build Path &rarr; Use as Source Folder.
-* Under `resources`, create `drill-module.conf` (easiest to just copy from another storage plugin such as OpenTSDB):
-
-```
-drill.classpath.scanning: {
-  packages += "org.apache.drill.exec.store.example"
-}
-```
-
-The above tells Drill about your storage plugin.
-
 ## Storage Plugin Config Class
 
 The config class provides all configuration information needed to execute your plugin, except the query-specific information.
@@ -126,11 +81,14 @@ Add the config fields needed by your plugin. You will need:
 * Create a public `getFoo` method for each field.
 * Add the field to the `hashCode`, `equals` and `toString` methods.
 
-### Update the Storage Plugin Class
+## Storage Plugin Class
 
-Add your config to the storage plugin class:
+The storage plugin class is Drill's main entry point to your plugin.
+
+* Create the storage plugin class in Eclipse. The initial file should look like this:
 
 ```
+public class SumoStoragePlugin extends AbstractStoragePlugin {
   private final ExampleStoragePluginConfig config;
 
   public ExampleStoragePlugin(ExampleStoragePluginConfig config,
@@ -141,11 +99,41 @@ Add your config to the storage plugin class:
 
   @Override
   public StoragePluginConfig getConfig() { return config; }
+
+  @Override
+  public void registerSchemas(SchemaConfig schemaConfig, SchemaPlus parent)
+      throws IOException {
+    // TODO Auto-generated method stub
+  }
+
+  @Override
+  public boolean supportsRead() { return true; }
+}
 ```
 
 The constructor has special meaning to Drill: Drill uses the type of the first argument (here `ExampleStoragePluginConfig `) to match a storage plugin class with a storage plugin config class.
 
-### Bootstrap Config
+The `supportsRead()` method says that our plugin can read data (some can only support writes.)
+
+We'll fill in the others as we go.
+
+## Drill Config File
+
+Create the plugin's config file:
+
+* Under your `src` folder, create a `resources` subfolder.
+* Select the `resources` folder in the Package Explorer, then, from the context menu: Build Path &rarr; Use as Source Folder.
+* Under `resources`, create `drill-module.conf` (easiest to just copy from another storage plugin such as OpenTSDB):
+
+```
+drill.classpath.scanning: {
+  packages += "org.apache.drill.exec.store.example"
+}
+```
+
+The above tells Drill about your storage plugin.
+
+## Bootstrap Config
 
 Optionally create the default config, if any, you want for a newly-installed Drill. These defaults are also available to unit tests.
 
@@ -154,7 +142,7 @@ Optionally create the default config, if any, you want for a newly-installed Dri
 
 Or, if there is no good default, just omit this file. In this case, users will have to how to enter the JSON by hand in the Drill web console.
 
-### First Test
+## First Test
 
 Create a test for your plugin:
 
