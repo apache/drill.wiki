@@ -124,6 +124,11 @@ Finally, we need some boilerplate required by Drill:
 
 ```
   @Override
+  public GroupScan clone(List<SchemaPath> columns) {
+    return new ExampleGroupScan(this);
+  }
+
+  @Override
   public PhysicalOperator getNewWithChildren(List<PhysicalOperator> children) {
     Preconditions.checkArgument(children.isEmpty());
     return new ExampleGroupScan(this);
