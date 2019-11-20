@@ -87,6 +87,8 @@ This class is not serialized, so no Jackson serialization is needed. (Some of th
 
 We need both a copy constructor and a "normal" constructor. We accept the storage plugin, though this implementation does not really need it.
 
+### Basic Operations
+
 This class needs a number of methods to help with planning. First, we have to tell Drill how to assign the scan to nodes. By default, we do no assignments and let Drill decide:
 
 ```
@@ -110,6 +112,27 @@ If you use EVF to implement your reader (and you probably should), then your rea
   }
 ```
 
+### Cost Estimates
+
+Calcite is a cost-based planner: it will use cost information to choose among plans. We must provide a cost estimate, however crude.
+
+```
+
+  @Override
+  public ScanStats getScanStats() {
+    // No good estimates at all, just make up something.
+    int estRowCount = 10_000;
+    int estDataSize = estRowCount * 200;
+    return new ScanStats(GroupScanProperty.NO_EXACT_ROW_COUNT, estRowCount, 1, estDataSize);
+  }
+```
+
+If you are reading from a file, you can estimate the data size from file size, and estimate row count by dividing file size by some reasonable number, say 50, 100 or 200, depending on the data. If you are reading a database or some other system, you may be able to get accurate estimates. If reading from, say, a REST service, you may have no data at all and must just make something up.
+
+You want the estimate to at least be small or large: small if you know it is safe for Drill to broadcast data to all nodes (for a hash join, say) and large if Drill should never make copies of the data.
+
+### Create the Sub Scan
+
 This class implements the next step in the planning process: creating specific scans, but we'll stub this part out for now:
 
 ```
@@ -119,6 +142,8 @@ This class implements the next step in the planning process: creating specific s
     return null;
   }
 ```
+
+### Boilerplate Methods
 
 Finally, we need some boilerplate required by Drill:
 
