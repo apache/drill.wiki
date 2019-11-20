@@ -96,21 +96,26 @@ public class ExampleStoragePluginConfig extends StoragePluginConfigBase {
 
   @Override
   public boolean equals(Object o) {
-    return Objects.equal(null, null);
+     if (o == this) {
+      return true;
+    }
+    if (o == null || !(o instanceof ExampleStoragePluginConfig)) {
+      return false;
+    }
+   return Objects.equal(field1 field2);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hashCode(null, null);
+    return Objects.hashCode(field1, field2);
   }
 
   @Override
   public String toString() {
-    return MoreObjects.toStringHelper(this)
-        //.add("foo", foo)
-        .toString();
+    return getClass().getSimpleName() +
+      " [field1=" + field1 +
+      ", field2=" + field2 + "]";
   }
-
 }
 ```
 
@@ -128,7 +133,7 @@ Add your config to the storage plugin class:
 ```
   private final ExampleStoragePluginConfig config;
 
-  public SumoStoragePlugin(ExampleStoragePluginConfig config,
+  public ExampleStoragePlugin(ExampleStoragePluginConfig config,
       DrillbitContext context, String name) throws IOException {
     super(context, name);
     this.config = config;
