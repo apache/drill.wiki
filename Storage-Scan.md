@@ -140,6 +140,20 @@ Finally, we need some boilerplate required by Drill:
   }
 ```
 
+### Create the Group Scan Instance
+
+Add the following method to the plugin class:
+
+```
+  @Override
+  public AbstractGroupScan getPhysicalScan(String userName, JSONOptions selection) throws IOException {
+    ExampleScanSpec scanSpec = selection.getListWith(new ObjectMapper(), new TypeReference<ExampleScanSpec>() { });
+    return new ExampleGroupScan(userName, config, scanSpec, null);
+  }
+```
+
+This code deserializers a JSON representation of your scan spec. (It is not clear why the scan spec is in JSON at this point.)
+
 ### Test the Group Scan
 
 We can now again run our test. First set a breakpoint in the `getSpecificScan`, and run the test. This will verify that things work up to this point.
@@ -217,7 +231,7 @@ public class ExampleGroupScan extends AbstractGroupScan {
 
   @Override
   public SubScan getSpecificScan(int minorFragmentId) {
-    return new ExampleGroupScan(config, scanSpec, columns);
+    return new ExampleSubScan(config, scanSpec, columns);
   }
 ```
 
