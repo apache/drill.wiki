@@ -34,3 +34,60 @@ Your implementation of `toString()` should:
 * Be careful when converting data structures to strings. Follow the same conventions for each such structure.
 
 See the Mock storage plugin for some examples of how your `toString()` function should work.
+
+## Parallelization
+
+Drill is a distributed query engine. This means that the scan which your storage plugin generates operates in three "modes:"
+
+* As a single logical scan (the `GroupScan`) in which a single node represents the full scan of the "table" (or data source) which your storage plugin represents. For example, for a classic HDFS scan, the group scan might represent the scan of an entire directory tree. A logical scan is assigned to a "major fragment" in your query, where major fragments are subsections of the entire query plan DAG up to exchanges.
+* Multiple scan "segments", which are the actual scans done at runtime. Again in the HDFS case, there is one scan per block per file. So, if your directory contains five files (after any partition pruning), and each of those files is large enough to be stored in three blocks, then there will be 15 scan segments.
+* Multiple scan "minor fragments" represented by the `SubScan`. Drill assigns your scan segments to the available execution "threads" (which Drill calls "minor fragments.") A "parallelizer" works out the association of segments to threads as represented by a list of scan segments assigned to each scan operator (called a `SubScan`.)
+
+That is:
+
+```
+Table --> Logical Scan --> Scan Segments --> Scan Operator
+          (GroupScan)                          (Sub Scan)
+```
+
+While this process is more-or-less easy to understand at this level, the actual implementation is very complex. While Drill provides classes for the logical scan (`GroupScan`) and the scan operator (`SubScan`), Drill provides no structure for the scan segments: that bit of logic is unique to each storage plugin.
+
+This, then, is the challenge: how should you represent your scan segments, and how to you tell Drill how to parallelize your segments into scan operators?
+
+### The Group Scan and Scan Segments
+
+Earlier sections introduced the group scan, but glossed over the scan segment issue. If your storage plugin is simple (such as a single REST call), then there is a 1:1 correspondence between group scans and sub scans. However, if you can parallelize (partition) your scan, then you must work out how to split a logical scan into multiple scan segments. Drill's code mostly focuses on how that is done with HDFS and Parquet.
+
+The first step is to work out what drives scan segments. For a REST call, say, we might be able to split a call for *x** records into **n** calls of **x/n** records each. For example, suppose we are querying a time-series system for a time range from 1PM to 2PM. We might be able to split this into four scan segments, each of which queries a 15-minute period: 1-1:15 PM, 1:15-1:30PM, 1:30-1:45PM and 1:45-2PM.
+
+Typically you use "filter push-down" to figure out these partitions:
+
+```
+SELECT * FROM myPlugin.timeSeries
+WHERE eventTime BETWEEN '2019-11-15 13:00:00' AND '2019-11-15 14:00:00'
+```
+
+You use the `WHERE` clause filter to identify the time range, then use plugin-specific logic to understand that, say, `eventTime` is a partition column, and to work out the partitions. For file-based storage, the directory structure drives partitions. For external systems, the partitioning is likely to be very specific to that system.
+
+In any case, you create some kind of data structure, in your `GroupScan` that identifies the number of scan segments you can create, and gather the information needed to generate those segments.
+
+### Parallelization
+
+Parallelization in Drill can appear to be "black magic": it is extremely complicated and is designed primarily for partitioned file structures on HDFS. There is no simple "parallelization strategy" that you implement. Instead, you offer a series of (often opaque) suggestions so Drill can do its thing.
+
+The step is to create scan statistics ("stats"):
+
+* Override `GroupScan.getScanStats()` to provide (most of) the scan stats.
+* Override `GroupScan.getMinParallelizationWidth()` and `GroupScan.getMinParallelizationWidth()` to set the bounds on possible (execution) parallelization: the number of `SubScan` operators that can be created. (Note that these method describe limits on minor fragments; not on your scan segments.) Typically, the minimum is 1 and the maximum is the number of scan segments your group scan can produce.
+
+As it turns out, Drill combines the above three calls to create a final, complete set of scan stats. (See `StatsCollector`.)
+
+TODO: How to learn the number of minor fragments?
+
+### The Scan Operator
+
+The `SubScan` class is the scan operator definition: the data structure sent from the planner to each Drillbit for execution. Drill asks you to create a separate `SubScan` for each minor fragment (thread of execution). Each will contain one or more of your scan segments.
+
+This means that your `SubScan` must hold a *list* of scan segments. For example, for a file-based scan, each holds a list of file/block pairs (called `FileWork` items). In the time-series REST example, each segment may identify the REST parameters for that scan range.
+
+Then, your scan operator implementation creates a list of readers: one for each scan segment. The scan operator will run each of your readers at run-time.
