@@ -75,12 +75,31 @@ In any case, you create some kind of data structure, in your `GroupScan` that id
 
 Parallelization in Drill can appear to be "black magic": it is extremely complicated and is designed primarily for partitioned file structures on HDFS. There is no simple "parallelization strategy" that you implement. Instead, you offer a series of (often opaque) suggestions so Drill can do its thing.
 
+#### Parallelization Width
+
 The step is to create scan statistics ("stats"):
 
 * Override `GroupScan.getScanStats()` to provide (most of) the scan stats.
 * Override `GroupScan.getMinParallelizationWidth()` and `GroupScan.getMinParallelizationWidth()` to set the bounds on possible (execution) parallelization: the number of `SubScan` operators that can be created. (Note that these method describe limits on minor fragments; not on your scan segments.) Typically, the minimum is 1 and the maximum is the number of scan segments your group scan can produce.
 
 As it turns out, Drill combines the above three calls to create a final, complete set of scan stats. (See `StatsCollector`.)
+
+#### Node Affinity
+
+Drill runs as a distributed collection of nodes. Some scans have a preference about which node should run each scan segment. If, for example, your scan connects to a distributed database, you may wish to structure our scan segments to hit data one one node, run a Drillbit on that node, and tell Drill to run the scan segment on the same node as the data. In the HDFS, case, we want to run the scan on the HDFS node that contains the data block we wish to scan. This process is called "node affinity." In other cases (such as the REST example), we have no preference which node runs the scan segment.
+
+Affinity comes in three forms:
+
+* Hard: the scan *must* run on a given node.
+* Soft: the scan *should* run on a given node, but can run elsewhere (at, perhaps, a hit to performance.)
+* None: the can can run anywhere.
+
+Affinity is a complex topic which we'll skip for now, instead focusing on the broader question: how do distribution if we have no affinity.
+
+#### Translating Scan Segments to Sub Scans
+
+We've told Drill we can run up to **n** sub scans. Drill will figure out the actual number of minor fragments, say **m**. How do we learn that so we can pack our **n** scan segments into the **m** sub scans?
+
 
 TODO: How to learn the number of minor fragments?
 
