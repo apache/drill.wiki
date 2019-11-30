@@ -32,7 +32,9 @@ Operators
 
 * Column schema - Description of one column,
 * Tuple schema - Description of a set of columns: indexed by name and position.
+* Value vector - Opaque (to clients) storage of column data
 * Vector bundle - Collection of vectors, indexed by name (slow) or position.
+* Column accessors - Read/write access to a bundle of vectors
 * Record set - Vector bundle plus a record count and schema.
 * Record batch - Record set plus possible SV
 * Operator - Follows Volcano protocol, provides an output record batch
