@@ -7,18 +7,34 @@
 
 ## Vector Checks
 
+Branches:
+
+* DRILL-7324: new PR
+* CountFix*: - prior versions
+
+Tasks:
+
 * Run full tests
 * Fix issues
 * PR for turning on all vector checks
 
 ## JSON Reader
 
-* Copy files into new branch
-* Test
+Branches:
+
+* DRILL-6953-rev - Newest version
+* DRILL-6953 - Original version with a bunch of batch count fixes
+
+Tasks:
+
+* Copy files into new branch (Done)
+* Test (In progress)
 * Refactor to allow use of JSON reader outside of JSON file scan
 * PR
 
 ## Revised Copier
+
+On branch svr-exp3
 
 * Get copier to work with bulk copy. (Done)
 * Split copier tests into multiple files. (Done)
