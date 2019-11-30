@@ -1,10 +1,3 @@
-## Base/Dummy scan
-
-* Sumo distribution works
-* Update docs with that info
-* Merge latest change from Sumo branch
-* PR for base/dummy scan.
-
 ## Vector Checks
 
 Branches:
@@ -14,9 +7,9 @@ Branches:
 
 Tasks:
 
-* Run full tests
-* Fix issues
-* PR for turning on all vector checks
+* Run full tests (Done)
+* Fix issues (Done)
+* PR for turning on all vector checks (Done)
 
 ## JSON Reader
 
@@ -28,9 +21,23 @@ Branches:
 Tasks:
 
 * Copy files into new branch (Done)
-* Test (In progress)
+* Test (Done)
+* PR (Done)
+
+Follow-on work:
+
 * Refactor to allow use of JSON reader outside of JSON file scan
-* PR
+* Provided-schema support
+* Review past two years of JSON changes
+* Switch JSON function to use this reader
+* Switch Kafka to use this reader
+
+## Base/Dummy scan
+
+* Sumo distribution works
+* Update docs with that info
+* Merge latest change from Sumo branch
+* PR for base/dummy scan.
 
 ## Revised Copier
 
