@@ -45,6 +45,11 @@ Operators
 * An a-priori schema can include children; a vector-description schema should not duplicate vector structure.
 * Required stickiness of vectors: two operators share pointers to vectors, but becomes awkward for scan, merge batches.
 
+External APIs that must not change:
+
+* Serialized form of batches: data, metadata
+* Protobuf form of metadata
+
 ## Strategy
 
 Leave existing structures alone: wrap them in new ones. Gradually migrate operators. Then, remove old abstractions (which, at that point, are just shims on top of the new ones.)
@@ -53,3 +58,12 @@ Gradually migrate all vector access to accessors, to allow eventual evolution of
 
 ## Steps
 
+* Refactor readers/writers per the `svr-exp3` code
+  * Readers & writers work with vector bundles
+  * Builders convert multiple vector structures to a bundle internally
+* `ColumnMetadata` wrapper around a `MaterializedField`
+* `TupleMetadata` wrapper around a `BatchSchema`
+* `VectorBundle` to hold a set of vectors
+  * In operators which use ad-hoc structures, replace with the `VectorBundle`
+  * `VectorBundle` wrapper around a `VectorAccessible` or `VectorContainer`
+  * In operators which work with a `VectorContainer`, change to use `VectorBundle` instead
