@@ -77,6 +77,85 @@ expression(AND)
 
 So, our goal is to walk the tree, find all the conjunctive terms, decide which we can rewrite, and create a new tree that includes all the terms we cannot rewrite (which could be the entire tree, part of the tree, or nothing.)
 
+## Logical vs. Physical Planning
+
+Drill's Calcite-based planner converts the above query to an executable plan in multiple steps. It is important that we choose the correct step in which to perform push down. The major forms of the plan are:
+
+* SQL parse tree
+* Calcite logical plan
+* Drill logical plan
+* Drill "physical" (un-parallelized logical) plan
+* Drill parallelized operator descriptions
+* Drill executable operators
+
+The first five steps occur in the planner, the last step occurs at run time. Most existing plugins perform filter push-down at the physical stage: operating on Drill's "physical" operators. (The term "physical" is in quotes because this stage of the plan is still an abstract, un-parallelized description; it is a logical plan that simply has more Drill-specific details than the Calcite logical plan.
+
+However, because the physical approach occurs in the same phase as parallelization, we cannot use the outcome of filter-push down to decide how we want to parallelize; those decisions will have already been made. So, instead we may prefer to perform filter-push down at an earlier logical phase.
+
+Each planner phase gathers Calcite rules to apply to the plan tree. Fortunately, Drill asks our plugin for those rules by calling:
+
+<todo>
+
+We can insert a print statement to see which phases are available:
+
+```
+  @Override
+  public Set<? extends StoragePluginOptimizerRule> getOptimizerRules(OptimizerRulesContext optimizerContext, PlannerPhase phase) {
+    System.out.println(phase);
+    return ImmutableSet.of();
+  }
+```
+
+The phases are driven by ['DefaultSqlHandler.convertToRawDrel()](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/planner/sql/handlers/DefaultSqlHandler.java#L215). We can insert print statements after each phase like this:
+
+```
+          System.out.println(RelOptUtil.toString(pruned, SqlExplainLevel.ALL_ATTRIBUTES));
+          final RelNode intermediateNode = transform(PlannerType.VOLCANO, PlannerPhase.LOGICAL, pruned, logicalTraits);
+          ...
+          System.out.println(RelOptUtil.toString(transitiveClosureNode, SqlExplainLevel.ALL_ATTRIBUTES));
+          intermediateNode2 = transform(PlannerType.HEP_BOTTOM_UP, PlannerPhase.PARTITION_PRUNING, transitiveClosureNode);
+```
+
+And in `convertToPrel()`:
+
+```
+      System.out.println(RelOptUtil.toString(drel, SqlExplainLevel.ALL_ATTRIBUTES));
+      final RelNode relNode = transform(PlannerType.VOLCANO, PlannerPhase.PHYSICAL, drel, traits, false);
+```
+
+
+If we run our plugin test in the debugger, we see the following output:
+
+```
+DIRECTORY_PRUNING
+
+LogicalProject(a=[$1], b=[$2]): rowcount = 25.0, cumulative cost = {150.0 rows, 251.0 cpu, 0.0 io, 0.0 network, 0.0 memory}, id = 27
+  LogicalFilter(condition=[OR(=($1, 'bar'), =($1, 'foo'))]): rowcount = 25.0, cumulative cost = {125.0 rows, 201.0 cpu, 0.0 io, 0.0 network, 0.0 memory}, id = 25
+    EnumerableTableScan(table=[[dummy, myTable]]): rowcount = 100.0, cumulative cost = {100.0 rows, 101.0 cpu, 0.0 io, 0.0 network, 0.0 memory}, id = 3
+
+LOGICAL
+
+DrillFilterRel(condition=[OR(=($0, 'bar'), =($0, 'foo'))]): rowcount = 2500.0, cumulative cost = {20000.0 rows, 70000.0 cpu, 0.0 io, 0.0 network, 0.0 memory}, id = 55
+  DrillScanRel(table=[[dummy, myTable]], groupscan=[DummyGroupScan [user="dummy", columns=[`a`, `b`], scanSpec=DummyScanSpec [table="myTable"]]]): rowcount = 10000.0, cumulative cost = {10000.0 rows, 20000.0 cpu, 0.0 io, 0.0 network, 0.0 memory}, id = 47
+
+PARTITION_PRUNING
+JOIN_PLANNING
+ROWKEYJOIN_CONVERSION
+SUM_CONVERSION
+
+DrillScreenRel: rowcount = 2500.0, cumulative cost = {20250.0 rows, 70250.0 cpu, 0.0 io, 0.0 network, 0.0 memory}, id = 69
+  DrillFilterRel(condition=[OR(=($0, 'bar'), =($0, 'foo'))]): rowcount = 2500.0, cumulative cost = {20000.0 rows, 70000.0 cpu, 0.0 io, 0.0 network, 0.0 memory}, id = 67
+    DrillScanRel(table=[[dummy, myTable]], groupscan=[DummyGroupScan [user="dummy", columns=[`a`, `b`], scanSpec=DummyScanSpec [table="myTable"]]]): rowcount = 10000.0, cumulative cost = {10000.0 rows, 20000.0 cpu, 0.0 io, 0.0 network, 0.0 memory}, id = 47
+
+PHYSICAL
+```
+
+Looking at this, we see that the plan at the directory `DIRECTORY_PRUNING` is in pure Calcite form: our `GroupScan` has not yet been created, we only see our "scan spec." However, at `PARTITION_PRUNING`, our `GroupScan` is available to help with the filter push-down work. By the time few get to the `PHYSICAL` stage, all the plan nodes have been converted to the Drill logical form.
+
+# Filter Push-Down, Physical Form
+
+This section discusses how to do filter push down in the `PHYSICAL` stage. As explained above, this is probably the wrong stage as it is too late to affect parallelization. However, since most existing plugins work this way, its worth understanding this phase. You can skip this if you've gone the logical route.
+
 ## Create the Push-Down Rule
 
 Drill uses Calcite to perform planning. Calcite is an extremely complex system with, alas, limited documentation. Calcite works by applying *rules*. The first step is to create a push-down rule:
