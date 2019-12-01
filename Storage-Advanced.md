@@ -94,14 +94,32 @@ Affinity comes in three forms:
 * Soft: the scan *should* run on a given node, but can run elsewhere (at, perhaps, a hit to performance.)
 * None: the can can run anywhere.
 
+Affinity, if provided by `getOperatorAffinity()` and `getDistributionAffinity()` (if the `GroupScan` implements `HasAffinity`) are added to the base operator stats.
+
 Affinity is a complex topic which we'll skip for now, instead focusing on the broader question: how do distribution if we have no affinity.
 
 #### Translating Scan Segments to Sub Scans
 
 We've told Drill we can run up to **n** sub scans. Drill will figure out the actual number of minor fragments, say **m**. How do we learn that so we can pack our **n** scan segments into the **m** sub scans?
 
+#### WIP: Flow notes
 
-TODO: How to learn the number of minor fragments?
+TODO: How to drive/learn the number of minor fragments?
+
+* Request for stats occurs before fragment width is know.
+* Major fragment decisions decide exchanges, which decides opportunities for parallelism. Seems that by the time the parallelizer is called, whole query is in one fragment.
+* Planner will remove exchanges, and force single thread, if `getMinParallelizationWidth()` == 1. So, even if the scan can handle a single fragment, it should return larger.
+* `getSpecificScan()` is called during materialization, after parallelization is done. Decision on number of fragments has been set.
+
+Trick is that the planner proceeds in multiple phases. Using physical rules occurs too late to affect parallelization. Planning phases as seen in the plugin:
+
+* DIRECTORY_PRUNING
+* LOGICAL (creates the Group scan)
+* PARTITION_PRUNING
+* JOIN_PLANNING
+* ROWKEYJOIN_CONVERSION
+* SUM_CONVERSION
+* PHYSICAL (where decision about exchange is made)
 
 ### The Scan Operator
 
