@@ -88,13 +88,25 @@ Drill's Calcite-based planner converts the above query to an executable plan in 
 * Drill parallelized operator descriptions
 * Drill executable operators
 
-The first five steps occur in the planner, the last step occurs at run time. Most existing plugins perform filter push-down at the physical stage: operating on Drill's "physical" operators. (The term "physical" is in quotes because this stage of the plan is still an abstract, un-parallelized description; it is a logical plan that simply has more Drill-specific details than the Calcite logical plan.
+The first five steps occur in the planner, the last step occurs at run time. 
+
+### Parallelizing the Scan
+
+The other big of planning internals we should know about is the point at which Drill decides to split our `GroupScan` into multiple threads of execution (minor fragments). This is done in the [`ScanPrule`]() class where it checks if our maximum parallelism (returned from `getMaxParallelizationWidth()`) is greater than one. If so, it marks the scan as `RANDOM_DISTRIBUTED`, which will cause multiple threads of execution. Since this rule fires in the `PHYSICAL` phase, we must have completed our filter push-down work before that time.
+
+Most existing plugins perform filter push-down at the physical stage: operating on Drill's "physical" operators. (The term "physical" is in quotes because this stage of the plan is still an abstract, un-parallelized description; it is a logical plan that simply has more Drill-specific details than the Calcite logical plan.
 
 However, because the physical approach occurs in the same phase as parallelization, we cannot use the outcome of filter-push down to decide how we want to parallelize; those decisions will have already been made. So, instead we may prefer to perform filter-push down at an earlier logical phase.
 
+### Planning Internals
+
 Each planner phase gathers Calcite rules to apply to the plan tree. Fortunately, Drill asks our plugin for those rules by calling:
 
-<todo>
+```
+  @Override
+  public Set<? extends StoragePluginOptimizerRule> getOptimizerRules(
+              OptimizerRulesContext optimizerContext, PlannerPhase phase);
+```
 
 We can insert a print statement to see which phases are available:
 
@@ -152,11 +164,33 @@ PHYSICAL
 
 Looking at this, we see that the plan at the directory `DIRECTORY_PRUNING` is in pure Calcite form: our `GroupScan` has not yet been created, we only see our "scan spec." However, at `PARTITION_PRUNING`, our `GroupScan` is available to help with the filter push-down work. By the time few get to the `PHYSICAL` stage, all the plan nodes have been converted to the Drill logical form.
 
-# Filter Push-Down, Physical Form
+## Filter Push-Down, Logical Form
+
+Once the above is done, and if we've left those debugging print statements in place, we can see the effect of a filter push-down. Before filter push-down:
+
+```
+DrillFilterRel(condition=[OR(=($0, 'bar'), =($0, 'foo'))]): ...
+  DrillScanRel(table=[[dummy2, myTable]],
+      groupscan=[DummyGroupScan [user="dummy", columns=[`a`, `b`],
+      scanSpec=DummyScanSpec [table="myTable"]]]): ...
+```
+
+After filter push-down:
+
+```
+DrillScanRel(table=[[dummy2, myTable]],
+    groupscan=[DummyGroupScan [user="dummy", columns=[`a`, `b`],
+    scanSpec=DummyScanSpec [table="myTable"],
+    orFilters=DisjunctionFilterSpec [column="a", type=VARCHAR, values=[bar, foo]]]]): ...
+```
+
+Notice that, for this query, the filter node was removed as all predicates where pushed into the scan.
+
+## Filter Push-Down, Physical Form
 
 This section discusses how to do filter push down in the `PHYSICAL` stage. As explained above, this is probably the wrong stage as it is too late to affect parallelization. However, since most existing plugins work this way, its worth understanding this phase. You can skip this if you've gone the logical route.
 
-## Create the Push-Down Rule
+### Create the Push-Down Rule
 
 Drill uses Calcite to perform planning. Calcite is an extremely complex system with, alas, limited documentation. Calcite works by applying *rules*. The first step is to create a push-down rule:
 
