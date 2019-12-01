@@ -110,9 +110,22 @@ Very preliminary mapping:
 
 ## Steps
 
+* Define vector bundle a internal helper abstraction
 * Refactor readers/writers per the `svr-exp3` code
   * Readers & writers work with vector bundles
   * Builders convert multiple vector structures to a bundle internally
+* Rationalize the BatchAccessor
+  * Original purpose: interface for batch-related methods of `RecordBatch`
+  * Has morphed into a way of holding, tracking batches. Revise?
+* Remove SV4 from public API, use only internally
+  * Copier handles SV4 cleanly
+  * Remove old external sort
+  * Managed sort does SVR internally so exposes SV2 or none
+  * What other operators produce, consume SV4?
+* Migrate to batch accessor
+  * Add batch accessor to `RecordBatch` as wrapper around itself.
+  * Extends to hold the container, SVs; `RecordBatch` methods defer to batch accessor
+  * Gradually replace direct `RecordBatch` calls to calls to batch accessor
 * `ColumnMetadata` wrapper around a `MaterializedField`
 * `TupleMetadata` wrapper around a `BatchSchema`
 * `VectorBundle` to hold a set of vectors
