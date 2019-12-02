@@ -10,6 +10,7 @@ Tasks:
 * Run full tests (Done)
 * Fix issues (Done)
 * PR for turning on all vector checks (Done)
+* Respond to comments (Done, statistics batch fixed)
 
 ## JSON Reader
 
