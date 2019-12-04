@@ -1,3 +1,8 @@
+```
+    options.readerId = CoreOperatorType.EXAMPLE_SUB_SCAN_VALUE;
+    options.nullType = Types.optional(MinorType.VARCHAR);
+```
+
 # Advanced Storage Plugin Topics
 
 As you move beyond the basics of your storage plugin, you will run into a number of additional topics. Don't worry about these at first (to keep things simple).
