@@ -5,7 +5,7 @@ We have now helped Calcite resolve a table name. Next we begin to define what we
 Drill uses a three-stage process to convert a table into a scan operator definition:
 
 * Resolve the table to create a scan specification.
-* Specify the columns for the scan to create a group scan specification.
+* Build up the scan with as a group scan. The group scan handles project push-down (columns), optional filter push-down, parallelization and more.
 * Determine the information needed to perform the physical scan and create a sub (specific) scan specification.
 
 ### Scan Specification
@@ -13,14 +13,12 @@ Drill uses a three-stage process to convert a table into a scan operator definit
 We start by defining a "scan specification": a description of the overall logical scan, before we've started worrying about the details. Our class just needs the table name:
 
 ```
-@JsonTypeName("example-scan-spec")
 public class ExampleScanSpec {
 
   private final String tableName;
 
   @JsonCreator
-  public ExampleScanSpec(
-      @JsonProperty("tableName") String tableName) {
+  public ExampleScanSpec(String tableName) {
     this.tableName = tableName;
   }
 
@@ -28,7 +26,23 @@ public class ExampleScanSpec {
 }
 ```
 
-We've defined this class as Jackson-serializable so that we can pass it along to the execution engine. (We could have chosen a different format, but this approach is simplest.)
+You can add any additional information needed by your plugin (schema path, table metadata, etc.) For this reason, the scan spec is unique to each plugin; there is no common base class.
+
+### Create the Schema Spec
+
+Tell Drill about the scan spec by attaching it to the Drill table created in the schema:
+
+```
+  class DefaultSchema extends AbstractSchema {
+    ...
+    @Override
+    public Table getTable(String tableName) {
+      ...
+        return registerTable(name,
+            new DynamicDrillTable(plugin, plugin.getName(),
+            new ExampleScanSpec(name)));
+      ...
+```
 
 ### Test the Scan Spec
 
@@ -42,11 +56,12 @@ As we have noted, Drill uses Calcite for query planning, and so the scan objects
 
 In our case, our table consists of a single chunk of data, so the "group" consists of a single physical scan.
 
-The group scan brings together three layers of information:
+The group scan brings together four layers of information:
 
 * The configuration of the storage plugin (the "storage engine"),
 * The (optional schema) and table,
 * The set of columns.
+* Plugin-specific implementation details for the scan.
 
 That is, the group scan extends the scan spec by providing a list of columns from our query:
 
@@ -58,34 +73,83 @@ SELECT a, b, c FROM example.myTable
 
 Drill uses schema-on-read, so we will assume that we can figure out the table names and types at runtime. However, if we know the available columns and types at plan time, we can tell Calcite to use that information. See the existing storage plugins to see how that is done.
 
-```
-public class ExampleGroupScan extends AbstractGroupScan {
+We need the group scan class and a variety of constructors:
 
-  private final ExampleStoragePluginConfig config;
+```
+public class ExampleGroupScan extends BaseGroupScan {
+
   private final ExampleScanSpec scanSpec;
-  private final List<SchemaPath> columns;
 
-  public ExampleGroupScan(ExampleGroupScan that) {
-    super(that);
-    this.config = that.config;
-    this.scanSpec = that.scanSpec;
-    this.columns = that.columns;
+  // Initial constructor
+  public SumoGroupScan(ExampleStoragePlugin storagePlugin, String userName,
+      ExampleScanSpec scanSpec) {
+    super(storagePlugin, userName, null);
+    this.scanSpec = scanSpec;
   }
 
-  public ExampleGroupScan(
-      ExampleStoragePluginConfig config,
-      ExampleScanSpec scanSpec,
-      List<SchemaPath> columns) {
-    super("dummy-user"); // No real user for this service
-    this.config = config;
+  // Copy with columns
+  public ExampleGroupScan(ExampleGroupScan from, List<SchemaPath> columns) {
+    super(from.storagePlugin, from.getUserName(), columns);
+    this.scanSpec = that.scanSpec;
+  }
+
+  // Deserialization constructor
+  @JsonCreator
+  public SumoGroupScan(
+      @JsonProperty("config") SumoStoragePluginConfig config,
+      @JsonProperty("userName") String userName,
+      @JsonProperty("columns") List<SchemaPath> columns,
+      @JsonProperty("scanSpec") ExampleScanSpec scanSpec,
+      @JacksonInject StoragePluginRegistry engineRegistry) {
+    super(config, userName, columns, engineRegistry);
     this.scanSpec = scanSpec;
-    this.columns = columns == null || columns.size() == 0 ? ALL_COLUMNS : columns;
   }
 ```
 
-This class is not serialized, so no Jackson serialization is needed. (Some of the existing Drill plugins do make the class serializable, but it appears this is actually unnecessary.)
+This class is part of the "logical plan" and thus must be Jackson serializable.
 
-We need both a copy constructor and a "normal" constructor. We accept the storage plugin, though this implementation does not really need it.
+The `config`, `userName`, `columns`, and `engineRegistry` fields are all handled by the base class. `scanSpec` is a proxy for whatever information you choose to store in your class.
+
+### Create the Group Scan with the Scan Factory
+
+The process to create a group scan from a scan spec is a bit complex. The base class tries to simplify this using a "scan factory." Back in the storage plugin class:
+
+```
+public class ExampleStoragePlugin extends BaseStoragePlugin<ExampleStoragePluginConfig> {
+
+  private static class ExampleScanFactory extends
+      BaseScanFactory<ExampleStoragePlugin, ExampleScanSpec,
+                      ExampleGroupScan, ExampleSubScan> {
+
+    @Override
+    public ExampleGroupScan newGroupScan(ExampleStoragePlugin storagePlugin,
+        String userName, ExampleScanSpec scanSpec,
+        SessionOptionManager sessionOptions,
+        MetadataProviderManager metadataProviderManager) {
+      return new ExampleGroupScan(storagePlugin, userName, scanSpec);
+    }
+
+    @Override
+    public ExampleGroupScan groupWithColumns(ExampleGroupScan group,
+        List<SchemaPath> columns) {
+      return new ExampleGroupScan(group, columns);
+    }
+
+    @Override
+    public ScanFrameworkBuilder scanBuilder(SumoStoragePlugin storagePlugin,
+        OptionManager options, SumoSubScan subScan) {
+      return null; // TODO
+    }
+  }
+
+  private static StoragePluginOptions buildOptions() {
+    ...
+    options.scanFactory = new SumoScanFactory();
+    return options;
+  }
+```
+
+The scan factory class provides a type-friendly way to create instances in lieu of the somewhat obscure way other plugins do the same work. Notice the use of two of the group scan constructors just created.
 
 ### Basic Operations
 
