@@ -1,6 +1,8 @@
 # Create the Storage Plugin Schema and Table
 
-A storage plugin represents a storage engine: a collection of one or more tables, possibly organized into one or more schemas. This forms a three-part hierarchy:
+A storage plugin represents a storage engine. The storage plugin operates at both plan and run times.
+
+The first step is to define one or more schemas that define the tables available to users. The details of the schema are unique to your plugin; here we'll cover the generalities. (Note that the term "schema" here is in the sense of a collection of tables, not in the sense of the set of columns within a table.) Drill defines a schema as a collection of one or more tables, possibly organized into one or more schemas, forming a three-part hierarchy:
 
 * Storage engine (plugin)
 * Schema (to any depth)
@@ -8,15 +10,9 @@ A storage plugin represents a storage engine: a collection of one or more tables
 
 We've defined the plugin. Now we need to define the schema and tables.
 
+## Schema and Table Resolution
+
 To put these classes in perspective, it helps to understand how your classes work in the Calcite planner.
-
-* Calcite asks the storage plugin for a default schema. Calcite will ask for the schema once per query; the schema is assumed to be scoped to that one query.
-* Calcite uses the schema to resolve tables (multiple times). Calcite expects that, each time it asks the schema for a table, that it gets the same table object. (This is important given how Drill "dynamically" creates columns as Calcite asks about them.)
-* Calcite asks the table for an object to represent a scan of that table, which will discuss further in the next section.
-
-## Define a Schema
-
-The storage plugin operates at both plan and run times. The first step is to define one or more schemas that define the tables available to users. The details of the schema are unique to your plugin; here we'll cover the generalities. (Note that the term "schema" here is in the sense of a collection of tables, not in the sense of the set of columns within a table.)
 
 Drill uses [Apache Calcite](https://calcite.apache.org/) as its planner. Calcite is a bit of a black art, but here are some basics.
 
@@ -28,6 +24,7 @@ SELECT * FROM examplePlugin.aTable
 
 In this case, Calcite will look up the table `aTable` in our default schema.
 
+
 Calcite also allows you to define nested schemas. For example, if we are connecting to MySQL, we must first specify a database, then a table within the database: 
 
 ```
@@ -36,21 +33,22 @@ SELECT * FROM examplePlugin.aSchema.aTable
 
 Here, Calcite will first resolve the schema name (`aSchema`) within the default schema, then will resolve the table name within the nested schema.
 
-To keep this example simple, we assume our tables reside in the default schema.
+The complete table resolution process is:
 
-### How Calcite Finds your Schema
-
-At this point, it is worth knowing how all the pieces fit together.
-
+* Calcite resolves the storage plugin name to find a storage plugin config.
 * Drill Uses the plugin config name to find the storage plugin config
 * Drill Uses the plugin config class to find your plugin.
-* Calcite asks the plugin for a schema factory to provide the default schema for your plugin.
-* Calcite asks the default schema to resolve the nested schema name (if any).
-* Calcite asks the schema to resolve the table name.
+* Calcite asks the storage plugin for a schema factory. The schema factory can be shared across queries.
+* Calcite asks the schema factory for the default schema. Calcite will ask for the schema once per query; the schema is assumed to be scoped to that one query.
+* Calcite uses the default schema to resolve a nested schema (optional.)
+* Calcite uses the schema to resolve tables (multiple times). Calcite expects that, each time it asks the schema for a table, that it gets the same table object. (This is important given how Drill "dynamically" creates columns as Calcite asks about them.)
+* Calcite asks the table for an object to represent a scan of that table (called a "scan spec"), which will discuss further in the next section.
 
-### Schema Factory
+To keep this example simple, we assume our tables reside in the default schema.
 
-Calcite uses a schema factory class to create your schemas as needed. For our example, we'll create a default schema that contains a single table, "myTable". We pass along the plugin because a real implementation will likely obtain the list of schemas or tables from an external system.
+## Schema Factory
+
+Calcite uses a schema factory class to create your schemas as needed. For our example, we'll create a default schema that contains a single table, "myTable".
 
 Create the Schema Factory class:
 
@@ -74,14 +72,13 @@ public class ExampleSchemaFactory extends AbstractSchemaFactory {
 }
 ```
 
-### Default Schema
+We pass along the plugin because a real implementation will likely obtain the list of schemas or tables from an external system.
 
-The schema must hold onto any planning-time tables it creates and return those same tables on each request.
+## Default Schema
 
 Create the default schema. Here we assume that the class is a nested class in the same file as the schema factory. If you put the class in its own file, perhaps change the class name to `ExampleDefaultSchema`.
 
 ```
-
   class DefaultSchema extends AbstractSchema {
 
     private final Map<String, DynamicDrillTable> activeTables = new HashMap<>();
@@ -120,25 +117,23 @@ Create the default schema. Here we assume that the class is a nested class in th
 }
 ```
 
+The schema must hold onto any planning-time tables it creates and return those same tables on each request.
+
+`getTableNames()` appears to not be critical: your schema can handle tables found dynamically without having to declare all of them in `getTableNames()`.
+
 ## Create the Schema Factory Instance
 
 Create the schema factory in the storage plugin:
 
 ```
-  private final ExampleSchemaFactory schemaFactory;
-
   public ExampleStoragePlugin(ExampleStoragePluginConfig config,
       DrillbitContext context, String name) throws IOException {
-    super(context, name);
-    this.config = config;
+    ...
     schemaFactory = new ExampleSchemaFactory(this);
   }
-
-  @Override
-  public void registerSchemas(SchemaConfig schemaConfig, SchemaPlus parent) throws IOException {
-    schemaFactory.registerSchemas(schemaConfig, parent);
-  }
 ```
+
+The `schemaFactory` is provided by the base class. The base class will return this schema factory when Calcite requests it so you don't need to provide the `registerSchemas()` method. (If you review existing plugins, you will see they do provide this method; they were created before the base class existed.)
 
 ### Test Schema Resolution
 
@@ -154,7 +149,7 @@ We can now test that the schema resolution works. Add the following test:
 
 Set breakpoints in the following methods:
 
-* `ExampleStoragePlugin.registerSchemas`
+* `BaseStoragePlugin.registerSchemas`
 * `DefaultSchema.getTable`
 
 Run the test. You should see the debugger stop in each method (multiple times.) If so, then the name resolution works and we are ready to move on to creating tables.
@@ -184,7 +179,8 @@ For our example, we will support a single table name, and the only information w
 In our nested schema we will resolve our one and only table name:
 
 ```
-  class LogSchema extends AbstractSchema {
+  class DefaultSchema extends AbstractSchema {
+    ...
     @Override
     public Table getTable(String tableName) {
       DynamicDrillTable table = activeTables.get(name);
