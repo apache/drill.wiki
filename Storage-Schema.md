@@ -189,7 +189,8 @@ In our nested schema we will resolve our one and only table name:
       }
       if (MY_TABLE.contentEquals(tableName)) {
         return registerTable(name,
-            new DynamicDrillTable(plugin, plugin.getName(), new ExampleScanSpec(name)));
+            new DynamicDrillTable(plugin, plugin.getName(),
+            null /* TO DO */));
       }
       return null;
     }
