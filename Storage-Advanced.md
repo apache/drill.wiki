@@ -2,6 +2,15 @@
 
 As you move beyond the basics of your storage plugin, you will run into a number of additional topics. Don't worry about these at first (to keep things simple).
 
+## Bootstrap Config
+
+Optionally create the default config, if any, you want for a newly-installed Drill. These defaults are also available to unit tests.
+
+* Create the file `bootstrap-storage-plugins.json` in your `resources` folder.
+* Put into the file the JSON-encoded version of your default configuration.
+
+Or, if there is no good default, just omit this file. In this case, users will have to how to enter the JSON by hand in the Drill web console.
+
 ## JSON Serialization
 
 Drill serializes your `GroupScan` and `SubScan` to JSON using the Jackson library. Jackson will serialize everything within your classes. If your classes include just simple types, then everything will work smoothly. However, if you include more complex types (such as your own classes, or references to Drill classes for schema or so on), then you may run into issues.
