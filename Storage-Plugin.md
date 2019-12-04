@@ -46,8 +46,21 @@ public class ExampleStoragePluginConfig extends StoragePluginConfigBase {
 
   public static final String NAME = "example";
 
-  public ExampleStoragePluginConfig() {
+  public int field1;
+  public String field2;
+
+  @JsonCreator
+  public ExampleStoragePluginConfig(
+    @JsonProperty("field1") int field1,
+    @JsonProperty("field2") String field2) {
+    this.field1 = field1;
+    this.field2 = field2;
   }
+
+  @JsonProperty("field1")
+  public int getField1() { return field1; }
+  @JsonProperty("field2")
+  public String getField2() { return field2; }
 
   @Override
   public boolean equals(Object o) {
@@ -67,19 +80,23 @@ public class ExampleStoragePluginConfig extends StoragePluginConfigBase {
 
   @Override
   public String toString() {
-    return getClass().getSimpleName() +
-      " [field1=" + field1 +
-      ", field2=" + field2 + "]";
+    return new PlanStringBuilder(SumoStoragePluginConfig.NAME)
+        .field("field1", field1)
+        .field("field2", field2)
+        .toString();
   }
 }
 ```
 
 Add the config fields needed by your plugin. You will need:
 
-* The field itself, which must be public and should be a simple Java type such as an `int` or `String`. (More complex types are possible, but can be tricky. Look at other config classes for examples.)
-* Add either a public `setFoo` method or add the field to the constructor.
+* The field itself, should be a simple Java type such as an `int` or `String`. (More complex types are possible, but can be tricky. Look at other config classes for examples.)
+* While we'd like to make our fields `private` and `final`, if you want to use your plugin with table functions, the fields must be `public` and not `final`.
+* Add either a `public` `setFoo` method or add the field to the constructor.
+* A good practice is to add @JsonProperty to identify each property. You can change the variable name, but the property must be the same across releases to allow users to upgrade.
 * Create a public `getFoo` method for each field.
 * Add the field to the `hashCode`, `equals` and `toString` methods.
+* `toString` uses the `PlanStringBuilder` class to build the string since the string will appear as part of the `EXPLAIN PLAN FOR` output.
 
 ## Storage Plugin Class
 
@@ -88,34 +105,39 @@ The storage plugin class is Drill's main entry point to your plugin.
 * Create the storage plugin class in Eclipse. The initial file should look like this:
 
 ```
-public class SumoStoragePlugin extends AbstractStoragePlugin {
+public class SumoStoragePlugin extends BaseStoragePlugin<BaseStoragePluginConfig> {
   private final ExampleStoragePluginConfig config;
 
-  public ExampleStoragePlugin(ExampleStoragePluginConfig config,
+  public SumoStoragePlugin(SumoStoragePluginConfig config,
       DrillbitContext context, String name) throws IOException {
-    super(context, name);
-    this.config = config;
+    super(context, config, name, buildOptions());
+    schemaFactory = new SumoSchemaFactory(this);
   }
 
-  @Override
-  public StoragePluginConfig getConfig() { return config; }
+  private static StoragePluginOptions buildOptions() {
+    StoragePluginOptions options = new StoragePluginOptions();
+    options.supportsRead = true;
+    options.supportsProjectPushDown = true;
+    options.readerId = CoreOperatorType.EXAMPLE_SUB_SCAN_VALUE;
+    options.nullType = Types.optional(MinorType.VARCHAR);
+    options.scanSpecType = new TypeReference<ExampleScanSpec>() { };
+    options.scanFactory = new ExampleScanFactory();
+    return options;
+  }
 
   @Override
   public void registerSchemas(SchemaConfig schemaConfig, SchemaPlus parent)
       throws IOException {
     // TODO Auto-generated method stub
   }
-
-  @Override
-  public boolean supportsRead() { return true; }
 }
 ```
 
-The constructor has special meaning to Drill: Drill uses the type of the first argument (here `ExampleStoragePluginConfig `) to match a storage plugin class with a storage plugin config class.
+The constructor has special meaning to Drill. Drill looks up the storage plugin config to locate the storage plugin class. Specifically, Drill uses the type of the first argument (here `ExampleStoragePluginConfig`) to match a storage plugin class with a storage plugin config class. 
 
-The `supportsRead()` method says that our plugin can read data (some can only support writes.)
+`StoragePluginOptions` is a feature of the "base" storage plugin that gathers options that would otherwise be specified via a collection of method overrides. Your storage plugin will likely support just read. It can, however, support both read and write, or just write.
 
-We'll fill in the others as we go.
+All plugins based on EVF support project push-down. The other fields will be explained as we proceed.
 
 ## Drill Config File
 
@@ -132,15 +154,6 @@ drill.classpath.scanning: {
 ```
 
 The above tells Drill about your storage plugin.
-
-## Bootstrap Config
-
-Optionally create the default config, if any, you want for a newly-installed Drill. These defaults are also available to unit tests.
-
-* Create the file `bootstrap-storage-plugins.json` in your `resources` folder.
-* Put into the file the JSON-encoded version of your default configuration.
-
-Or, if there is no good default, just omit this file. In this case, users will have to how to enter the JSON by hand in the Drill web console.
 
 ## First Test
 
