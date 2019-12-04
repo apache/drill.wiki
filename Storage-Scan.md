@@ -144,6 +144,7 @@ public class ExampleStoragePlugin extends BaseStoragePlugin<ExampleStoragePlugin
 
   private static StoragePluginOptions buildOptions() {
     ...
+    options.scanSpecType = new TypeReference<ExampleScanSpec>() { };
     options.scanFactory = new SumoScanFactory();
     return options;
   }
