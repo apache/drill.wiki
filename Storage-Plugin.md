@@ -118,10 +118,6 @@ public class SumoStoragePlugin extends BaseStoragePlugin<BaseStoragePluginConfig
     StoragePluginOptions options = new StoragePluginOptions();
     options.supportsRead = true;
     options.supportsProjectPushDown = true;
-    options.readerId = CoreOperatorType.EXAMPLE_SUB_SCAN_VALUE;
-    options.nullType = Types.optional(MinorType.VARCHAR);
-    options.scanSpecType = new TypeReference<ExampleScanSpec>() { };
-    options.scanFactory = new ExampleScanFactory();
     return options;
   }
 
