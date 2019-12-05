@@ -28,5 +28,7 @@ The steps here go from a standing start to having a very simple working storage 
 
 ## Advanced Topics
 
+* [[Completing the Storage Plugin|Storage Details]]
+* [[Parallelizing and Distributing the Scan|Storage Distribution]]
 * [[Advanced Topics|Storage Advanced]]
 * [[Create a Filter Pushdown|Storage Filter Pushdown]]
