@@ -1,3 +1,5 @@
+# Create the Sub Scan for your Storage Plugin
+
 ## Sub Scan Overview
 
 The group scan represents the general ("logical plan") idea of "scan table X." The specific scan (also called a "sub scan") contains the information needed to implement the physical scan, including Hadoop splits, database shards or whatever is needed by the storage engine. In our case, we assume a single scan operator that just needs the information gathered above.
