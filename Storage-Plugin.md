@@ -6,6 +6,8 @@ In this section we create the skeleton of our storage plugin:
 * The Plugin Config
 * The Plugin Class
 
+We build the plugin in two passes. In the first, we create the basic structure. Provide just enough behavior to plan and execute a query. Some data can appear in the plugin config (connection endpoints, credentials, etc.) You will find it useful to hard-code the more advanced bits (query-specific parameters) just to get things going. Later, you will learn how to us filter-push down and other techniques to replace the hard-coded bits with proper implementations.
+
 ## Create the Module
 
 Choose a name for the Maven module that will hold your storage plugin. Let's call ours "example". Storage plugins typically go in the `contrib` module, in a subdirectory named `storage-example`.
