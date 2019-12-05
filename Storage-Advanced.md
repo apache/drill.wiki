@@ -7,6 +7,24 @@
 
 As you move beyond the basics of your storage plugin, you will run into a number of additional topics. Don't worry about these at first (to keep things simple).
 
+
+### Operator Type
+
+Notice above that we referenced `CoreOperatorType.EXAMPLE_SUB_SCAN_VALUE`. This is a unique numeric identifier for each operator in Drill. Unfortunately, all operators must be defined in a single global class, which makes it hard to add a true plugin not known to Drill itself. Until this is resolved, you must modify `UserBitShared.proto` to add your operator type:
+
+```
+enum CoreOperatorType {
+  SINGLE_SENDER = 0;
+  ...
+  SHP_SUB_SCAN = 65;
+  EXAMPLE_SUB_SCAN = 66;
+}
+```
+
+Choose the next available number for your ID.
+
+Then, rebuild the Protobuf files as described in `protocol/readme.txt`.
+
 ## Bootstrap Config
 
 Optionally create the default config, if any, you want for a newly-installed Drill. These defaults are also available to unit tests.
