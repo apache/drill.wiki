@@ -22,7 +22,8 @@ The steps here go from a standing start to having a very simple working storage 
 
 * [[Create the Plugin|Storage Plugin]]
 * [[Create the Schema and Table|Storage Schema]]
-* [[Create the Group and Sub Scans|Storage Scan]]
+* [[Create the Scan Spec and Group Scan|Storage Scan]]
+* [[Create the Sub Scan|Storage Sub Scan]]
 * [[Create the Reader|Storage Execution]]
 
 ## Advanced Topics
