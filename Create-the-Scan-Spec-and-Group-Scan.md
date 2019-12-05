@@ -56,14 +56,24 @@ As we have noted, Drill uses Calcite for query planning, and so the scan objects
 
 In our case, our table consists of a single chunk of data, so the "group" consists of a single physical scan.
 
-The group scan brings together four layers of information:
+The group scan brings together several layers of information:
 
 * The configuration of the storage plugin (the "storage engine"),
 * The (optional schema) and table,
 * The set of columns.
+* Physical query plan (distribution, definition of scan operators)
 * Plugin-specific implementation details for the scan.
 
-That is, the group scan extends the scan spec by providing a list of columns from our query:
+The group scan itself has to entirely different lifecycles:
+
+* The *logical* plan lifecycle, where fields must be Jackson-serializable to JSON.
+* The *physical* plan lifecycle, where all work is done in-memory and no serialization is needed.
+
+It is unfortunate that both phases happen in the same class; you need to know which of your fields to serialize and which can be transient. (And, you need to tell Jackson to *not* serialize the transient fields.) For now, we will focus only on the logical plan aspects, and rather rush through the physical plan bits in order to get something running.
+
+### Column (Projection) Push-Down
+
+The group scan extends the scan spec by providing a list of columns from our query:
 
 ```
 SELECT * FROM example.myTable
@@ -72,6 +82,8 @@ SELECT a, b, c FROM example.myTable
 ```
 
 Drill uses schema-on-read, so we will assume that we can figure out the table names and types at runtime. However, if we know the available columns and types at plan time, we can tell Calcite to use that information. See the existing storage plugins to see how that is done.
+
+### Group Scan Class
 
 We need the group scan class and a variety of constructors:
 
@@ -106,7 +118,7 @@ public class ExampleGroupScan extends BaseGroupScan {
   }
 ```
 
-This class is part of the "logical plan" and thus must be Jackson serializable.
+As mentioned above, this class is part of the "logical plan" and thus must be Jackson serializable.
 
 The `config`, `userName`, `columns`, and `engineRegistry` fields are all handled by the base class. `scanSpec` is a proxy for whatever information you choose to store in your class.
 
@@ -154,51 +166,57 @@ The scan factory class provides a type-friendly way to create instances in lieu 
 
 ### Basic Operations
 
-This class needs a number of methods to help with planning. First, we have to tell Drill how to assign the scan to nodes. By default, we do no assignments and let Drill decide:
+The `Base` plugin framework helps us get started by assuming some basic functionality.
 
-```
-  @Override
-  public void applyAssignments(List<DrillbitEndpoint> endpoints) { }
-```
-
-Next we tell Drill how much it can parallelize the scan. We assume we are calling an external service, so we allow only one thread of execution per query:
-
-```
-  @Override
-  public int getMaxParallelizationWidth() { return 1; }
-```
-
-If you use EVF to implement your reader (and you probably should), then your reader can handle projection:
-
-```
-  @Override
-  public boolean canPushdownProjects(List<SchemaPath> columns) {
-    return true;
-  }
-```
+* The plugin supports project push-down via the Enhanced Vector Framework. (If you look at existing plugins, you'll see that those implement the `canPushdownProjects()`, but you get it for free.)
+* The plugin supports a single reader (no parallelism.) (Once the basics work, you can go back and implement parallelism by overriding `applyAssignments()` and `getMaxParallelizationWidth()`.)
 
 ### Cost Estimates
 
-Calcite is a cost-based planner: it will use cost information to choose among plans. We must provide a cost estimate, however crude.
+Calcite is a cost-based planner: it will use cost information to choose among plans. We must provide a cost estimate, however crude. As it turns out, the actual row count is less critical than adjusting the cost in reaction to projection and filter push-down events. You can start by doing pretty much the same as the "test mule" `DummyGroupScan` does:
 
 ```
-
   @Override
-  public ScanStats getScanStats() {
+  public ScanStats computeScanStats() {
+
     // No good estimates at all, just make up something.
+
     int estRowCount = 10_000;
-    int estDataSize = estRowCount * 200;
-    return new ScanStats(GroupScanProperty.NO_EXACT_ROW_COUNT, estRowCount, 1, estDataSize);
+
+    // If doing filter push-down, apply filter selectivity
+    // here to reduce row count.
+
+    // If this is an adapter to an external system, assume no disk
+    // I/O. Instead, we have to explain costs by reducing CPU.
+
+    double cpuRatio = 1.0;
+
+    // If columns provided, then assume this saves data transfer
+
+    if (getColumns() != BaseGroupScan.ALL_COLUMNS) {
+      cpuRatio = 0.75;
+    }
+
+    // Would like to reduce network costs, but not easy to do here since Drill
+    // scans assume we read from disk, not network.
+
+    return new ScanStats(GroupScanProperty.NO_EXACT_ROW_COUNT, estRowCount, cpuRatio, 0);
   }
 ```
 
-If you are reading from a file, you can estimate the data size from file size, and estimate row count by dividing file size by some reasonable number, say 50, 100 or 200, depending on the data. If you are reading a database or some other system, you may be able to get accurate estimates. If reading from, say, a REST service, you may have no data at all and must just make something up.
+If you are reading from a file, you can estimate the data size from file size, and estimate row count by dividing file size by some reasonable number, say 50, 100 or 200, depending on the data. You can also include an estimated disk I/O cost. If you are reading a database or some other system, you may be able to get accurate estimates. If reading from, say, a REST service, you may have no data at all and must just make something up.
 
 You want the estimate to at least be small or large: small if you know it is safe for Drill to broadcast data to all nodes (for a hash join, say) and large if Drill should never make copies of the data.
 
+In the above, we reduce the effective CPU cost when we have accepted project push-down (as set of columns). Without this, Calcite won't see any benefit from project-push down and may go ahead and include a Project operator in the query, which we don't need.
+
+Later, if you add filter push-down, then you must emulate the same "selectivity" (percentage of rows that remain after the filter) as Drill so that, again, Calcite chooses our alternative over the built-in Drill Filter operator. We'll discuss that more later.
+
 ### Create the Sub Scan
 
-This class implements the next step in the planning process: creating specific scans, but we'll stub this part out for now:
+Once physical planning is complete (which, so far, kind of happens in the background), the logical group scan class must produce a "physical" scan operator definition. (The terminology is awkward: the run-time `ScanBatch` or `ScanOperatorExec` is the physical operator, the `SubScan` class described here is the *definition* of that physical operator.)
+
+The group scan creates the specific (sub) scan: one for each execution slice (which Drill calls a "minor fragment.) For now, we've told Drill that our plugin supports only a single slice, so we create a single sub scan:
 
 ```
   @Override
@@ -208,130 +226,22 @@ This class implements the next step in the planning process: creating specific s
   }
 ```
 
+We'll fill in the actual sub scan class later.
+
 ### Boilerplate Methods
 
-Finally, we need some boilerplate required by Drill:
+Finally, we need some boilerplate required by Drill. The `Base` framework provides much of the plumbing (via the scan factory class we defined earlier.) Again, if you look at existing group scan implementations, you will see the boilerplate that `Base` handles for you.
+
+The one method you should provide is to convert your plugin-specific fields to string. This string appears as part of the `EXPLAIN PLAN FOR` output, so we want to use the standard format:
 
 ```
   @Override
-  public GroupScan clone(List<SchemaPath> columns) {
-    return new ExampleGroupScan(this);
-  }
-
-  @Override
-  public PhysicalOperator getNewWithChildren(List<PhysicalOperator> children) {
-    Preconditions.checkArgument(children.isEmpty());
-    return new ExampleGroupScan(this);
-  }
-
-  @Override
-  public String getDigest() {
-    return toString();
-  }
-
-  @Override
-  public String toString() {
-    return "Example scan of " + scanSpec.getSchemaName() + "." + scanSpec.getTableName();
+  public void buildPlanString(PlanStringBuilder builder) {
+    super.buildPlanString(builder);
+    builder.field("scanSpec", scanSpec);
   }
 ```
-
-### Create the Group Scan Instance
-
-Add the following method to the plugin class:
-
-```
-  @Override
-  public AbstractGroupScan getPhysicalScan(String userName, JSONOptions selection) throws IOException {
-    ExampleScanSpec scanSpec = selection.getListWith(new ObjectMapper(), new TypeReference<ExampleScanSpec>() { });
-    return new ExampleGroupScan(userName, config, scanSpec, null);
-  }
-```
-
-This code deserializers a JSON representation of your scan spec. (It is not clear why the scan spec is in JSON at this point.)
 
 ### Test the Group Scan
 
 We can now again run our test. First set a breakpoint in the `getSpecificScan`, and run the test. This will verify that things work up to this point.
-
-## Specific Scan
-
-The group scan represents the general idea of "scan table X." The specific scan (also called a "sub scan") contains the information needed to implement the physical scan, including Hadoop splits, database shards or whatever is needed by the storage engine. In our case, we assume a single scan operator that just needs the information gathered above.
-
-The specific scan is serialized to JSON and sent to each Drillbit, where it is deserialized and passed to the scan operator.
-
-```
-@JsonTypeName("example-sub-scan")
-public class ExampleSubScan extends AbstractSubScan {
-
-  private final ExampleStoragePluginConfig pluginConfig;
-  private final ExampleScanSpec tableSpec;
-  private final List<SchemaPath> columns;
-
-  public ExampleSubScan(
-      @JsonProperty("config") ExampleStoragePluginConfig config,
-      @JsonProperty("tableSpec") ExampleScanSpec tableSpec,
-      @JsonProperty("columns") List<SchemaPath> columns) {
-    super("user-if-needed");
-    this.pluginConfig = config;
-    this.tableSpec = tableSpec;
-    this.columns = columns;
-  }
-
-  @Override
-  @JsonIgnore
-  public int getOperatorType() {
-    return CoreOperatorType.EXAMPLE_SUB_SCAN_VALUE;
-  }
-
-  public ExampleStoragePluginConfig getConfig() {
-    return pluginConfig;
-  }
-
-  public ExampleScanSpec getTableSpec() {
-    return tableSpec;
-  }
-
-  public List<SchemaPath> getColumns() {
-    return columns;
-  }
-}
-```
-
-Notice that we have included the storage plugin *config*, not the storage plugin itself. The config is Jackson-serializable, the plugin is not. We now see why we made the scan spec serializable, it will be included in our sub scan.
-
-### Operator Type
-
-Notice above that we referenced `CoreOperatorType.EXAMPLE_SUB_SCAN_VALUE`. This is a unique numeric identifier for each operator in Drill. Unfortunately, all operators must be defined in a single global class, which makes it hard to add a true plugin not known to Drill itself. Until this is resolved, you must modify `UserBitShared.proto` to add your operator type:
-
-```
-enum CoreOperatorType {
-  SINGLE_SENDER = 0;
-  ...
-  SHP_SUB_SCAN = 65;
-  EXAMPLE_SUB_SCAN = 66;
-}
-```
-
-Choose the next available number for your ID.
-
-Then, rebuild the Protobuf files as described in `protocol/readme.txt`.
-
-### Create the Sub Scan Instance
-
-We now connect up our sub scan with the group scan:
-
-```
-public class ExampleGroupScan extends AbstractGroupScan {
-  ...
-
-  @Override
-  public SubScan getSpecificScan(int minorFragmentId) {
-    return new ExampleSubScan(config, scanSpec, columns);
-  }
-```
-
-### Test the Sub Scan
-
-Set a breakpoint in the above method and run the test case. Execution should stop there and you can verify that your sub scan is created as you expect.
-
-With this, we are done with the planner side of the project and are ready to move onto the execution side.
