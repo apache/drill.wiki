@@ -9,6 +9,8 @@ WHERE eventTime BETWEEN '2019-11-15 13:00:00' AND '2019-11-15 14:00:00'
 
 You use the `WHERE` clause filter to identify the time range, then use plugin-specific logic to understand that, say, `eventTime` is a partition column, and to work out the partitions. For file-based storage, the directory structure drives partitions. For external systems, the partitioning is likely to be very specific to that system.
 
+Filter push-down is a complex topic because it requires you to work within the Calcite query planner. Query planning itself is complex, and it helps to have at least some familiarity with the topic.
+
 ## Filter Push-Down Use Cases
 
 A "filter" is a condition in our query, typically in the `WHERE` clause. Filter "push-down" is where we move the filter out of the query and into our scan implementation. There are two use cases:
@@ -345,7 +347,110 @@ At this point, Calcite will call our rule (you can set a breakpoint in the metho
 
 ## Handle CNF Predicates
 
+The boilerplate is done, it is time to actually implement the filter push-down. The logic here is unique to each plugin. But, we can discuss the general rules.
+
+The first condition to consider is a series of AND statements (CNF). Maybe:
+
+```
+SELECT ... WHERE foo=10 AND bar='fred'
+```
+
+These are conditions we want to apply on each scan: maybe we pass these as parameters to an external system, maybe they tell us which parts of the external system to call, etc. In either case, we want to translate the `RelOp` form to the form we need. (In simple cases, you can even just use the `RelOp` form: it is designed for JSON serialization in the `SubScan`.)
+
+Then, we have to decide if we want to keep the filters in the query, or remove them. Let's suppose we want to remove them. For now, let's assume we cannot handle OR (DNF) conditions.
+
+The `transform()` method takes the set of CNF and DNF terms, and returns a new (rewritten) group scan, and a set of predicates to be retained in the query. The predicates are in the original Calcite form. As a result, the incoming arguments are correlated lists of Calcite nodes and our converted `RelOp` nodes.
+
+Our implementation would be:
+
+```
+  @Override
+  public Pair<GroupScan, List<RexNode>> transform(GroupScan groupScan,
+      List<Pair<RexNode, RelOp>> andTerms, Pair<RexNode, DisjunctionFilterSpec> orTerm) {
+
+    // Pick out the and predicates
+    List<RelOp> andExprs;
+    if (andTerms == null || andTerms.isEmpty()) {
+      andExprs = null;
+    } else {
+      andExprs = andTerms.stream().map(t -> t.right).collect(Collectors.toList());
+    }
+
+    // Create a filter spec to hold these terms
+    FilterSpec filters = FilterSpec.build(andExprs, null);
+
+    // Build a new scan with the filters
+    ExampleGroupScan exampleScan = (ExampleGroupScan) groupScan;
+    GroupScan newScan = new ExampleGroupScan(exampleScan, filters);
+
+    // Retain the OR term expressions (we don't use them)
+    List<RexNode> exprs;
+    if (orTerm != null) {
+      exprs.add(orTerm.left);
+    }
+    return Pair.of(newScan, exprs);
+  }
+```
+
+Here, we use the `FilterSpec` class. The group scan constructor "does the right thing" for our plugin with the filters. (In the simplest case, we just hold onto them.)
+
+We would then pass these filters to each of the `SubScan` operators in whatever form our plugin needs.
+
 ## Handle DNF Predicates
+
+While `AND` terms are applied to every sub scan, `OR` terms can be used to create multiple scan segments. Suppose we have:
+
+```
+SELECT ... FROM example.myTable WHERE a = 10 OR a = 20
+```
+
+Or, equivalently:
+
+```
+SELECT ... FROM example.myTable WHERE a IN (10, 20)
+```
+
+We can interpret the above as two scans: one where we scan just data where `a = 10` and another where we scan where `a = 20`. If `a` is, say, a REST parameter, we can handle this via two different scan "segments" that represent two different REST calls.
+
+If this makes sense for our plugin, we can retain the OR conditions by modifying the above method:
+
+```
+  @Override
+  public Pair<GroupScan, List<RexNode>> transform(GroupScan groupScan,
+      List<Pair<RexNode, RelOp>> andTerms, Pair<RexNode, DisjunctionFilterSpec> orTerm) {
+
+    // Gather AND terms
+    List<RelOp> andExprs;
+    if (andTerms == null || andTerms.isEmpty()) {
+      andExprs = null;
+    } else {
+      andExprs = andTerms.stream().map(t -> t.right).collect(Collectors.toList());
+    }
+
+    // Gather OR terms
+    DisjunctionFilterSpec orExprs;
+    if (orTerm == null) {
+      orExprs = null;
+    } else {
+      orExprs = orTerm.right;
+    }
+    FilterSpec filters = FilterSpec.build(andExprs, orExprs);
+
+    // Build a new scan with the filters
+    ExampleGroupScan exampleScan = (ExampleGroupScan) groupScan;
+    GroupScan newScan = new ExampleGroupScan(exampleScan, filters);
+
+    return Pair.of(newScan, null);
+  }
+```
+
+The above says we can handle both the AND and OR terms. (We could, if needed, pick and choose which terms to remove from the query.)
+
+Note that, if we have both AND and OR terms, we must apply all the AND terms to each scan segment, but apply one OR term to any one scan segment.
+
+### Test
+
+The filter push-down is now complete. (You must still implement your plugin-specific logic.) Even without that, you can test the above and see the filters pushed into your group scan. (Remember that we've removed the filters from the query, so if your plugin does not yet handle them, they will just be dropped on the floor, which is probably not what we want.)
 
 ## Interlude, Visualizing a Query Rewrite
 
