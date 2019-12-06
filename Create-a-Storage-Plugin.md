@@ -31,4 +31,3 @@ The steps here go from a standing start to having a very simple working storage 
 * [[Completing the Storage Plugin|Storage Details]]
 * [[Parallelizing and Distributing the Scan|Storage Distribution]]
 * [[Create a Filter Pushdown|Storage Filter Pushdown]]
-* [[Handling Transient Data in a Group Scan|Storage Group Scan State]]
