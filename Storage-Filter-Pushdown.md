@@ -345,9 +345,11 @@ This says that we'll use our filter push-down rules during logical planning, but
 
 At this point, Calcite will call our rule (you can set a breakpoint in the methods and run your test), but the rule itself does nothing yet because of the stub `transform()` method.
 
-## Handle CNF Predicates
+## Perform the Actual Filter Push-Down
 
 The boilerplate is done, it is time to actually implement the filter push-down. The logic here is unique to each plugin. But, we can discuss the general rules.
+
+### Handle CNF Predicates
 
 The first condition to consider is a series of AND statements (CNF). Maybe:
 
@@ -396,7 +398,7 @@ Here, we use the `FilterSpec` class. The group scan constructor "does the right 
 
 We would then pass these filters to each of the `SubScan` operators in whatever form our plugin needs.
 
-## Handle DNF Predicates
+### Handle DNF Predicates
 
 While `AND` terms are applied to every sub scan, `OR` terms can be used to create multiple scan segments. Suppose we have:
 
