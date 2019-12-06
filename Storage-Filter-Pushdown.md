@@ -11,6 +11,8 @@ You use the `WHERE` clause filter to identify the time range, then use plugin-sp
 
 Filter push-down is a complex topic because it requires you to work within the Calcite query planner. Query planning itself is complex, and it helps to have at least some familiarity with the topic.
 
+As you read this section, you may want to look at (and play with) the `DummyStoragePlugin` which is the "test mule" for this functionality.
+
 ## Filter Push-Down Use Cases
 
 A "filter" is a condition in our query, typically in the `WHERE` clause. Filter "push-down" is where we move the filter out of the query and into our scan implementation. There are two use cases:
