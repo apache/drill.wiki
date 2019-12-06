@@ -58,6 +58,36 @@ For example, project push-down and (if we support it) filter push-down happen du
 
 From the perspective of a storage plugin, all this work happens within the confines of the group scan. Unfortunately, there is no single event which tells us that logical planning is complete and we should get ready for physical planning. The lack of this event makes things a bit more complex than necessary as we have to infer that physical planning has started.
 
+### Actual Planner Phases
+
+If you need more detail, here are the actual planner phases that appear in the `getOptimizerRules()` call:
+
+* DIRECTORY_PRUNING
+* LOGICAL (creates the Group scan)
+* PARTITION_PRUNING
+* JOIN_PLANNING
+* ROWKEYJOIN_CONVERSION
+* SUM_CONVERSION
+* PHYSICAL (where decision about exchange is made)
+
+For obscure reasons we won't explain here, the set of logical planning phases can differ from those shown above. The best way to detect the logical planning phase is:
+
+```
+  @Override
+  public Set<? extends StoragePluginOptimizerRule> getOptimizerRules(OptimizerRulesContext optimizerContext, PlannerPhase phase) {
+
+    // Push-down planning is done at the logical phase so it can
+    // influence parallelization in the physical phase. Note that many
+    // existing plugins perform filter push-down at the physical
+    // phase.
+
+    if (phase.isFilterPushDownPhase()) {
+      return // logical planning rules
+    }
+    return ImmutableSet.of();
+  }
+```
+
 ### Group Scan State
 
 Our group scan accumulates state (fields) as planning proceeds. The primary consideration is that any state used during logical planning must be Jackson-serializable. (The logical plan can be written to JSON then read back in.) Physical planning state is never serialized and should *not* be serialized to JSON. This is a more subtle point than it should be. 
@@ -141,18 +171,32 @@ To simplify the problem, just focus on the ideal scan width: the number of scan 
 
 We might want to be more subtle: we want to create as many shards as there are executors (run one shard per executor.) In this case, we want to know the maximum number of executors available *before* we give an opinion about our parallelization width. It is not clear how (or whether) this can be done. Instead, we might first offer a very large number for parallelization width, then parallelize to the actual number of Drillbits offered (which will be less than our large number, but should be all that Drill can provide based on cluster size and configuration.)
 
-The key point is that, at the beginning of the process, 
+The key point is that, at the beginning of physical planning, create an optimistic value for the scan width based on scan segments. Then, later, revise that width based on actual Drillbits.
 
-#### Parallelization Width
+```
+  private class MyPhysicalPlan {
+    int scanWidth;
+  }
 
-The step is to create scan statistics ("stats"):
+  private void prepPhysicalPlan() {
+     ...
+    physicalPlan.scanWidth = // Number of scan segments
+  }
+   
+  @Override
+  public int getMinParallelizationWidth() {
+    prepPhysicalPlan();
+    return physicalPlan.scanWidth;
+  }
 
-* Override `GroupScan.getScanStats()` to provide (most of) the scan stats.
-* Override `GroupScan.getMinParallelizationWidth()` and `GroupScan.getMinParallelizationWidth()` to set the bounds on possible (execution) parallelization: the number of `SubScan` operators that can be created. (Note that these method describe limits on minor fragments; not on your scan segments.) Typically, the minimum is 1 and the maximum is the number of scan segments your group scan can produce.
+  @Override
+  public int getMaxParallelizationWidth() {
+    prepPhysicalPlan();
+    return physicalPlan.scanWidth;
+  }
+```
 
-As it turns out, Drill combines the above three calls to create a final, complete set of scan stats. (See `StatsCollector`.)
-
-#### Node Affinity
+## Node Affinity
 
 Drill runs as a distributed collection of nodes. Some scans have a preference about which node should run each scan segment. If, for example, your scan connects to a distributed database, you may wish to structure our scan segments to hit data one one node, run a Drillbit on that node, and tell Drill to run the scan segment on the same node as the data. In the HDFS, case, we want to run the scan on the HDFS node that contains the data block we wish to scan. This process is called "node affinity." In other cases (such as the REST example), we have no preference which node runs the scan segment.
 
@@ -166,33 +210,68 @@ Affinity, if provided by `getOperatorAffinity()` and `getDistributionAffinity()`
 
 Affinity is a complex topic which we'll skip for now, instead focusing on the broader question: how do distribution if we have no affinity.
 
-#### Translating Scan Segments to Sub Scans
+### Node Assignment
 
-We've told Drill we can run up to **n** sub scans. Drill will figure out the actual number of minor fragments, say **m**. How do we learn that so we can pack our **n** scan segments into the **m** sub scans?
+The next step in the planning process is to associate scan segments (those logical chunks of our scan) with endpoints (threads of execution on a Drillbit.) We do this in `applyAssignments()`. We are assuming that we have no node affinity, so our scans can run on any node. As a result, we really only care about the *number* of endpoints, not the details of each. The `BaseGroupScan` class handles this for us by saving the endpoint count:
 
-#### WIP: Flow notes
+```
+  @Override
+  public void applyAssignments(List<DrillbitEndpoint> endpoints) {
+    endpointCount = endpoints.size();
+  }
+```
 
-TODO: How to drive/learn the number of minor fragments?
+It *seems* (need to verify) that the list of endpoints is indexed by minor fragment ID. That is, the list of endpoints corresponds to minor fragments indexes passed into `getSpecificScan(int minorFragmentId)`. Drill will offer us no more endpoints than the limit set by a call to our `getMaxParallelizationWidth()` method.
 
-* Request for stats occurs before fragment width is know.
-* Major fragment decisions decide exchanges, which decides opportunities for parallelism. Seems that by the time the parallelizer is called, whole query is in one fragment.
-* Planner will remove exchanges, and force single thread, if `getMinParallelizationWidth()` == 1. So, even if the scan can handle a single fragment, it should return larger.
-* `getSpecificScan()` is called during materialization, after parallelization is done. Decision on number of fragments has been set.
+### Finalize Scan Segment Count
 
-Trick is that the planner proceeds in multiple phases. Using physical rules occurs too late to affect parallelization. Planning phases as seen in the plugin:
+If our query has some fixed number of scan segments, we can skip this step. But, if we parallelize the query based on available minor fragments, now is the time to refine that estimate. The example above assumed we could shard a time-series query. We suggested we could break it down into five segments and that was the number we returned from `getMaxParallelizationWidth()`. Maybe it turns out that Drill can only provide four minor fragments (four endpoints).
 
-* DIRECTORY_PRUNING
-* LOGICAL (creates the Group scan)
-* PARTITION_PRUNING
-* JOIN_PLANNING
-* ROWKEYJOIN_CONVERSION
-* SUM_CONVERSION
-* PHYSICAL (where decision about exchange is made)
+We have two choices:
 
-### The Scan Operator
+* Combine two scan segments into a single scan operator. (The path we must take if the number of segments is fixed.)
+* Recompute our shards based on available endpoints. (In the time-shard example, instead of five segments of 3 minutes each, we might do four segments of 15/4 = 3.75 minutes each.)
 
-The `SubScan` class is the scan operator definition: the data structure sent from the planner to each Drillbit for execution. Drill asks you to create a separate `SubScan` for each minor fragment (thread of execution). Each will contain one or more of your scan segments.
+In pseudocode:
 
-This means that your `SubScan` must hold a *list* of scan segments. For example, for a file-based scan, each holds a list of file/block pairs (called `FileWork` items). In the time-series REST example, each segment may identify the REST parameters for that scan range.
+```
+  @Override
+  public void applyAssignments(List<DrillbitEndpoint> endpoints) {
+    super.applyAssignments(endpoints);
+    physicalPlan.scanWidth = // compute new width based on endpointCount
+  }
+```
 
-Then, your scan operator implementation creates a list of readers: one for each scan segment. The scan operator will run each of your readers at run-time.
+## Create the Sub Scan
+
+We've now negotiated the final (sub) scan count. All that is left is to create the scan operator definitions. We do so on demand for each minor fragment:
+
+```
+  @Override
+  public abstract SubScan getSpecificScan(int minorFragmentId) {
+    List<Something> segmentList = new ArrayList<>();
+    // assign 1/endpointCount segments to this scan
+    return ExampleSubScan(config, segmentList);
+  }
+```
+
+We create a list of scan segments if we might have to "pack" multiple segments into each scan operator. If we adjusted scan segment count to the number of endpoints, then we don't need the list and the "packing" logic.
+
+## Reader Factory
+
+The reader creator class we created earlier is now adjusted to iterate over each of our scan segments (however this plugin defines them.)
+
+```
+  private static class ExampleReaderFactory implements ReaderFactory {
+
+    public ManagedReader<? extends SchemaNegotiator> next() {
+      if (readerCount >= subScan.segments().size()) {
+        return null;
+      }
+      return new ExampleBatchReader(config, subScan.columns(), subScan.segments().get(readerCount++));
+    }
+```
+
+## Conclusion
+
+As you can see, parallelization and distribution are complex topics. However, if you take things step-by-step, and follow the guidelines above, you should be able to turn our single-thread scan into a multi-thread scan with only moderate effort.
