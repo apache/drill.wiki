@@ -1,5 +1,23 @@
 # Create a Storage Plugin Filter Push-Down
 
+Typically you use "filter push-down" to figure out these partitions:
+
+```
+SELECT * FROM myPlugin.timeSeries
+WHERE eventTime BETWEEN '2019-11-15 13:00:00' AND '2019-11-15 14:00:00'
+```
+
+You use the `WHERE` clause filter to identify the time range, then use plugin-specific logic to understand that, say, `eventTime` is a partition column, and to work out the partitions. For file-based storage, the directory structure drives partitions. For external systems, the partitioning is likely to be very specific to that system.
+
+## Filter Push-Down Use Cases
+
+A "filter" is a condition in our query, typically in the `WHERE` clause. Filter "push-down" is where we move the filter out of the query and into our scan implementation. There are two use cases:
+
+* Optional: the filter can be executed in Drill, but we can improve performance by pushing the filter.
+* Mandatory: the filter *cannot* be executed in Drill and *must* be pushed into the scan.
+
+### Optional Filter Push-Down
+
 Suppose you are given a query such as the following:
 
 ```
@@ -18,9 +36,25 @@ myTable
 |- a=10
 ```
 
-If so, then we can restrict our scan to just the `a=10` subdirectory.
+If so, then we can restrict our scan to just the `a=10` subdirectory. This is called a "filter push-down" we push the `a = 10` filter out of Drill into our scan. In this case, we don't have to do the push down: we could scan all directories and let Drill throw away the unwanted data. Thus filter push-down increases performance, but does not change query results.
+
+Note that the `myudf(b, 3) = 'foo'` clause cannot be pushed down: it refers to a function known only to Drill. (Though if `myudf` were, in fact, a function known to your data source, you could push that function as well. That, however, would be a fairly obscure use case.)
+
+### Mandatory Filter Push-Down
+
+Or, perhaps we are using a data source such as REST where we *must* pass certain parameters to the target service:
+
+```
+SELECT * FROM example.timeseries
+WHERE startTime = '2018-11-30T10:00:00'
+  AND endTime = '2018-11-30T11:00:00'
+```
+
+In this case, we *require* the filter, and we want to remove the filter from the query because the `startTime` and `endTime` fields will not appear in each record. (Instead, if we leave the filters in the query, Drill will create a null value for those fields, which will never evaluate as equal to the given dates, and so the query will return no results.)
 
 Or, perhaps we are using a data source such as JDBC where we can "push" part of the WHERE clause to the data source.
+
+## Concepts
 
 In either case, we want to do three things:
 
@@ -33,7 +67,7 @@ SELECT a, b, c FROM example.myTable WHERE myudf(b, 3) = 'foo'
 
 * Execute logic to implement the predicate so that the query returns the same result as if Drill were to execute the same query (but, presumably, do so faster because we do not ship unneeded data to Drill.)
 
-## Basics: CNF
+### Basics: CNF
 
 Database theory speaks of "conjunctive normal form" (CNF) which is just a fancy way of describing a set of conditions joined by `AND`:
 
@@ -50,22 +84,27 @@ SELECT a, b, c FROM (
   WHERE myudf(b, 3) = 'foo'
 ```
 
+### Basics: DNF
+
 Note that the above is *not* true if our `WHERE` clause contains top-level OR statements:
 
 ```
 SELECT a, b, c FROM example.myTable WHERE a = 10 OR myudf(b, 3) = 'foo'
 ```
 
-The conclusion is that we can push filter predicates into our storage plugin if they appear anywhere in a top-level `AND` clause, but not if they appear in an `OR` clause.
+The fancy term for a series of OR statements is "disjunctive normal form" (DNF).
 
-Calcite presents the `WHERE` clause to us as a parse tree, so we can handle the following:
+The conclusion is that we can push filter predicates into our storage plugin if they appear anywhere in a top-level `AND` clause, but not if they appear in an `OR` clause. (Except for a special case we discuss later.)
 
+## Calcite
+
+Calcite presents the `WHERE` clause to us as a parse tree. Given the following:
 
 ```
 SELECT a, b, c FROM example.myTable WHERE a = 10 AND myudf(b, 3) = 'foo' AND c = 30
 ```
 
-Which Calcite renders into a binary tree of expressions:
+Calcite produces a binary tree of expressions:
 
 ```
 expression(AND)
@@ -88,35 +127,32 @@ Drill's Calcite-based planner converts the above query to an executable plan in 
 * Drill parallelized operator descriptions
 * Drill executable operators
 
-The first five steps occur in the planner, the last step occurs at run time. 
+The first five steps occur in the planner, the last step occurs at run time.
 
-### Parallelizing the Scan
+Most existing plugins that implement filter push-down do so during physical planning. However, this creates a race condition: we don't know how to parallelize until we see the filters, but filter push-down happens *after* parallelization decisions are made.
 
-The other big of planning internals we should know about is the point at which Drill decides to split our `GroupScan` into multiple threads of execution (minor fragments). This is done in the [`ScanPrule`]() class where it checks if our maximum parallelism (returned from `getMaxParallelizationWidth()`) is greater than one. If so, it marks the scan as `RANDOM_DISTRIBUTED`, which will cause multiple threads of execution. Since this rule fires in the `PHYSICAL` phase, we must have completed our filter push-down work before that time.
+To resolve this, the `Base` framework provides a set of helper classes that perform filter push-down during logical planning so that we can be sure filter push-down is done *before* physical planning starts.
 
-Most existing plugins perform filter push-down at the physical stage: operating on Drill's "physical" operators. (The term "physical" is in quotes because this stage of the plan is still an abstract, un-parallelized description; it is a logical plan that simply has more Drill-specific details than the Calcite logical plan.
+We do this because, as explained [[here|Storage Distribution]], we want to use filters to drive query parallelization.
 
-However, because the physical approach occurs in the same phase as parallelization, we cannot use the outcome of filter-push down to decide how we want to parallelize; those decisions will have already been made. So, instead we may prefer to perform filter-push down at an earlier logical phase.
+### Planner Rules
 
-### Planning Internals
-
-Each planner phase gathers Calcite rules to apply to the plan tree. Fortunately, Drill asks our plugin for those rules by calling:
+Calcite is a rule-driven, cost-based planner. Each planner phase gathers Calcite rules to apply to the plan tree. Our storage plugin can contribute rules unique to our plugin:
 
 ```
   @Override
   public Set<? extends StoragePluginOptimizerRule> getOptimizerRules(
-              OptimizerRulesContext optimizerContext, PlannerPhase phase);
-```
-
-We can insert a print statement to see which phases are available:
-
-```
-  @Override
-  public Set<? extends StoragePluginOptimizerRule> getOptimizerRules(OptimizerRulesContext optimizerContext, PlannerPhase phase) {
-    System.out.println(phase);
+                        OptimizerRulesContext optimizerContext, PlannerPhase phase) {
+    if (phase.isFilterPushDownPhase()) {
+      return ExampleFilterPushDownListener.rulesFor(optimizerContext, config);
+    }
     return ImmutableSet.of();
   }
 ```
+
+### Advanced Debugging Hints
+
+If you use the `Base` filter push-down framework, things should "just work." However, if you need to create your own implementation, you will need to know quite a bit about Calcite planning internals. Here are some of the basics.
 
 The phases are driven by ['DefaultSqlHandler.convertToRawDrel()](https://github.com/apache/drill/blob/master/exec/java-exec/src/main/java/org/apache/drill/exec/planner/sql/handlers/DefaultSqlHandler.java#L215). We can insert print statements after each phase like this:
 
@@ -163,6 +199,9 @@ PHYSICAL
 ```
 
 Looking at this, we see that the plan at the directory `DIRECTORY_PRUNING` is in pure Calcite form: our `GroupScan` has not yet been created, we only see our "scan spec." However, at `PARTITION_PRUNING`, our `GroupScan` is available to help with the filter push-down work. By the time few get to the `PHYSICAL` stage, all the plan nodes have been converted to the Drill logical form.
+
+## Base Filter Push-Down Framework
+
 
 ## Filter Push-Down, Logical Form
 
