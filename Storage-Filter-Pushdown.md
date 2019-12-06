@@ -202,10 +202,154 @@ Looking at this, we see that the plan at the directory `DIRECTORY_PRUNING` is in
 
 ## Base Filter Push-Down Framework
 
+To make filter push-down easier, the `Base` framework provides the Calcite rules common to most use cases. Your code provides a "listener" called with a candidate "predicate" (Boolean expression) is found in the query. Your listener can accept or reject the predicate. If accepted (is eligible for filter push-down), your listener creates the group scan state needed for the filter, and can optimally remove the filter from the query.
 
-## Filter Push-Down, Logical Form
+Start by creating your implementation:
 
-Once the above is done, and if we've left those debugging print statements in place, we can see the effect of a filter push-down. Before filter push-down:
+```
+public class DummyFilterPushDownListener implements FilterPushDownListener {
+
+  private final ExampleStoragePluginConfig config;
+
+  public DummyFilterPushDownListener(ExampleStoragePluginConfig config) {
+    this.config = config;
+  }
+
+  public static Set<StoragePluginOptimizerRule> rulesFor(
+      OptimizerRulesContext optimizerRulesContext,
+      ExampleStoragePluginConfig config) {
+    return FilterPushDownStrategy.rulesFor(optimizerRulesContext,
+        new DummyFilterPushDownListener(config));
+  }
+
+  @Override
+  public String prefix() { return "Example"; }
+
+  @Override
+  public boolean isTargetScan(GroupScan groupScan) {
+    return groupScan instanceof ExampleGroupScan;
+  }
+}
+```
+
+Here we are holding onto our plugin config. You might choose to store other state, or none at all. The prefix is a name that shows up in rules. We tell the framework that we only care about our scan, `ExampleGroupScan`.
+
+### Prevent Multiple Applications
+
+For unclear reasons, Calcite will rerun the same set of filter push-down rules on the same scan multiple times. To avoid problems we will reject all but the first attempt:
+
+```
+  @Override
+  public boolean needsApplication(GroupScan groupScan) {
+    ExampleGroupScan exampleScan Scan = (ExampleGroupScan) groupScan;
+    return ! exampleScan Scan.hasFilters();
+  }
+```
+
+Here, `hasFilters()` uses some technique to determine if we have already done filter push-down. A simple flag is often adequate.
+
+### Identifying Candidate Filters
+
+SQL is a powerful language and provides many different kinds of binary expressions. The framework picks out those of the form:
+
+```
+<col name> <relop> <const value>
+```
+
+(The filter also handles the reverse, with the column name on the right. Such expressions are rewritten to the above form.) The framework will ignore things like functions, math expressions and so on. That is, in the example at the top, `a = 10` is a candidate, but `myudf(b, 3) = 'foo'` is not.
+
+The `<relop>` is any of the binary or unary binary operators: `=`, `!=`, `<`, ..., `is null` and so on. However, not all storage plugins can handle all operators. Also, it may be that some values or columns cannot be pushed down.
+
+To handle this, the framework applies a second tier of filtering, allowing our plugin to accept or reject predicates:
+
+```
+  @Override
+  public RelOp accept(GroupScan groupScan, RelOp relOp) {
+    ExampleGroupScan exampleScan = (ExampleGroupScan) groupScan;
+    return exampleScan.acceptFilter(relOp);
+  }
+```
+
+Suppose our scan can handle only equality operations, if so, then, in the scan, we might implement the `acceptFilter()` method as:
+
+```
+  public acceptFilter(RelOp relOp) {
+    return relOp.op == RelOp.Op.EQ ? relOp : null;
+  }
+```
+
+We return a `RelOp` instance if we accept the predicate, `null` if we do not.
+
+We can extend the above by, say, accepting only columns `foo` and `bar` for pushdown, rejecting others.
+
+### Value Verification and Conversion
+
+The `RelOp` also includes a constant value, along with the type which Drill inferred for that constant. For `a = 10`, the type is `MinorType.INT` and the value is an `Integer` of value 10.
+
+Suppose that our filter only knows how to deal with strings (`VARCHAR`). We can reject other types:
+
+```
+  public acceptFilter(RelOp relOp) {
+    if (relOp.op != RelOp.Op.EQ) { return null; }
+    if (relOp.value.type != MinorType.VARCHAR) { return null; }
+    return relOp;
+  }
+```
+
+Now we see why the function returns a `RelOp`. Rather than rejecting the predicate if there is a type mismatch, we could convert the value to the type we want:
+
+```
+  public acceptFilter(RelOp relOp) {
+    if (relOp.op != RelOp.Op.EQ) { return null; }
+    if (relOp.value.type != MinorType.VARCHAR) {
+      return relOp.normalize(
+        new ConstantHolder(MinorType.VARCHAR, relOp.value.value.toString());
+    }
+    return relOp;
+  }
+```
+
+We can also rewrite the column name (convert to our preferred case, say.)
+
+The rewritten relop will be used only by our code; it will not (normally) be changed in the actual query.
+
+### Stub Push-Down Implementation
+
+For now, let's provide just a stub of the actual filter push-down:
+
+```
+  @Override
+  public Pair<GroupScan, List<RexNode>> transform(GroupScan groupScan,
+      List<Pair<RexNode, RelOp>> andTerms, Pair<RexNode, DisjunctionFilterSpec> orTerm) {
+    return null;
+  }
+```
+
+## Pass the Rule to Calcite
+
+Now that our class works, we can tell Calcite to use our new rule by adding a method to our storage plugin:
+
+```
+  @Override
+  public Set<? extends StoragePluginOptimizerRule> getOptimizerRules(OptimizerRulesContext optimizerContext, PlannerPhase phase) {
+    if (phase.isFilterPushDownPhase()) {
+      return EampleFilterPushDownListener.rulesFor(optimizerContext, config);
+    }
+    return ImmutableSet.of();
+  }
+```
+
+This says that we'll use our filter push-down rules during logical planning, but we have no rules to offer for any other planning phase.
+
+At this point, Calcite will call our rule (you can set a breakpoint in the methods and run your test), but the rule itself does nothing yet because of the stub `transform()` method.
+
+## Handle CNF Predicates
+
+## Handle DNF Predicates
+
+## Interlude, Visualizing a Query Rewrite
+
+Earlier we explained how to insert print statements to visualize a query during planning. If we've left those debugging print statements in place, we can see the effect of a filter push-down. Before filter push-down:
 
 ```
 DrillFilterRel(condition=[OR(=($0, 'bar'), =($0, 'foo'))]): ...
@@ -224,66 +368,6 @@ DrillScanRel(table=[[dummy2, myTable]],
 ```
 
 Notice that, for this query, the filter node was removed as all predicates where pushed into the scan.
-
-## Filter Push-Down, Physical Form
-
-This section discusses how to do filter push down in the `PHYSICAL` stage. As explained above, this is probably the wrong stage as it is too late to affect parallelization. However, since most existing plugins work this way, its worth understanding this phase. You can skip this if you've gone the logical route.
-
-### Create the Push-Down Rule
-
-Drill uses Calcite to perform planning. Calcite is an extremely complex system with, alas, limited documentation. Calcite works by applying *rules*. The first step is to create a push-down rule:
-
-```
-public class ExampleFilterPushDownRule extends StoragePluginOptimizerRule {
-
-  public static final StoragePluginOptimizerRule INSTANCE = new ExampleFilterPushDownRule();
-
-  private ExampleFilterPushDownRule() {
-    super(RelOptHelper.some(FilterPrel.class, RelOptHelper.any(ScanPrel.class)),
-          "ExampleFilterPushDown:Filter_On_Scan");
-  }
-
-  @Override
-  public boolean matches(RelOptRuleCall call) {
-    if (!super.matches(call)) {
-      return false;
-    }
-    final ScanPrel scan = call.rel(1);
-    return scan.getGroupScan() instanceof ExampleGroupScan;
-  }
-
-  @Override
-  public void onMatch(RelOptRuleCall call) {
-    final ScanPrel scan = call.rel(1);
-    final FilterPrel filter = call.rel(0);
-    final RexNode condition = filter.getCondition();
-
-    LogicalExpression conditionExp =
-        DrillOptiq.toDrill(new DrillParseContext(PrelUtil.getPlannerSettings(call.getPlanner())), scan, condition);
-  }
-}
-```
-
-All of the above is boilerplate:
-
-* The rule is stateless so we create a single global `INSTANCE`.
-* The `super` constructor call says that this rule applies to filters (`FilterPrel`, which is "filter physical relational element") within a scan (`ScanPrel`).
-* The `matches()` method further refines the rule application: it says the rule applies only where the scan is for our particular storage plugin.
-* The `onMatch()` call is where we will do our work. Drill's existing storage plugin rules do not actually work directly on the Calcite structures so the code converts Calcite to Drill structures. ("Optiq" is the former name of Calcite.)
-
-### Pass the Rule to Calcite
-
-We tell Calcite to use our new rule by adding a method to our storage plugin:
-
-```
-  @Override
-  public Set<StoragePluginOptimizerRule> getPhysicalOptimizerRules(
-                        OptimizerRulesContext optimizerRulesContext) {
-    return ImmutableSet.of(ExampleFilterPushDownRule.INSTANCE);
-  }
-```
-
-At this point, Calcite will call our rule (you can set a breakpoint in the methods and run your test), but the rule itself does nothing yet.
 
 ## References
 
