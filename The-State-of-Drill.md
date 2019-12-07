@@ -103,6 +103,8 @@ Presto is a very good choice for projects that have a defined schema. The code t
 
 But, Presto cannot handle schema-on-read. I tried building a adapter for a proprietary query API, but could not even get started because those queries don't provide a schema until the first results arrive. Further, Presto trades off efficiency for simplicity: the internal data format is rows of Java Objects (though it seems one can use a vector-like format.) The same project was a breeze with Drill, because Drill handles schema discovery at runtime.
 
+The cloud vendors provide query engines. But, for obvious reasons, teams cannot extend those engines with custom data sources, functions, planning rules or operators. Drill allows such extensions.
+
 ## The Second Act
 
-So, a question for the Drill community is whether there is a path forward to pivot Drill to be a versatile query engine that can be plugged into a larger application and immediately solve the query problem the way Kafka solves queueing or Kubernetes solves application deployment.
+So, a question for the Drill community is whether there is a path forward to pivot Drill to be a versatile query engine that can be dropped into a larger application and immediately solve the query problem the way Kafka solves queueing or Kubernetes solves application deployment.
