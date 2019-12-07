@@ -1,4 +1,6 @@
-Below are some highly personal observations after a 3-1/2 year association with Apache Drill: two years as an engineer at MapR, 1-1/2 years as a community contributor, and as a co-author of "Learning Apache Drill." An unusual perspective came from a six-month stint working on Apache Impala at Cloudera. In the Summer of '19, my focus has shifted away from Drill and big data. Here is my own, very limited, opinions on where things stand. My view is from the limited perspective of a tools developer; the user or analyst view is likely much different.
+Below are some highly personal observations after four years working with Drill, Impala and a proprietary query engine at a company that has a cloud-based application. Here is my own, very limited, opinions on where things stand. My view is from the limited perspective of a tools developer; the user or analyst view is likely much different.
+
+TLDR: Drill was originally conceived as a data warehouse solution, but that market is long gone. I believe there is, instead, an opportunity for Drill to evolve to become the query component in any large-scale data application; to become the "Kafka" of query. 
 
 ## Fading of On-Prem Big Data
 
@@ -35,7 +37,7 @@ The point is not to critique Drill's implementation: all code is our best attemp
 
 Perhaps the single largest flaw in Drill is the one thing that is supposed to differentiate it from similar projects: schema-on-read. The idea is wonderful: Drill reads any kind of file without the need for ETL or a defined schema. What's not to like? Think of Drill as a SQL-based, open source Splunk.
 
-The problem is, the very concept has been wrong from the beginning. (Yes, these are fighting words.)
+The problem is, the very concept has been wrong from the beginning, at least for data warehouse applications. (Yes, these are fighting words.)
 
 We just suggested that performance is the most important feature of a SQL engine. Yet, Schema-on-read requires lots of run-time complexity to interpret data. A schema-based approach (such as Impala uses) makes such decisions during planning time (where they are done once) rather than run time where they must be done over and over, in each operator running in each distributed thread (minor fragment). That is, schema-on-read is the enemy of performance for the same reason that Python is not fast: Python is dynamic, doing type work over and over. C, on the other hand, is fast: type checking is done at compile time (at the cost of convenience.)
 
@@ -49,7 +51,7 @@ The problem is split into two: ETL tools are good at handling messy data, the qu
 
 Perhaps Drill might find its place not as a performance-critical data warehouse tool, but as a tool for exploring data: the old "data exploration" use case. Still, this does not address the messy data or debugging issues: it is very hard to debug data problems in Drill when all one gets is a large, uninformative stack trace. Writing custom code is arduous, and is not something the Drill user can realistically do. My advice? Use Spark for data exploration and for reading messy data. Spark has a huge community and lots of resources. Consider Databricks for enterprise-grade support.
 
-## The Folly of Table Scans
+## The Cost of Table Scans
 
 A fundamental premise of Drill (and Impala, Hive and Presto) is that one can support performance-sensitive data warehouse use cases by scanning all your data (typically with partition pruning to reduce scan scope.) The thing about big data is that it is big. We hear about TB table scans to answer a query.
 
@@ -57,7 +59,9 @@ Couple this with the desire to make full use of the hardware; to run hundreds or
 
 Perhaps your 1000 queries need 1 GB of memory each per machine. That's 1 TB per node. Each query scans, say, 1 TB of data. That's 1 PB total. You want "sub-second" response time: that's 1 PB of data in a second, or 10K+ hard drives or, say, 1K SSDs. This is a large and expensive cluster.
 
-Realistically, you might do 100 concurrent queries with smaller data, so perhaps you need 100 GB of memory per node and 1K HDD/ 100 SSD. Still a substantial investment. 
+Realistically, you might do 100 concurrent queries with smaller data, so perhaps you need 100 GB of memory per node and 1K HDD/ 100 SSD. Still a substantial investment.
+
+In the cloud, data will reside in S3 or GCS. Accessing such data is slow and costly when doing table scans. Snowflake has long pointed to the correct solution: cache blocks of data on scan nodes; send queries to the nodes with data, or create a new cached copy if none exists. This works because users often hit the same data multiple times.
 
 The fundamental conclusion is that table scans on large on-prem are *not* the way to achieve high query rates on large data sets. It is not clear what the solution is (many projects and companies have ideas), but this is not it. (It seems in-memory databases are making a comeback. Snowflake works around the issue with local caching. Etc.) And, of course, rather than owning all that hardware, it makes more sense to spin up a cluster in the cloud when you need it.
 
@@ -65,7 +69,7 @@ Table scans are fine for scheduled large batch jobs (classic Hadoop use case), b
 
 It will be interesting to see how the industry ultimately solves this very difficult and challenging problem. The original Drill developers, who founded Dremio and created Apache Arrow, are pursuing one vision and we wish them success.
 
-## Final Thoughts
+## Final Thoughts on the Data Warehouse Use Case
 
 Drill was a response to the Google Dremel paper and to Apache Impala that assumed on-prem Hadoop (ideally powered by the MapR file system.) Those assumptions and foundations are no longer valid. You can use Dremel (now available as Big Query.) Impala is faster (as long as you are a Cloudera customer.) The cloud vendors make distributed systems far easier than on-prem; so just use the query tools that your vendor provides. "Pure plays" such as Snowflake and DataBricks are far easier to use for the business user who just wants to get the job done and does not want to be a Hadoop admin.
 
@@ -77,3 +81,28 @@ Drill had a good run, but all good things must end and I believe that Drill's ti
 * Pre-defined schema to allow optimal run-time performance. (This means HMS, unfortunately.)
 
 Even as one era of big data appears to draw to a close, another one is emerging based on specialized tools in the cloud. We hope Drill will find a role in this next step in evolution, but if not, users will still be the winner as new solutions emerge.
+
+## A New Era: Query as an Application Component
+
+What does this mean for Drill? Is it a project to fade away into the Apache "attic" the way that [Apache Apex](https://apex.apache.org/) (another technology innovator) has done?
+
+A number of us "Drill veterans" have been slowly realizing that Drill could have a second life: as a component within a data-intensive application for data science or just for handling large amounts of data. Think how Kafka has come to dominate the message queue space because it is a simple solution to a complex problem.
+
+Many applications need to solve one of two problems:
+
+* Query a large number of data sources (data science)
+* SQL queries over large volumes of data in a custom format (cloud-based applications)
+
+Today, people build solutions (ad-hoc Python jobs for the first use case, home-grown query engines for the second.) What if there was a single Apache component that a project could drop into their stack and immediately solve their query problem. Multiple times now, some of us have seen that Drill is that solution. Of the open source query engines, Drill is the most flexible, the most able to act as an "SDK" for applications.
+
+Several times I've heard of companies that need a query capability to query their own data formats, or to combine data from files and other sources (such as Cassandra, DynamoDB, etc.) Seems that some projects end up writing their own, limited, ad-hoc query engine because they can't find an open source tool to do the job.
+
+Impala does one thing well: star-schema queries on Parquet. There has been noise that Cloudera/HortonWorks wants to merge Impala and Hive. That will tie Impala even closer to the Hadoop stack.
+
+Presto is a very good choice for projects that have a defined schema. The code to add an adapter (the Presto term for "storage plugin") is very simple: primarily because the schema must be defined at plan time. Presto has huge traction: in use in many of the big internet companies (Facebook, Twitter), sponsored by Teradata, and is the foundation for Amazon Athena. In the data warehouse space, Presto has clearly won.
+
+But, Presto cannot handle schema-on-read. I tried building a adapter for a proprietary query API, but could not even get started because those queries don't provide a schema until the first results arrive. Further, Presto trades off efficiency for simplicity: the internal data format is rows of Java Objects (though it seems one can use a vector-like format.) The same project was a breeze with Drill, because Drill handles schema discovery at runtime.
+
+## The Second Act
+
+So, a question for the Drill community is whether there is a path forward to pivot Drill to be a versatile query engine that can be plugged into a larger application and immediately solve the query problem the way Kafka solves queueing or Kubernetes solves application deployment.
