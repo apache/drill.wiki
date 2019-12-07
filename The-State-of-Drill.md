@@ -33,7 +33,7 @@ A related issue is that Drill's execution DAG is nice and clean: each relational
 
 The point is not to critique Drill's implementation: all code is our best attempt to solve complex problems given the time and resources available. The current versions mostly work, but are complex and are not performance-optimized. In a well-funded project, we learn from our current version to create a new, improved version that solves current problems. Insufficient development resources on Drill, however, mean that we cannot do so in Drill: we have to work with what we have, even though the approach 
 
-## Schema-on-Read, An Idea Whose Time Has Passed
+## Schema-on-Read, An Idea Whose Time Has Passed (for Data Warehouse Data)
 
 Perhaps the single largest flaw in Drill is the one thing that is supposed to differentiate it from similar projects: schema-on-read. The idea is wonderful: Drill reads any kind of file without the need for ETL or a defined schema. What's not to like? Think of Drill as a SQL-based, open source Splunk.
 
