@@ -36,7 +36,7 @@ Follow-on work:
 
 Tasks:
 
-* PR: DRILL-TBD: refactor reader creation
+* PR: DRILL-7486: refactor reader creation - pending review
 * PR: DRILL-TBD: refactor tests to use new schema builder
 * PR: DRILL-TBD: Bulk copy in RSL
 
