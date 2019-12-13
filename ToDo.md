@@ -1,16 +1,11 @@
 ## Vector Checks
 
+Done
+
 Branches:
 
 * DRILL-7324: new PR
 * CountFix*: - prior versions
-
-Tasks:
-
-* Run full tests (Done)
-* Fix issues (Done)
-* PR for turning on all vector checks (Done)
-* Respond to comments (Done, statistics batch fixed)
 
 ## JSON Reader
 
@@ -21,12 +16,12 @@ Branches:
 
 Tasks:
 
-* Copy files into new branch (Done)
-* Test (Done)
-* PR (Done)
+* Make JSON reader reusable (request from Charles)
+* Wait for release to conclude PR
 
 Follow-on work:
 
+* Run all unit tests with new reader enabled
 * Refactor to allow use of JSON reader outside of JSON file scan
 * Provided-schema support
 * Review past two years of JSON changes
@@ -35,12 +30,15 @@ Follow-on work:
 
 ## Base/Dummy scan
 
-* Sumo distribution works
-* Update docs with that info
-* Merge latest change from Sumo branch
-* PR for base/dummy scan.
+* Wait for release to finalize review
 
 ## Revised Copier
+
+Tasks:
+
+* PR: DRILL-TBD: refactor reader creation
+* PR: DRILL-TBD: refactor tests to use new schema builder
+* PR: DRILL-TBD: Bulk copy in RSL
 
 On branch svr-exp3
 
