@@ -72,4 +72,7 @@ is batch ownership. Maybe first move merging into sort?
 
 ## Other
 
-* Remove OUT_OF_MEMORY result status
+* Remove OUT_OF_MEMORY result status (DRILL-7487) - PR posted
+* Remove STOP result status
+* Remove NOT_YET result status
+
