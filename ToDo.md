@@ -55,7 +55,7 @@ is batch ownership. Maybe first move merging into sort?
 
 ## Remove Old Sort
 
-* PR to remove code, shift "managed" sort
+* PR to remove code, shift "managed" sort: DRILL-6832 - wait for review
 
 ## Revised Mock
 
