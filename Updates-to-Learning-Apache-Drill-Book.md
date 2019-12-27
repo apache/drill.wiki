@@ -78,6 +78,36 @@ Provided schema support is not (yet) available for JSON. Once it is, this sectio
 
 The provided schema mechanism is the preferred solution to align schemas across files. It is the only reliable way to share information across distributed readers so that all readers produce a consistent schema.
 
+## Errata in Chapter 8, Data Engineering with Drill
+
+Last-minute changes to the example directory were, unfortunately, not reflected in the book text.
+
+**Page 138**: In the storage plugin definition, the correct path is:
+
+`"/Users/arina/drillbook/data"`
+
+Query at the bottom of the page should be:
+
+`SELECT * FROM `local`.`data`.`csv/cust.csv`;`
+
+The semicolon is needed if you try the query in SQLline.
+
+**Page 139**: Top-most query: same change as above.
+
+**Page 141**: Top-most query: same change as above.
+
+**Page 145**: Query at the top of the page: to try this yourself, use a sample data file. For example:
+
+```
+SELECT t.a, t.b FROM (
+  SELECT columns[0] AS a, columns[1] AS b
+  FROM `local`.`data`.`csv/cust.csv`
+  ORDER BY columns[0]) t
+WHERE a < '124';
+```
+
+However, if you use the sample data, the plan you will see will be simpler than the one in the book because there is not enough data to need an exchange. This means all the boxes will be a single color because they all run in a single fragment.
+
 ## Writing a Format Plug-in
 
 Chapter 12, *Writing a Format Plug-in*, explains how to write a plugin to read a custom data file format. The chapter uses the regex "log" reader as an example. Since the chapter was written, the Drill team has introduced significant new functionality to help you write better storage plugins. The information in the chapter still works, but is not considered a bit "old school." The same mechanisms that allowed the text reader to support schemas (as described above), is available to you for your own plugins.
