@@ -108,6 +108,140 @@ WHERE a < '124';
 
 However, if you use the sample data, the plan you will see will be simpler than the one in the book because there is not enough data to need an exchange. This means all the boxes will be a single color because they all run in a single fragment.
 
+**Page 146-147**: The *csvh* format is defined already if you reuse Drill's standard storage plugin configurations. Add the *csvh* format definition only if you create your own DFS-based storage plugin configuration.
+
+**Page 150**: Semicolon missing from the "AVG" query on the bottom of the page.
+
+**Page 152**: As of Drill 1.17, the `sqlTypeOf()` function is broken ([DRILL-7499](https://issues.apache.org/jira/browse/DRILL-7499)). Rather than the `CHARACTER VARYING` result shown in the book, you will see the following incorrect results:
+
+```
++-----------+-----------+
+| cols_type | cols_mode |
++-----------+-----------+
+| ARRAY     | ARRAY     |
++-----------+-----------+
+```
+
+**Page 152**: Add `AS loyalty` to the end of the 'CASE` statement in the bottom-most query:
+
+```
+SELECT custId, custName, balance,
+    CASE WHEN loyalty IS NULL THEN '' ELSE loyalty END AS loyalty
+FROM (
+  SELECT columns[0] AS custId,
+      columns[1] AS custName, 
+      columns[2] AS balance,
+      columns[3] AS loyalty
+  FROM `csv/cust.csv`);
+```
+
+**Page 158**: The book refers to the file *gen/70kmissing.json*, but the file is not in the book's GitHub repo. Instead, you must generate the file:
+
+```
+export BOOK_HOME=/directory/of/book
+cd $BOOK_HOME/gen/scripts
+python gen70Kmissing.py
+python gen70Kempty.py
+python gen70Knull.py
+python genLargeCsv.py
+python partitions.py
+```
+
+You will now have the `$BOOK_HOME/data/gen` directory:
+
+```
+70kempty.json  70kmissing.json  70knulls.json  large.csv
+```
+
+And you will have the partitioned `$BOOK_HOME/data/sales` directory.
+
+**Page 157**: Before starting the "Missing values" section, reset the `all_text_mode` session option:
+
+```
+ALTER SESSION RESET `store.json.all_text_mode`;
+```
+**Page 158**: Bottom query. The first line of the table suggests that Drill 1.7 uses the `NULL` type for missing values, where Drill 1.14 used `INT`. The second line is incorrect in the book. In Drill 1.17, the table will appear as:
+
+```
++-------+-----------+-------------------+----------+
+|   a   |     b     |      b_type       |  b_mode  |
++-------+-----------+-------------------+----------+
+| 1     | null      | NULL              | NULLABLE |
+| 70001 | hi there! | CHARACTER VARYING | NULLABLE |
++-------+-----------+-------------------+----------+
+```
+
+**Page 159**: The bug mentioned in the text, DRILL-6359, is still not fixed in Drill 1.17.
+
+**Page 159**: The query was based on an earlier version of the target file. To try this query:
+
+```
+cd $BOOK_HOME/data/gen
+cp 70kmissing.json 70kdouble.json
+vi 70kdouble.json
+```
+
+Change the last line to:
+
+```
+{a: 70001, b: 10.5}
+```
+
+Then, change the query to match:
+
+```
+SELECT a, CAST(b AS DOUBLE) AS b
+FROM `gen/70kdouble.json`
+WHERE b IS NOT NULL ORDER BY a;
+```
+
+**Page 161**: The files checked to the book's GitHub repo are after the suggested file rename. Before trying the queries, put the file back to the proper name:
+
+```
+cd $BOOK_HOME/json/missing
+mv file3.json file1.json
+```
+
+The schema mismatch problem will appear randomly since Drill orders file scans randomly. You can see this by including the `filename` column in the query:
+
+```
+SELECT a, b, filename FROM `json/missing` ORDER BY a;
++---+------+------------+
+| a |  b   |  filename  |
++---+------+------------+
+| 1 | null | file1.json |
+| 2 | foo  | file2.json |
++---+------+------------+
+
+SELECT a, b, filename FROM `json/missing` ORDER BY a;
++---+------+------------+
+| a |  b   |  filename  |
++---+------+------------+
+| 1 | null | file3.json |
+| 2 | foo  | file2.json |
++---+------+------------+
+```
+
+One way I found to force the error is to create a subdirectory and move file 2 there:
+
+```
+cd $BOOK_HOME/data/json/missing
+mkdir sub
+mv file2.json sub
+```
+
+**Page 163**: The `sqlTypeOf()` reports the wrong name for a `MAP` in Drill 1.17 (see [DRILL-7501](https://issues.apache.org/jira/browse/DRILL-7501)):
+
+```
++-----------+
+| name_type |
++-----------+
+| STRUCT    |
++-----------+
+```
+
+**Page 167**: On windows, file names are case sensitive. The name `70Kempty.json` should be `70kempty.json`.
+
 ## Writing a Format Plug-in
 
 Chapter 12, *Writing a Format Plug-in*, explains how to write a plugin to read a custom data file format. The chapter uses the regex "log" reader as an example. Since the chapter was written, the Drill team has introduced significant new functionality to help you write better storage plugins. The information in the chapter still works, but is not considered a bit "old school." The same mechanisms that allowed the text reader to support schemas (as described above), is available to you for your own plugins.
