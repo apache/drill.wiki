@@ -1,3 +1,5 @@
+## Java Libraries
+
 ### [OpenJDK JOL (Java Object Layout)](https://openjdk.java.net/projects/code-tools/jol/)
 
 > JOL (Java Object Layout) is the tiny toolbox to analyze object layout schemes in JVMs. These tools use Unsafe, JVMTI, and Serviceability Agent (SA) heavily to decoder the actual object layout, footprint, and references. This makes JOL much more accurate than other tools relying on heap dumps, specification assumptions, etc.
@@ -39,3 +41,13 @@ Formerly known as [Google JSR305 Findbugs](https://github.com/findbugsproject/fi
 ### [Google Guice](https://github.com/google/guice)
 
 > ...a lightweight dependency injection framework for Java 6 and above, brought to you by Google.
+
+### [TestNG](https://testng.org/doc/)
+
+> TestNG is a testing framework inspired from JUnit and NUnit but introducing some new functionalities that make it more powerful and easier to use...
+
+## Other Tools and Libraries
+
+### [EditorConfig](https://editorconfig.org/)
+
+> EditorConfig helps maintain consistent coding styles for multiple developers working on the same project across various editors and IDEs.
