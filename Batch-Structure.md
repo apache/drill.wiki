@@ -1,3 +1,61 @@
+## Background
+
+Drill's internal data structures are vastly complicated because Drill, in an attempt to be more flexible, gave up the concepts that manage complexity in typical SQL engines.
+
+A typical engine defines a *schema* which in turn defines a *row format*. Since SQL is tuple oriented, this is somewhat easy to do. We simply define a table of columns, each of which is a pointer to the implementation. For example, for a row-based system:
+
+| Name | Type | Offset |
+| ---- | ---- | ------ |
+| a | INT | 0 |
+| b | VARCHAR | 4 |
+
+```
+    Row layout
+     a         b                    Varchar buffer
+| . . . . | . . . . |     ...     | . . . . . . . 
+r              |                  ^
+               +------------------+
+```
+
+The table provides offsets into a tuple structure. The column b (VARCHAR) is 4-byte pointer into a separate buffer area. This is just one model, there are many.
+
+The key point is that, given a schema, we can follow indirections into the row. Here, given a row start address (r above), we can compute column locations.
+
+In Drill, however, things are far more complex.
+
+* Data is stored in vectors. Given a row index, we can locate the column value within the vector, which is good. But, there is good way to correlate row offsets across vectors. (Drill has multiple ways to do this.)
+* There is no good way to go from a schema to a vector. Vectors are stored in unordered "containers". The most general case requires a name look for each column access, which is **slow**.
+* Drill allows nested types: MAP, UNION (or MAP), DICT. As a result, indexing into a column is complex: we can't simply know that column "a" corresponds to some vector; each vector has structure (and so nested columns require name lookups.)
+* Drill allows arrays (including of MAPs). Thus, the row index for a set of vectors is not consistent: Scalar a uses one index, but Scalar b (within a map within an array) uses a different index.
+
+The net result is that, over time, Drill has gotten ever more complex. One cannot simply create parallel structures which all reference the same column. For example, for a PROJECT operation:
+
+| Name | Type | Offset | Source | Transform |
+| ---- | ---- | ------ | ------ | --------- |
+| a    | INT  | 0      | $in    | $copy     |
+| b    | VARCHAR | 4   | $fn | $concat |
+
+Instead, since one cannot easily address either vectors or values, Drill uses complex structures. Each structure must be a tree (to handle arbitrary data structures.) Each column in the table corresponds to a separate tree structure, and each tree structure must link to the next one in line. Something like:
+
+```
+    Projection           Accessor          Vector             DrillBuf
+       () -------------->  () ---------> (Container)
+     /    \              /    \            /    \
+   (a)    (b) --------> (a)   (b) ------ (vv)   (vv) -----> (buf)  (buf)
+```
+
+And so on to as many layers of MAP, ARRAY, DICT and other structures are available. Linkages are pointers. This causes odd behavior such as operators bind to vectors, but the contents of vectors change. Accessors contain pointers to vectors, and so work OK for single-input operators, but require complex pointer-indirection for multiple-input operators (such as merge) or for hyper-batches.
+
+Each column has different semantics. So, each new layer requires that we re-implement a whole new set of structures: one for each vector type. Each time we add a new vector type, we must add a new class to each layer. This ends up with (On^2) complexity, which is not a "Good Thing."
+
+## Goal
+
+The goal of this analysis is to answer the following questions:
+
+* What are the major existing abstractions (the layers of trees)?
+* Can we find a way to convert the trees into tables via effective column indexing?
+* How can we simplify the abstraction layers?
+
 ## Existing Abstractions
 
 Containers
