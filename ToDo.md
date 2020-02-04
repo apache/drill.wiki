@@ -5,6 +5,15 @@ Branches:
 * DRILL-6953-rev - Newest version
 * DRILL-6953 - Original version with a bunch of batch count fixes
 
+Review comments suggest that the current approach needs adjustment. Maybe:
+
+* Pull out the JSON reader itself (not the full format plugin).
+* Pull out the projection rework plus better projection tests.
+* Track down other bugs and fix them as separate PRs.
+* Finally, follow up with revised JSON format plugin.
+
+### Prior Plan
+
 Tasks:
 
 * Make JSON reader reusable (request from Charles)
@@ -21,8 +30,11 @@ Follow-on work:
 
 ## Base/Dummy scan
 
-* Wait for release to finalize review - Arina says she'll review
-* Try to extend with better API
+Reviews suggest the current approach is too limited. Split into two streams.
+
+* Better API, more robust than the minimal "Base" framework.
+* Separate out the filter push-down. More robust solution.
+* Cancel current PR after above is done.
 
 ## Revised Copier
 
@@ -68,6 +80,20 @@ is batch ownership. Maybe first move merging into sort?
 ## Parquet reader
 
 * Review existing code, work out an approach
+
+## Data Model
+
+* Prepare a writeup, gathering recent comments.
+* Look into Java Object support.
+* Work out an evolution plan.
+
+## Docker/K8s
+
+Wait for Abhishek.
+
+* https://issues.apache.org/jira/browse/DRILL-7563
+* https://hub.docker.com/repository/docker/gaucho84/drill
+* https://github.com/paul-rogers/drill-docker See the docker folder for details.
 
 ## Other
 
