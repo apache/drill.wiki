@@ -77,6 +77,12 @@ is batch ownership. Maybe first move merging into sort?
 * Unit tests for specific bits of code gen
 * Begin process of thinking how to incorporate column readers/writers
 
+## Reader Shims
+
+* Look for commonality in various readers.
+* Implement type conversion for CSV as shims
+* Remove internal conversions in favor of shims
+
 ## Parquet reader
 
 * Review existing code, work out an approach
