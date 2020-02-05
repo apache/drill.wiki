@@ -7,10 +7,25 @@ Branches:
 
 Review comments suggest that the current approach needs adjustment. Maybe:
 
+* Pull out the core JSON parser.
 * Pull out the JSON reader itself (not the full format plugin).
 * Pull out the projection rework plus better projection tests.
 * Track down other bugs and fix them as separate PRs.
 * Finally, follow up with revised JSON format plugin.
+
+```
+   JSON Format Plugin
+           |      Schema
+           |     /
+           v   L
+       JSON Loader   JSON Projection
+           |        /
+           v      L
+    JSON Structure Parser
+           |
+           v
+   Jackson JSON Parser
+```
 
 ### Prior Plan
 
