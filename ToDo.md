@@ -4,6 +4,8 @@ Branches:
 
 * DRILL-6953-rev - Newest version
 * DRILL-6953 - Original version with a bunch of batch count fixes
+* DRILL-7572 - JSON Structure Parser PR
+* DRILL-7574 - Revised projection parser PR
 
 Review comments suggest that the current approach needs adjustment. Maybe:
 
@@ -189,6 +191,8 @@ Wait for Abhishek.
 * DRILL-7503 - Merged
 * DRILL-7506
 * DRILL-7507 - Merged
+* DRILL-7572 - JSON Structure Parser - Open PR
+* DRILL-7574 - Revised projection parser - Open PR
 * Dec10
 * Dec30
 * Dec30b
