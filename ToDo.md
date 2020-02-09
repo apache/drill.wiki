@@ -9,9 +9,10 @@ Branches:
 
 Review comments suggest that the current approach needs adjustment. Maybe:
 
-* Pull out the core JSON parser.
+* Pull out the core JSON parser - Done.
+* Pull out the projection rework plus better projection tests - Done.
 * Pull out the JSON reader itself (not the full format plugin).
-* Pull out the projection rework plus better projection tests.
+* Recreate the plugin on top of the above. Retest
 * Track down other bugs and fix them as separate PRs.
 * Finally, follow up with revised JSON format plugin.
 
@@ -94,6 +95,12 @@ is batch ownership. Maybe first move merging into sort?
 * Unit tests for specific bits of code gen
 * Begin process of thinking how to incorporate column readers/writers
 
+## Refactor Column Metadata
+
+* Add wildcard column
+* Add untyped column
+* Store metadata along with a batch
+
 ## Reader Shims
 
 * Look for commonality in various readers.
@@ -124,8 +131,8 @@ Wait for Abhishek.
 * Remove STOP result status
   * Working branch: stop
   * DRILL-7507: Convert fragment interrupts to exceptions - Merged
-  * DRILL-7506: Simplify code gen error handling - Approved, awaiting merge
-  * PR for other error handling
+  * DRILL-7506: Simplify code gen error handling - Merged
+  * DRILL-7576: Other error handling
   * PR to remove STOP
   * PR to remove other items
 * Remove NOT_YET result status
@@ -133,27 +140,8 @@ Wait for Abhishek.
 
 ## Branches
 
-* CountFix - Probably obsolete
-* CountFix2 - Probably obsolete
-* CountFix3 - Probably obsolete
-* DRILL-6832 - Merged
-* DRILL-6951 - Merged
-* DRILL-6951-1 - Obsolete?
-* DRILL-6953 - Probably obsolete
-* DRILL-6953-2 - Probably obsolete
-* DRILL-6953-orig - Probably obsolete
 * DRILL-6953-rev - PR for JSON reader
-* DRILL-7181 - Merged
 * DRILL-7224
-* DRILL-7257 - Merged
-* DRILL-7258 - Merged
-* DRILL-7261 - Merged
-* DRILL-7261-old - Obsolete?
-* DRILL-7278 - Merged
-* DRILL-7279 - Merged
-* DRILL-7292 - Merged
-* DRILL-7293 - Merged
-* DRILL-7293-orig
 * DRILL-7306 - Merged
 * DRILL-7306-debug - Obsolete?
 * DRILL-7311
@@ -225,3 +213,14 @@ Wait for Abhishek.
 * svr-exp2
 * svr-exp3
 * vectorcheck
+
+### Obsolete Branches
+
+* zCountFix - Draft of batch count fixes
+* zCountFix2 - Draft of batch count fixes
+* zCountFix3 - Draft of batch count fixes
+* DRILL-6951-1 - Probably obsolete; related to mock plugin
+* DRILL-6953 - Probably obsolete
+* DRILL-6953-2 - Probably obsolete
+* DRILL-6953-orig - Probably obsolete
+* DRILL-7293-orig
