@@ -154,6 +154,7 @@ Wait for Abhishek.
 * Find fixed-size-block branch
 * Support for `DESCRIBE` to get schema from non-catalog tables
 * Support for data sets nested within a file-like or plugin-like object
+* Follow up on local directory paths. See #1987: DRILL-7589.
 
 ## Branches
 
