@@ -9,8 +9,8 @@ Branches:
 
 Review comments suggest that the current approach needs adjustment. Maybe:
 
-* Pull out the core JSON parser - Done.
-* Pull out the projection rework plus better projection tests - Done.
+* Pull out the core JSON parser - DRILL-7572.
+* Pull out the projection rework plus better projection tests - DRILL-7574.
 * Pull out the JSON reader itself (not the full format plugin).
 * Recreate the plugin on top of the above. Retest
 * Track down other bugs and fix them as separate PRs.
@@ -46,13 +46,27 @@ Follow-on work:
 * Switch JSON function to use this reader
 * Switch Kafka to use this reader
 
-## Base/Dummy scan
+## SPI
 
-Reviews suggest the current approach is too limited. Split into two streams.
+* Refactor the plugin registry - DRILL-7590
+* Reshuffle plugin files
+* Fix secondary set of plugin registry issues
+* Refactor Plugin API: remove init(), replace context
+* Basic SPI outline, in tentative location, with registry integration, storage plugin only
+* Combine format plugins into core registry. Extension map.
+* Add format plugins to SPI
+* Add session vars to SPI
 
-* Better API, more robust than the minimal "Base" framework.
-* Separate out the filter push-down. More robust solution.
-* Cancel current PR after above is done.
+Prior work:
+
+* DRILL-7458: Base framework for storage plugins (Abandoned)
+
+## Filter Push-Down Framework
+
+* DRILL-7458: Base framework for storage plugins (Abandoned)
+* Review comments in PR
+* Revise design
+* Revise code & submit as new PR by itself
 
 ## Revised Copier
 
@@ -83,6 +97,7 @@ is batch ownership. Maybe first move merging into sort?
 
 ## PR for general clean-up.
 
+* Branch: `clean`
 * Copy from copier branch
 * Copy from Sumo branch
 * Copy from mock branch
@@ -128,7 +143,7 @@ Wait for Abhishek.
 ## Other
 
 * Remove OUT_OF_MEMORY result status (DRILL-7487) - Done
-* Remove STOP result status
+* Remove STOP result status (DRILL-7583) - In review
   * Working branch: stop
   * DRILL-7507: Convert fragment interrupts to exceptions - Merged
   * DRILL-7506: Simplify code gen error handling - Merged
@@ -137,50 +152,28 @@ Wait for Abhishek.
   * PR to remove other items
 * Remove NOT_YET result status
 * Find fixed-size-block branch
+* Support for `DESCRIBE` to get schema from non-catalog tables
+* Support for data sets nested within a file-like or plugin-like object
 
 ## Branches
 
-* DRILL-6953-rev - PR for JSON reader
+* DRILL-6953-rev - PR for JSON reader - Abandoned for now
 * DRILL-7224
-* DRILL-7306 - Merged
-* DRILL-7306-debug - Obsolete?
 * DRILL-7311
 * DRILL-7311-2
 * DRILL-7311-debug
-* DRILL-7324 - Merged
-* DRILL-7327 - Merged
 * DRILL-7333 - Abandoned, done via other PRs
 * DRILL-7333-orig - Obsolete?
-* DRILL-7358 - Merged
-* DRILL-7377 - Merged
-* DRILL-7377x - Obsolete?
-* DRILL-7402 - Merged
-* DRILL-7403 - Merged
-* DRILL-7412 - Merged
-* DRILL-7413 - Merged
-* DRILL-7413x - Obsolete?
-* DRILL-7414 - Merged
-* DRILL-7424 - Merged
-* DRILL-7436 - Merged
 * DRILL-7439 - Abandoned, done via other PRs
-* DRILL-7441 - Merged
-* DRILL-7442 - Merged
-* DRILL-7445 - Merged
-* DRILL-7446 - Merged
 * DRILL-7447
 * DRILL-7456 - Merged
-* DRILL-7458 - Base framework PR
+* DRILL-7458 - Base framework PR - Abandoned
 * DRILL-7458-2
-* DRILL-7476 - Merged
-* DRILL-7479 - Merged
-* DRILL-7486 - Merged
-* DRILL-7487 - Merged
-* DRILL-7502 - Merged
-* DRILL-7503 - Merged
-* DRILL-7506
-* DRILL-7507 - Merged
 * DRILL-7572 - JSON Structure Parser - Open PR
 * DRILL-7574 - Revised projection parser - Open PR
+* DRILL-7576 - Fail fast for operator errors - Open PR
+* DRILL-7583 - Remove STOP - Open PR
+* DRILL-7590 - Refactor plugin registry - Open PR
 * Dec10
 * Dec30
 * Dec30b
@@ -208,7 +201,6 @@ Wait for Abhishek.
 * master
 * md-type
 * perf
-* stop - Work to retire STOP status
 * svr-exp
 * svr-exp2
 * svr-exp3
@@ -216,6 +208,34 @@ Wait for Abhishek.
 
 ### Obsolete Branches
 
+* DRILL-7306 - Merged
+* DRILL-7306-debug - Obsolete?
+* DRILL-7324 - Merged
+* DRILL-7327 - Merged
+* DRILL-7358 - Merged
+* DRILL-7377 - Merged
+* DRILL-7377x - Obsolete?
+* DRILL-7402 - Merged
+* DRILL-7403 - Merged
+* DRILL-7412 - Merged
+* DRILL-7413 - Merged
+* DRILL-7413x - Obsolete?
+* DRILL-7414 - Merged
+* DRILL-7424 - Merged
+* DRILL-7436 - Merged
+* DRILL-7441 - Merged
+* DRILL-7442 - Merged
+* DRILL-7445 - Merged
+* DRILL-7446 - Merged
+* DRILL-7476 - Merged
+* DRILL-7479 - Merged
+* DRILL-7486 - Merged
+* DRILL-7487 - Merged
+* DRILL-7502 - Merged
+* DRILL-7503 - Merged
+* DRILL-7506 - Merged
+* DRILL-7507 - Merged
+* stop - Work to retire STOP status
 * zCountFix - Draft of batch count fixes
 * zCountFix2 - Draft of batch count fixes
 * zCountFix3 - Draft of batch count fixes
