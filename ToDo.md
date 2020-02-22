@@ -117,7 +117,7 @@ Series of moves to get scan ready for an planner-created schema.
 * CSV Reader
   * PR for revised schema handling
   * Remove internal conversions in favor of shims
-  * Look into other readers
+* Look into other readers
 * Refactor Column Metadata
   * Add wildcard column
   * Add untyped column
