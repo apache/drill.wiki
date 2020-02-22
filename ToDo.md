@@ -4,8 +4,8 @@ Branches:
 
 * DRILL-6953-rev - Newest version
 * DRILL-6953 - Original version with a bunch of batch count fixes
-* DRILL-7572 - JSON Structure Parser PR
-* DRILL-7574 - Revised projection parser PR
+* DRILL-7572 - JSON Structure Parser PR (Done)
+* DRILL-7574 - Revised projection parser PR (Done)
 
 Review comments suggest that the current approach needs adjustment. Maybe:
 
@@ -110,17 +110,21 @@ is batch ownership. Maybe first move merging into sort?
 * Unit tests for specific bits of code gen
 * Begin process of thinking how to incorporate column readers/writers
 
-## Refactor Column Metadata
+## Schema Support
 
-* Add wildcard column
-* Add untyped column
-* Store metadata along with a batch
+Series of moves to get scan ready for an planner-created schema.
 
-## Reader Shims
-
-* Look for commonality in various readers.
-* Implement type conversion for CSV as shims
-* Remove internal conversions in favor of shims
+* CSV Reader
+  * PR for revised schema handling
+  * Remove internal conversions in favor of shims
+  * Look into other readers
+* Refactor Column Metadata
+  * Add wildcard column
+  * Add untyped column
+* Modify scan framework to produce reader schema
+  * Rework projection parser to generate a schema
+  * Remove the projection set code in favor of schema
+  * Refine how projection set/schema is presented in schema negotiator
 
 ## Parquet reader
 
@@ -143,7 +147,7 @@ Wait for Abhishek.
 ## Other
 
 * Remove OUT_OF_MEMORY result status (DRILL-7487) - Done
-* Remove STOP result status (DRILL-7583) - In review
+* Remove STOP result status (DRILL-7583) - (Done)
   * Working branch: stop
   * DRILL-7507: Convert fragment interrupts to exceptions - Merged
   * DRILL-7506: Simplify code gen error handling - Merged
@@ -202,6 +206,7 @@ Wait for Abhishek.
 * master
 * md-type
 * perf
+* shim - Text reader schema revision
 * svr-exp
 * svr-exp2
 * svr-exp3
