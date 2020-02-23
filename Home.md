@@ -3,7 +3,14 @@ This is an informal set of notes describing Drill internals. The purpose is to s
 ## General
 
 * [[Updates to "Learning Apache Drill"|Updates to Learning Apache Drill Book]]
-* [[The State of Drill]]
+* [[Toward a Workable Dynamic Schema Model]]
+
+## Using and Extending Drill
+
+* [[Test Data]]
+* [[UDFs Background Information]]
+* [[Creating a Data Format Plugin]]
+* [[Create a Storage Plugin]]
 
 ## Development Topics
 
@@ -11,17 +18,14 @@ General tips and tricks for working with Drill development.
 
 * [[Development Tips]]
 * [[Testing Tips]]
-* [[Test Data]]
 * [[Git Workflow for Large Drill Projects]]
 * [[Launch a Drillbit From Eclipse]]
-* [[UDFs Background Information]]
 * [[Batch Handling Upgrades]]
 * [[Developer's Guide to the Enhanced Vector Framework]]
 * [[Drill Commit Guidelines]]
 * [[Drill Within the Big Data Ecosystem]]
 * [[Install Drill from a Local Build]]
 * [[Build Drill in a Corporate Environment]]
-* [[Create a Storage Plugin]]
 * [[Import Drill into Eclipse]]
 
 ## Development Findings
@@ -43,7 +47,6 @@ Results of various informal forays into Drill performance and more.
 Discussions of Drill internals and architecture.
 
 * [[Runtime Model]]
-* [[Creating a Data Format Plugin]]
 * [[Runtime Operator Menagerie]]
 * [[Runtime Operator Protocol]]
 * [[Value Vector Implementation]]
@@ -55,6 +58,7 @@ Discussions of Drill internals and architecture.
 * [[The Many Types of Vector Bundles]]
 * [[Memory Allocator]]
 * [[Hash Agg Spilling]] (Thanks to Boaz!)
+* [[The State of Drill]]
 
 ## Apache Arrow Topics
 
