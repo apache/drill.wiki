@@ -9,12 +9,12 @@ conflicts: the scan operator.
 The SQL language leverages the schema of a database to provide very simple
 syntax for working with data. The expression `SELECT a + b AS c FROM t` is
 simple because the SQL planner can work out that `a` and `b` come from table
-`t`, which gives teh types of `t.a` and `b`, and from
+`t`, which gives the types of `t.a` and `b`, and from
 there work out the type of column `c`. Typical query engine planners do so by
 consulting a *catalog*: a listing of tables and their columns.
 
 The planner does *column resolution* and *type propagation* at plan time. In
-a typical query engine, the execution engine recieves a plan with all type
+a typical query engine, the execution engine receives a plan with all type
 information fully specified. In Impala, for example, this allows the planner
 to provide a low-level instructions for working with each data type.
 
@@ -25,7 +25,7 @@ we address here.
 
 ### Generative Rules vs. Data Sampling
 
-In a typial database, the catalog describes not just the schema that we expect
+In a typical database, the catalog describes not just the schema that we expect
 to see during a query, but rather the *generative rules* used to create the data.
 That is, this same schema was used to create database tables, so it is, by
 definition, the correct schema for querying those tables.
@@ -39,7 +39,7 @@ As with any statistical process that uses too-small a sample size, a sample size
 of one can lead to problems when that first row is not a good predictor of all
 subsequent rows.
 
-For example, when reading JSON, the first occurence of a column sets the type of
+For example, when reading JSON, the first occurrence of a column sets the type of
 that column or all subsequent rows. If that first value is `10`, Drill will
 infer the type is `INT`, even if the very next row turns out to contain `10.1`,
 which is a `DOUBLE`. Further, if a column appears infrequently, then the
@@ -58,15 +58,15 @@ full programming language, and so SQL is not designed for, nor well suited for,
 resolving schema conflicts.
 
 The result is that the sampling approach produces the same answers as the
-generative approach when data is unambiuous (a set of Parquet files, say, all with
+generative approach when data is unambiguous (a set of Parquet files, say, all with
 exactly the same schema.) The sampling approach fails, however, when data is
-amgiguous and so leads different scan operators to infer different schemas.
+ambiguous and so leads different scan operators to infer different schemas.
 Since SQL is not designed to handle messy data, the user ends up frustrated with
 a query that won't work.
 
 Further, Drill's clients are typically JDBC or ODBC: clients that expect a
 generative model: they can obtain a schema at the start of a query and expect all
-rows to folow that schema. Even if schema conflicts could be resolved (column
+rows to follow that schema. Even if schema conflicts could be resolved (column
 `a` starts as `INT`, later changes to `DOUBLE` in the same query), Drill's clients
 cannot handle such *schema changes*.
 
@@ -124,7 +124,7 @@ files, etc.)
 
 The question we want to answer is: how do we continue to reap the benefits
 of a dynamic-schema approach, while providing the means to resolve conflicts in
-a principled way when they occur due to inevitible ambiguities of runtime
+a principled way when they occur due to inevitable ambiguities of runtime
 schema sampling?
 
 ### Defined Schema
@@ -141,7 +141,7 @@ text. A defined schema can tell us that, say, column `a` should be decoded a
 a `DOUBLE`.
 
 A defined schema simply states the intent of the file (or other data source):
-what data, in what format, when into the file. If the file is unambiuoous,
+what data, in what format, when into the file. If the file is unambiguous,
 the defined schema is redundant; the information can be recovered at run time
 from the data source. However, if the source is ambiguous (or variable) the
 defined schema allows Drill to predict the future because we know the
@@ -157,12 +157,12 @@ whichever gets the job done for a particular use case.
 ## Schema Semantics
 
 At present, Drill allows a *schema change* operation, which results in the
-ambigutities presented above. As it turns out, most clients and operators
+ambiguities presented above. As it turns out, most clients and operators
 can't even handle a schema change. The concept of a schema change is not
 even valid in relational theory. As a result, the premise upon which
 relational algebra is based breaks down if the schema can change. Relational
 algebra is timeless: it is a set of relations. With schema change, relational
-algegra reduces to a set of sequential algorithms (if the operator is in
+algebra reduces to a set of sequential algorithms (if the operator is in
 state X, and the schema changes in form A, then convert existing data to
 form B and move to state Y.)
 
@@ -184,7 +184,7 @@ dynamic schema resolves to a defined schema. After the commit point, **the
 schema cannot change**.
 
 The schema commit point design turns the dynamic schema idea into a normal
-relational solution. Drill's innovation is to perorm schema commit at run
+relational solution. Drill's innovation is to perform schema commit at run
 time rather than plan time.
 
 This gives us the following schema lifecycle:
@@ -210,7 +210,7 @@ This gives us the following schema lifecycle:
 
 The above captures the good points of Drill (dynamic schema) and avoids the
 bad parts (fruitless efforts to deal with schema changes, complex code which
-tries, and fails, to deal with schema changes, obscure failres for users,
+tries, and fails, to deal with schema changes, obscure failures for users,
 no solution for users to resolve the issues.)
 
 With a provided schema, Drill can move to the schema-commit model while still
@@ -252,7 +252,7 @@ output schema.
 
 One improvement (already available in EVF) is to allow the scan (and eventually
 all operators) to declare an output schema independent of the output data from
-that operator. An indepent output schema allows, for example, an operator to
+that operator. An independent output schema allows, for example, an operator to
 perform runtime planning and code generation using a schema description rather
 than concrete vectors. The output schema also allows an operator to declare a
 schema even if it produces no rows. (Today we use awkward "empty batches" to
@@ -325,7 +325,7 @@ as converted to a Drill schema after performing the defined decode steps.
 To hammer the point home: the provided schema is about the *file* itself;
 it is not about queries or how someone would like the data to be used. The
 provided schema states the generative function used to encode the data so that
-the reader can reverse that encodign and recover the original data.
+the reader can reverse that encoding and recover the original data.
 
 ## Scan Schema Transforms
 
@@ -367,6 +367,9 @@ it will typically occur *after* the reader produces a batch of data to allow the
 to discover the schema.) The schema commit point for the scan operator occurs
 once the above process completes.
 
+The EVF implements an early form of the above flow; the desire here is to formalize the
+concepts.
+
 ### Output Schema Definition
 
 The first step is to convert from Drill's current scan query plan into an
@@ -378,7 +381,7 @@ with the downstream operator. The output schema definition turns out to not be
 needed by the scan implementation. The output definition is, essentially, a
 statement of what the scan and readers will produce once they do their work.
 The definition is not an instruction to the readers about the work that they should
-perform (except if the reader can use projection to avoid reading an unneded column.)
+perform (except if the reader can use projection to avoid reading an unneeded column.)
 
 ### Resolve the Ill-formed Project List
 
@@ -467,10 +470,10 @@ another internal schema: a small one for the implicit columns.
 We stared with an output schema definition. The reader's internal schema
 provided some of these columns, the implicit column mechanism provided others.
 There may be columns that are "unclaimed" which do not match either internal
-schema. These are *omitted colums*, also known as "null columns" or "missing
+schema. These are *omitted columns*, also known as "null columns" or "missing
 columns."
 
-The scan must fulfil its output schema contract by manufacturing a column for
+The scan must fulfill its output schema contract by manufacturing a column for
 each omitted column. Historically Drill created a `Nullable INT` column. EVF
 allows the plugin to select the type. The provided schema can specify the type
 and default value. In the future, if the planner provides a defined output
@@ -518,7 +521,7 @@ three internal schemas:
 As noted earlier, the above process is designed to work seamlessly with eventual Drill
 support for the planner to fully define the schema. To do so, the planner needs
 to know the schema that the scan (that is, the readers) will produce at schema
-commit time. If that infomation is available at plan time, we can shift schema
+commit time. If that information is available at plan time, we can shift schema
 computation to plan time.
 
 As we revise the storage plugins, we would want to add a plan-time metadata
