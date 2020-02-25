@@ -67,7 +67,7 @@ In the Classpath tab:
 
 In the Environment tab, add:
 
-* `DRILL_HOST_NAME` = <IP address of your machine>
+* `DRILL_HOST_NAME` = `<IP address of your machine>`
 
 This last bit is important: without it Drill dies a quick death. On my machine, Drill can't resolve the reported host name. Using `localhost` results in the infamous message about Drill not being allowed to bind to the loopback address.
 
