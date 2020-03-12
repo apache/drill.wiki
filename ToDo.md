@@ -1,11 +1,23 @@
 ## JSON Reader
 
+To Do:
+* Wait for current batch
+* Add projection to JSON loader (after DRILL-7601)
+* PR for JSON loader
+* Add JSON reader, run all tests, resolve issues
+* PR for JSON reader
+* Retrofit other uses of older JSON reader
+
 Branches:
 
 * DRILL-6953-rev - Newest version
 * DRILL-6953 - Original version with a bunch of batch count fixes
 * DRILL-7572 - JSON Structure Parser PR (Done)
 * DRILL-7574 - Revised projection parser PR (Done)
+* DRILL-7633: Fixes for union and repeated list accessors (Open)
+* DRILL-7631: Updates to the Json Structure Parser
+* json - Working branch
+* DRILL-7601: Shift column conversion to reader from scan framework (Closed)
 
 Review comments suggest that the current approach needs adjustment. Maybe:
 
@@ -48,7 +60,7 @@ Follow-on work:
 
 ## SPI
 
-* Refactor the plugin registry - DRILL-7590
+* Refactor the plugin registry - DRILL-7590, and follow-on fixes
 * Reshuffle plugin files
 * Fix secondary set of plugin registry issues
 * Refactor Plugin API: remove init(), replace context
@@ -98,10 +110,10 @@ is batch ownership. Maybe first move merging into sort?
 ## PR for general clean-up.
 
 * Branch: `clean`
-* Copy from copier branch
-* Copy from Sumo branch
-* Copy from mock branch
-* Copy from CountFix branch
+* Copy from copier branch (To do)
+* Copy from Sumo branch (Done)
+* Copy from mock branch (To do)
+* Copy from CountFix branch (To do)
 
 ## Code Gen Refactoring
 
@@ -175,10 +187,9 @@ Wait for Abhishek.
 * DRILL-7458 - Base framework PR - Abandoned
 * DRILL-7458-2
 * DRILL-7572 - JSON Structure Parser - Open PR
-* DRILL-7574 - Revised projection parser - Open PR
-* DRILL-7576 - Fail fast for operator errors - Open PR
-* DRILL-7583 - Remove STOP - Open PR
-* DRILL-7590 - Refactor plugin registry - Open PR
+* DRILL-7620: Fix plugin mutability issues
+* DRILL-7631: Updates to the Json Structure Parser
+
 * Dec10
 * Dec30
 * Dec30b
@@ -198,6 +209,7 @@ Wait for Abhishek.
 * error
 * error2
 * error3
+* json - working Json reader branch
 * lastSetFix
 * logrev
 * logrev-exp1
@@ -241,6 +253,15 @@ Wait for Abhishek.
 * DRILL-7503 - Merged
 * DRILL-7506 - Merged
 * DRILL-7507 - Merged
+* DRILL-7574 - Revised projection parser - Merged
+* DRILL-7576 - Fail fast for operator errors - Merged
+* DRILL-7583 - Remove STOP - Merged
+* DRILL-7590: Refactor plugin registry - Merged
+* DRILL-7601: Shift column conversion to reader from scan framework - Merged
+* DRILL-7617: Disabled plugins not showing in Web UI - Merged
+* DRILL-7632: Improve user exception formatting - Merged
+* DRILL-7633: Fixes for union and repeated list accessors
+* DRILL-7634: Rollup of code cleanup changes
 * stop - Work to retire STOP status
 * zCountFix - Draft of batch count fixes
 * zCountFix2 - Draft of batch count fixes
