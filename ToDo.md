@@ -18,6 +18,7 @@ Branches:
 * DRILL-7631: Updates to the Json Structure Parser
 * json - Working branch
 * DRILL-7601: Shift column conversion to reader from scan framework (Closed)
+* DRILL-7640: EVF-based JSON Loader
 
 Review comments suggest that the current approach needs adjustment. Maybe:
 
@@ -189,7 +190,7 @@ Wait for Abhishek.
 * DRILL-7572 - JSON Structure Parser - Open PR
 * DRILL-7620: Fix plugin mutability issues
 * DRILL-7631: Updates to the Json Structure Parser
-
+* DRILL-7640: EVF-based JSON Loader
 * Dec10
 * Dec30
 * Dec30b
