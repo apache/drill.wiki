@@ -1,9 +1,6 @@
 ## JSON Reader
 
 To Do:
-* Wait for current batch
-* Add projection to JSON loader (after DRILL-7601)
-* PR for JSON loader
 * Add JSON reader, run all tests, resolve issues
 * PR for JSON reader
 * Retrofit other uses of older JSON reader
@@ -43,21 +40,6 @@ Review comments suggest that the current approach needs adjustment. Maybe:
    Jackson JSON Parser
 ```
 
-### Prior Plan
-
-Tasks:
-
-* Make JSON reader reusable (request from Charles)
-* Fix issues reported in PR
-
-Follow-on work:
-
-* Run all unit tests with new reader enabled
-* Refactor to allow use of JSON reader outside of JSON file scan
-* Provided-schema support
-* Review past two years of JSON changes
-* Switch JSON function to use this reader
-* Switch Kafka to use this reader
 
 ## SPI
 
@@ -74,12 +56,40 @@ Prior work:
 
 * DRILL-7458: Base framework for storage plugins (Abandoned)
 
+## Revised Scan Framework
+
+* Complete work on map columns.
+* Retrofit one reader.
+* Series of smallish PRs.
+
+## HTTP Storage Plugin
+
+* Figure out how to specify a path. Do it in the JSON Loader
+
+## JDBC DataSource Issue
+
+From mail list
+
+## Parquet Issue
+
+From mail list/Slack
+
+## Storage Plugin Registry
+
+* From lists of tasks
+* Avoid scan of all plugins at scan time
+* Avoid loading plugins at startup
+* Gracefully handle bad configs
+* Etc.
+
 ## Filter Push-Down Framework
 
 * DRILL-7458: Base framework for storage plugins (Abandoned)
 * Review comments in PR
 * Revise design
 * Revise code & submit as new PR by itself
+* Bring in changes from private branch
+* Apply to HTTP storage plugin branch
 
 ## Revised Copier
 
@@ -107,14 +117,6 @@ is batch ownership. Maybe first move merging into sort?
 * Revise, PR ColumnMetadata
 * Revise mock to keep its structure externally, use CMD internally
 * Revise to use Base structure
-
-## PR for general clean-up.
-
-* Branch: `clean`
-* Copy from copier branch (To do)
-* Copy from Sumo branch (Done)
-* Copy from mock branch (To do)
-* Copy from CountFix branch (To do)
 
 ## Code Gen Refactoring
 
