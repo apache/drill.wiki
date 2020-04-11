@@ -58,9 +58,10 @@ Prior work:
 
 ## Revised Scan Framework
 
-* Complete work on map columns.
-* Retrofit one reader.
-* Series of smallish PRs.
+* Complete work on map columns. (Done)
+* First PR: DRILL-7696
+* PR for scan framework
+* Retrofit CSV reader.
 
 ## HTTP Storage Plugin
 
@@ -174,6 +175,7 @@ Wait for Abhishek.
 * Support for `DESCRIBE` to get schema from non-catalog tables
 * Support for data sets nested within a file-like or plugin-like object
 * Follow up on local directory paths. See #1987: DRILL-7589.
+* Revise Dobesv's PRs. See DRILL-7603.
 
 ## Branches
 
