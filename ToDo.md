@@ -153,20 +153,13 @@ Wait for Abhishek.
 
 ## Other
 
-* Remove OUT_OF_MEMORY result status (DRILL-7487) - Done
-* Remove STOP result status (DRILL-7583) - (Done)
-  * Working branch: stop
-  * DRILL-7507: Convert fragment interrupts to exceptions - Merged
-  * DRILL-7506: Simplify code gen error handling - Merged
-  * DRILL-7576: Other error handling
-  * PR to remove STOP
-  * PR to remove other items
 * Remove NOT_YET result status
 * Find fixed-size-block branch
 * Support for `DESCRIBE` to get schema from non-catalog tables
 * Support for data sets nested within a file-like or plugin-like object
 * Follow up on local directory paths. See #1987: DRILL-7589.
-* Revise Dobesv's PRs. See DRILL-7603.
+* Retire unused data, vector types (MONEY, obsolete DECIMAL, etc.)
+* Some plan for the problem-child data types (repeated list, etc.)
 
 ## Branches
 
