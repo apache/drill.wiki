@@ -1,8 +1,9 @@
 ## JSON Reader
 
-To Do:
-* Add JSON reader, run all tests, resolve issues
-* PR for JSON reader
+* Add link to jsonlines in various places.
+* Add image below to a doc file somewhere.
+* Reapply new JSON reader and test revisions. Run all tests. Resolve issues.
+* Ask for a full test suite run
 * Retrofit other uses of older JSON reader
 
 Branches:
@@ -19,13 +20,6 @@ Branches:
 
 Review comments suggest that the current approach needs adjustment. Maybe:
 
-* Pull out the core JSON parser - DRILL-7572.
-* Pull out the projection rework plus better projection tests - DRILL-7574.
-* Pull out the JSON reader itself (not the full format plugin).
-* Recreate the plugin on top of the above. Retest
-* Track down other bugs and fix them as separate PRs.
-* Finally, follow up with revised JSON format plugin.
-
 ```
    JSON Format Plugin
            |      Schema
@@ -40,57 +34,70 @@ Review comments suggest that the current approach needs adjustment. Maybe:
    Jackson JSON Parser
 ```
 
-
 ## SPI
 
-* Refactor the plugin registry - DRILL-7590, and follow-on fixes
-* Reshuffle plugin files
-* Fix secondary set of plugin registry issues
-* Refactor Plugin API: remove init(), replace context
 * Basic SPI outline, in tentative location, with registry integration, storage plugin only
 * Combine format plugins into core registry. Extension map.
 * Add format plugins to SPI
 * Add session vars to SPI
 
-Prior work:
+### Storage Plugin Registry
 
-* DRILL-7458: Base framework for storage plugins (Abandoned)
-
-## Revised Scan Framework
-
-* Complete work on map columns. (Done)
-* First PR: DRILL-7696
-* PR for scan framework
-* Retrofit CSV reader.
-
-## HTTP Storage Plugin
-
-* Figure out how to specify a path. Do it in the JSON Loader
-
-## JDBC DataSource Issue
-
-From mail list
-
-## Parquet Issue
-
-From mail list/Slack
-
-## Storage Plugin Registry
-
-* From lists of tasks
+* Refactor the plugin registry - DRILL-7590, and follow-on fixes - Done
+* Fix format plugin immutability issues - DRILL-6168
+* Refactor storage plugins (remove init(), ensure immutability)
+* Decide on which plugin API changes are acceptable to third parties
+* Reshuffle plugin files
+* Fix secondary set of plugin registry issues -  From lists of tasks
 * Avoid scan of all plugins at scan time
 * Avoid loading plugins at startup
 * Gracefully handle bad configs
 * Etc.
 
-## Filter Push-Down Framework
+## Filter Push-Down
+
+* Wait for REST reader
+* Apply current version to REST reader
+* Determine if some existing storage plugins can be retrofitted
+* Write up documentation somewhere
+
+Prior work:
 
 * DRILL-7458: Base framework for storage plugins (Abandoned)
-* Review comments in PR
-* Revise design
-* Revise code & submit as new PR by itself
-* Bring in changes from private branch
-* Apply to HTTP storage plugin branch
+
+## Schema Support
+
+* First PR: DRILL-7696
+* PR for scan framework
+* Retrofit CSV reader.
+
+Series of moves to get scan ready for an planner-created schema.
+
+* CSV Reader
+  * PR for revised schema handling
+  * Remove internal conversions in favor of shims
+* Look into other readers
+* Refactor Column Metadata
+  * Add wildcard column
+  * Add untyped column
+* Modify scan framework to produce reader schema
+  * Rework projection parser to generate a schema
+  * Remove the projection set code in favor of schema
+  * Refine how projection set/schema is presented in schema negotiator
+
+## Other Issues
+
+* JDBC DataSource Issue - From mail list
+* Parquet Issue - From mail list/Slack
+
+## Revised JDBC Driver
+
+* Review current driver. Where is boundary between JDBC and Drill client?
+* Update wire format from Jig.
+* Review Avatica for its JSON wire format.
+* Review Hive's client. Usable in this context?
+* Resurrect Jig serializer, deserializers; update for column accessors
+* Create a JDBC2
 
 ## Revised Copier
 
@@ -125,22 +132,6 @@ is batch ownership. Maybe first move merging into sort?
 * Project code gen unit tests
 * Unit tests for specific bits of code gen
 * Begin process of thinking how to incorporate column readers/writers
-
-## Schema Support
-
-Series of moves to get scan ready for an planner-created schema.
-
-* CSV Reader
-  * PR for revised schema handling
-  * Remove internal conversions in favor of shims
-* Look into other readers
-* Refactor Column Metadata
-  * Add wildcard column
-  * Add untyped column
-* Modify scan framework to produce reader schema
-  * Rework projection parser to generate a schema
-  * Remove the projection set code in favor of schema
-  * Refine how projection set/schema is presented in schema negotiator
 
 ## Parquet reader
 
