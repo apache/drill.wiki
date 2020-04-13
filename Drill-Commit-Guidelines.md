@@ -1,3 +1,5 @@
+Note: these are out of date after the move to GitBox.
+
 Originally from Sudheesh: Pointers for Committing to Apache Master
 
 In my local repository of drill:
