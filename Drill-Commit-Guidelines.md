@@ -1,8 +1,9 @@
 Originally from Sudheesh: Pointers for Committing to Apache Master
 
-In my local repository of drill,
+In my local repository of drill:
+
 * “upstream” remote points to https://git-wip-us.apache.org/repos/asf/drill.git 
-* “origin” remote points to git@github.com:sudheeshkatkam/drill.git
+* “origin” remote points to git@github.com:<some user>/drill.git
 
 Commit right allows you to push to “master” branch of the “upstream” remote. I am not sure if there is an “ssh” version of the upstream remote. I use “https” so that I am forced to type in password every time (as a final check to avoid mistakes).
 
