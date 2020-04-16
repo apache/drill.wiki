@@ -163,7 +163,9 @@ Wait for Abhishek.
 * Easier to work with files
   * Command to create a workspace (not just edit JSON)
   * CREATE TABLE x STORED AS y AS - or whatever the Hive/Impala syntax is
-
+  * Allow overwrite in CTAS
+  * Don't store the CRC on the local file system
+  * CTAS emits a CSVH file, but names it CSV, so can't easily reread.
 ## Branches
 
 * DRILL-6953-rev - PR for JSON reader - Abandoned for now
