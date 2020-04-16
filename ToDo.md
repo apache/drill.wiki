@@ -160,6 +160,9 @@ Wait for Abhishek.
 * Follow up on local directory paths. See #1987: DRILL-7589.
 * Retire unused data, vector types (MONEY, obsolete DECIMAL, etc.)
 * Some plan for the problem-child data types (repeated list, etc.)
+* Easier to work with files
+  * Command to create a workspace (not just edit JSON)
+  * CREATE TABLE x STORED AS y AS - or whatever the Hive/Impala syntax is
 
 ## Branches
 
