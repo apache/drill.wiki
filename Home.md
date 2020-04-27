@@ -4,6 +4,7 @@ This is an informal set of notes describing Drill internals. The purpose is to s
 
 * [[Updates to "Learning Apache Drill"|Updates to Learning Apache Drill Book]]
 * [[Toward a Workable Dynamic Schema Model]]
+* [[UTC Timestamp Data Type Proposal]]
 
 ## Using and Extending Drill
 
