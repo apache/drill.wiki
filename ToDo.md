@@ -1,18 +1,20 @@
 ## JSON Reader
 
-* Add link to jsonlines in various places.
+* Add link to jsonlines in various places. - Done
 * Add image below to a doc file somewhere.
+* Resolve Union issue: how to emulate old reader?
 * Reapply new JSON reader and test revisions. Run all tests. Resolve issues.
 * Ask for a full test suite run
 * Retrofit other uses of older JSON reader
 
 Branches:
 
-* DRILL-6953-rev - Newest version
+* DRILL-6953-rev2 - Newest version
+* DRILL-6953-rev - Prior version
 * DRILL-6953 - Original version with a bunch of batch count fixes
 * DRILL-7572 - JSON Structure Parser PR (Done)
 * DRILL-7574 - Revised projection parser PR (Done)
-* DRILL-7633: Fixes for union and repeated list accessors (Open)
+* DRILL-7633: Fixes for union and repeated list accessors (Done)
 * DRILL-7631: Updates to the Json Structure Parser
 * json - Working branch
 * DRILL-7601: Shift column conversion to reader from scan framework (Closed)
@@ -38,6 +40,9 @@ Review comments suggest that the current approach needs adjustment. Maybe:
 
 * Basic SPI outline, in tentative location, with registry integration, storage plugin only
 * Combine format plugins into core registry. Extension map.
+* External structure: directories, jars config files.
+* Class loader & isolation design
+* Revised spec for overall SPI
 * Add format plugins to SPI
 * Add session vars to SPI
 
@@ -56,9 +61,7 @@ Review comments suggest that the current approach needs adjustment. Maybe:
 
 ## Filter Push-Down
 
-* Wait for REST reader
-* Apply current version to REST reader
-* Determine if some existing storage plugins can be retrofitted
+* Commit done
 * Write up documentation somewhere
 
 Prior work:
@@ -67,9 +70,10 @@ Prior work:
 
 ## Schema Support
 
-* First PR: DRILL-7696
-* PR for scan framework
-* Retrofit CSV reader.
+* First PR: DRILL-7696 (Done)
+* PR for scan framework (Done)
+* Second scan framework revision (Open)
+* Retrofit CSV reader (Pending. In `csv` branch.)
 
 Series of moves to get scan ready for an planner-created schema.
 
@@ -93,6 +97,7 @@ Series of moves to get scan ready for an planner-created schema.
 ## Revised JDBC Driver
 
 * Review current driver. Where is boundary between JDBC and Drill client?
+* Review wire formats. Avro? Thrift?
 * Update wire format from Jig.
 * Review Avatica for its JSON wire format.
 * Review Hive's client. Usable in this context?
@@ -100,6 +105,15 @@ Series of moves to get scan ready for an planner-created schema.
 * Create a JDBC2
 
 ## Revised Copier
+
+* Merge `VectorContainer`, `VectorAccesible`, `RowSet`, `BatchAccesor`, etc.
+* How to split RSL?
+
+```
+ResultSetLoader  |  BatchSetLoader
+-----------------+----------------
+       Vector Accessors, etc.
+```
 
 Tasks:
 
@@ -166,6 +180,13 @@ Wait for Abhishek.
   * Allow overwrite in CTAS
   * Don't store the CRC on the local file system
   * CTAS emits a CSVH file, but names it CSV, so can't easily reread.
+* Table scan mode (for counts, metadata, finding malformed records, etc.)
+* `UTCTime` type
+* Generic transform operator
+* Get a test framework setup running
+* Generic windowing function (round data to duration)
+* Fill in missing values in a series
+
 ## Branches
 
 * DRILL-6953-rev - PR for JSON reader - Abandoned for now
