@@ -61,6 +61,3 @@ Discussions of Drill internals and architecture.
 * [[Hash Agg Spilling]] (Thanks to Boaz!)
 * [[The State of Drill]]
 
-## Apache Arrow Topics
-
-* [[RowSet Abstractions for Arrow]]

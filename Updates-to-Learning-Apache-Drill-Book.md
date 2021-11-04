@@ -248,4 +248,4 @@ Chapter 12, *Writing a Format Plug-in*, explains how to write a plugin to read a
 
 Much of this work is still being completed and will be final in Drill 1.17. You can find the tutorial for the new "Enhanced Vector Framework" (EVF) [[right here in this wiki|Developer's Guide to the Enhanced Vector Framework]]. The tutorial section, in particular, is written from the perspective of someone who has read Chapter 12, has built a plugin using that material, and now wants to convert that plugin to use EVF. The tutorial also focuses on the regex plugin.
 
-If you are writing a new plugin, you can follow along in both Chapter 12 and the tutorial to see how to use EVF. Not idea, but the best available until Chapter 12 itself can be updated.
+If you are writing a new plugin, you can follow along in both Chapter 12 and the tutorial to see how to use EVF. Not ideal, but the best available until Chapter 12 itself can be updated.
