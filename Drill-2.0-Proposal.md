@@ -4,6 +4,9 @@ This page serves to document a proposal for Drill 2.0.  At the time of writing, 
 
 Please feel free to add your ideas in the knowledge that a subset will be ultimately be selected by the dev team as the basis for a 2.0 release.  Changes recorded here need not neccessarily be user breaking.  Anything that is a significant change from how Drill 1.x works is welcome.
 
+### General
+* Remove deprecated code. 
+
 ### APIs and connectors
 
 ### Config system
@@ -24,9 +27,12 @@ Please feel free to add your ideas in the knowledge that a subset will be ultima
 * Scrap the `columns[]` array wherever it occurs (only TextReader?) in favour of distinct, numbered fields `column1, column2, column3`, ...
 * Increase consistency of available options across plugins, e.g. column name and type information only allowed in provided schema not format config.
 
+* Use leading underscore for all implicit fields.  Some plugins and connectors do this, but some don't.  Particularly the `file` plugin in core Drill.  This could lead to strange results if a file has a column called `file`.  
+
 ### Vector
 
 * Do something about ObjectHolder.
 * Drop union type?
 
 ### Web UI
+* Perhaps a refresh might be in order?
