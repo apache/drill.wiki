@@ -4,14 +4,15 @@ This page serves to document a proposal for Drill 2.0.  At the time of writing, 
 
 Please feel free to add your ideas in the knowledge that a subset will be ultimately be selected by the dev team as the basis for a 2.0 release.  Changes recorded here need not neccessarily be user breaking.  Anything that is a significant change from how Drill 1.x works is welcome.
 
-### General
-* Remove deprecated code. 
-
 ### APIs and connectors
 
 ### Config system
 
 * Add a shared component that applies configuration priorities (... session opt > storage/format config opt > system opt ...) and make all plugins use this component for reading options.
+
+### General
+
+* Remove deprecated code.
 
 ### Query planner
 
@@ -21,6 +22,10 @@ Please feel free to add your ideas in the knowledge that a subset will be ultima
 
 * Split Drill installation packages into "core" and "extra".
 * Install plugins and UDFs from an online marketplace, _a la_ the Eclipse marketplace.
+
+### SQL Functions
+
+* Merge nearestdate and date_trunc
 
 ### Storage and format plugins
 
@@ -32,7 +37,9 @@ Please feel free to add your ideas in the knowledge that a subset will be ultima
 ### Vector
 
 * Do something about ObjectHolder.
+* Employ new Java SIMD instrinsics?
 * Drop union type?
 
 ### Web UI
+
 * Perhaps a refresh might be in order?
