@@ -18,7 +18,14 @@ Please feel free to add your ideas in the knowledge that a subset will be ultima
 
 * Rebase on current Calcite and review our customisations.
 
-### Packaging and distribution
+### Project structure, packaging and distribution
+
+* Split Drill's monorepo into multiple parts. The current repo would be the core while the contrib stuff could move to its own repo(s) under the Drill project.
+* Ensure we have a good way to build plugins separate from the Drill code.
+* Explain how to create a plugin in a users own repo, built against Drill.
+* Explain how to drop the plugin into a running Drill to add that functionality.
+
+Additional context for the three items above can be found in [the conversation in #2359](https://github.com/apache/drill/pull/2359).
 
 * Split Drill installation packages into "core" and "extra".
 * Install plugins and UDFs from an online marketplace, _a la_ the Eclipse marketplace.
