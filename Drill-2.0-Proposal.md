@@ -32,12 +32,14 @@ Additional context for the three items above can be found in [the conversation i
 
 ### SQL Functions
 
-* Merge nearestdate and date_trunc
+* Unify nearestdate and date_trunc
 
 ### Storage and format plugins
 
 * Scrap the `columns[]` array wherever it occurs (only TextReader?) in favour of distinct, numbered fields `column1, column2, column3`, ...
-* Increase consistency of available options across plugins, e.g. column name and type information only allowed in provided schema not format config.
+* Increase consistency of available options across plugins
+  * Column name and type information only allowed in provided schema not format config.
+  * Standard pushdown enable/disable switches for storage plugins.
 * Use leading underscore for all implicit fields.  Some plugins and connectors do this, but some don't.  Particularly the `file` plugin in 
 core Drill.  This could lead to strange results if a file has a column called `file`.  
 * In INFORMATION_SCHEMA, replace hard coded "DRILL" catalog with storage plugin names?
