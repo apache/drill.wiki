@@ -13,6 +13,7 @@ Please feel free to add your ideas in the knowledge that a subset will be ultima
 ### General
 
 * Remove deprecated code.
+* Unbundle MapR code?
 
 ### Query planner
 
