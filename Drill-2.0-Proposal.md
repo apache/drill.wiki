@@ -44,6 +44,7 @@ Additional context for the three items above can be found in [the conversation i
 * Use leading underscore for all implicit fields.  Some plugins and connectors do this, but some don't.  Particularly the `file` plugin in 
 core Drill.  This could lead to strange results if a file has a column called `file`.  
 * In INFORMATION_SCHEMA, replace hard coded "DRILL" catalog with storage plugin names?
+* Options that let users control how Drill treats invalid data e.g. invalid_data_handling_mode = abort, skip, null, ...
 
 ### Vector layer
 
