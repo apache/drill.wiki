@@ -45,6 +45,7 @@ Additional context for the three items above can be found in [the conversation i
 core Drill.  This could lead to strange results if a file has a column called `file`.  
 * In INFORMATION_SCHEMA, replace hard coded "DRILL" catalog with storage plugin names?
 * Options that let users control how Drill treats invalid data e.g. invalid_data_handling_mode = abort, skip, null, ...
+* Almost every Data Source has some internal properties. We are placing it in the HashMap props for Phoenix, HashMap configProps for Hive, Map properties field for Iceberg, Properties kafkaConsumerProps for Kafka etc...We can unify them and place in the StoragePluginConfig, we can use common type Properties (it has richer interface than HashMap and designed for these type of data) and use the common field name (breaking change for all storage plugin configs).
 
 ### Vector layer
 
