@@ -37,6 +37,7 @@ Additional context for the three items above can be found in [the conversation i
 
 ### Storage and format plugins
 
+* Upgrade all pre-EVF and EVF v1 plugins to EVF v2.
 * Scrap the `columns[]` array wherever it occurs (only TextReader?) in favour of distinct, numbered fields `column1, column2, column3`, ...
 * Increase consistency of available options across plugins
   * Column name and type information only allowed in provided schema not format config.
