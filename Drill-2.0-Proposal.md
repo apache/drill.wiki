@@ -12,11 +12,6 @@ Please feel free to add your ideas in the knowledge that a subset will be ultima
 
 * Add a shared component that applies configuration priorities (... session opt > storage/format config opt > system opt ...) and make all plugins use this component for reading options.
 
-### General
-
-* Remove deprecated code and config options.
-* Unbundle MapR code?
-
 ### Cluster management and RPC
 
 * Replace the home-grown RPC with GRPC or something more modern and less complex.
@@ -69,3 +64,9 @@ core Drill.  This could lead to strange results if a file has a column called `f
 ### Web UI
 
 * Perhaps a refresh might be in order?
+
+### General
+
+* Remove deprecated code and config options.
+* Update and deploy the MapR test framework so it can test Drill 2.
+* Unbundle MapR code?
