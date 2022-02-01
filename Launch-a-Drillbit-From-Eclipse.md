@@ -71,6 +71,12 @@ In the Environment tab, add:
 
 This last bit is important: without it Drill dies a quick death. On my machine, Drill can't resolve the reported host name. Using `localhost` results in the infamous message about Drill not being allowed to bind to the loopback address.
 
+Optionally, set 
+
+* `DRILL_LOG_DIR` = `/path/to/logs/and/query/profiles`
+
+if you'd like to be able to access Drill logs or query profiles.
+
 ## Start ZK
 
 If you have not yet done so, start ZK on your development machine.
