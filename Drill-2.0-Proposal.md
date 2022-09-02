@@ -72,3 +72,4 @@ core Drill.  This could lead to strange results if a file has a column called `f
 - [ ] Remove deprecated code and config options.
 - [x] Update and deploy the MapR test framework so it can test Drill 2.
 - [ ] Unbundle MapR code?
+- [ ] Upgrade JUnit to v5
