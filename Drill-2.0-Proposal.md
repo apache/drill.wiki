@@ -34,7 +34,7 @@ Additional context for the three items above can be found in [the conversation i
 ### Data types
 
 - [ ] Fix the cursed TIMESTAMP type. (DRILL-8101).
-- [ ] Drop the union type?
+- [ ] Continue to complete the UNION type keeping it experimental for now.
 
 ### SQL functions
 
